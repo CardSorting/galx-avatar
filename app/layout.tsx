@@ -1,14 +1,10 @@
 import type { Metadata } from 'next';
-import { Inter, Orbitron } from 'next/font/google';
+import { GeistSans } from 'geist/font/sans';
+import { GeistMono } from 'geist/font/mono';
+import { Orbitron } from 'next/font/google';
 import './globals.css';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
-
-const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-inter',
-  display: 'swap',
-});
+import { AuthProvider } from '@/components/providers/AuthProvider';
+import { ToastProvider } from '@/components/ui/ToastProvider';
 
 const orbitron = Orbitron({
   subsets: ['latin'],
@@ -18,10 +14,20 @@ const orbitron = Orbitron({
 });
 
 export const metadata: Metadata = {
-  title: 'NanoBanana Avatar Forge',
-  description: 'A powerful AI-driven avatar creator and editor using Gemini 2.5 Flash Image. Generate unique characters, apply traits, and build your collection.',
-  keywords: ['avatar', 'AI', 'generator', 'Gemini', 'character', 'cyberpunk'],
-  authors: [{ name: 'NanoBanana Project' }],
+  title: 'NanoBanana Avatar Forge | AI-Powered Avatar Creation',
+  description: 'Create stunning AI-generated avatars with NanoBanana Avatar Forge. Join our creative community to design, share, and discover unique digital characters powered by Gemini AI.',
+  keywords: ['avatar', 'AI', 'generator', 'Gemini', 'character', 'digital art', 'community', 'NFT'],
+  authors: [{ name: 'NanoBanana' }],
+  openGraph: {
+    title: 'NanoBanana Avatar Forge',
+    description: 'Create stunning AI-generated avatars and join our creative community.',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'NanoBanana Avatar Forge',
+    description: 'Create stunning AI-generated avatars and join our creative community.',
+  },
 };
 
 export default function RootLayout({
@@ -30,13 +36,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${orbitron.variable}`}>
-      <body className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans antialiased">
-        <Header />
-        {children}
-        <Footer />
+    <html 
+      lang="en" 
+      className={`${GeistSans.variable} ${GeistMono.variable} ${orbitron.variable}`}
+    >
+      <body className="min-h-screen bg-surface text-slate-100 font-sans antialiased">
+        <AuthProvider>
+          <ToastProvider>
+            {children}
+          </ToastProvider>
+        </AuthProvider>
       </body>
     </html>
   );
 }
-

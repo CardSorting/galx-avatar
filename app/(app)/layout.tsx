@@ -1,0 +1,293 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { motion } from 'framer-motion';
+import { useAuth } from '@/components/providers/AuthProvider';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import { NotificationBell } from '@/components/ui/NotificationBell';
+import { UsageBar } from '@/components/ui/UsageBar';
+import { useUIStore } from '@/lib/stores';
+
+const navigation = [
+  { name: 'Dashboard', href: '/dashboard', icon: HomeIcon },
+  { name: 'Create', href: '/create', icon: SparklesIcon },
+  { name: 'Vault', href: '/vault', icon: FolderIcon },
+  { name: 'Explore', href: '/explore', icon: GlobeIcon },
+];
+
+const secondaryNav = [
+  { name: 'Messages', href: '/messages', icon: ChatIcon },
+  { name: 'Settings', href: '/settings', icon: CogIcon },
+];
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { profile, subscription, isLoading } = useAuth();
+  const { isSidebarCollapsed, setSidebarCollapsed } = useUIStore();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-surface">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center animate-pulse">
+            <span className="text-2xl">🍌</span>
+          </div>
+          <p className="text-slate-400 text-sm">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex">
+      {/* Sidebar */}
+      <aside 
+        className={`
+          fixed inset-y-0 left-0 z-40
+          flex flex-col bg-surface-50 border-r border-white/[0.06]
+          transition-all duration-300 ease-out
+          ${isSidebarCollapsed ? 'w-20' : 'w-64'}
+        `}
+      >
+        {/* Logo */}
+        <div className="h-16 flex items-center px-4 border-b border-white/[0.06]">
+          <Link href="/dashboard" className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center shadow-lg shadow-accent/20 flex-shrink-0">
+              <span className="text-xl">🍌</span>
+            </div>
+            {!isSidebarCollapsed && (
+              <motion.span 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="font-display font-bold text-lg text-white whitespace-nowrap"
+              >
+                Nano<span className="gradient-text">Banana</span>
+              </motion.span>
+            )}
+          </Link>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto custom-scrollbar">
+          {navigation.map((item) => {
+            const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+            
+            return (
+              <Link
+                key={item.name}
+                href={item.href}
+                className={`
+                  flex items-center gap-3 px-3 py-2.5 rounded-xl
+                  transition-all duration-200
+                  ${isActive 
+                    ? 'bg-accent/10 text-accent' 
+                    : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  }
+                  ${isSidebarCollapsed ? 'justify-center' : ''}
+                `}
+              >
+                <item.icon className="w-5 h-5 flex-shrink-0" />
+                {!isSidebarCollapsed && (
+                  <span className="font-medium">{item.name}</span>
+                )}
+                {isActive && !isSidebarCollapsed && (
+                  <motion.div
+                    layoutId="activeNav"
+                    className="ml-auto w-1.5 h-1.5 rounded-full bg-accent"
+                  />
+                )}
+              </Link>
+            );
+          })}
+
+          <div className="pt-4 pb-2">
+            <div className={`h-px bg-white/[0.06] ${isSidebarCollapsed ? 'mx-2' : 'mx-3'}`} />
+          </div>
+
+          {secondaryNav.map((item) => {
+            const isActive = pathname === item.href;
+            
+            return (
+              <Link
+                key={item.name}
+                href={item.href}
+                className={`
+                  flex items-center gap-3 px-3 py-2.5 rounded-xl
+                  transition-all duration-200
+                  ${isActive 
+                    ? 'bg-white/5 text-white' 
+                    : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'
+                  }
+                  ${isSidebarCollapsed ? 'justify-center' : ''}
+                `}
+              >
+                <item.icon className="w-5 h-5 flex-shrink-0" />
+                {!isSidebarCollapsed && (
+                  <span className="text-sm">{item.name}</span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Usage & Profile */}
+        <div className="p-3 border-t border-white/[0.06] space-y-3">
+          {/* Usage bar (only shown when expanded) */}
+          {!isSidebarCollapsed && subscription && (
+            <UsageBar
+              used={0}
+              limit={subscription.tier === 'free' ? 20 : subscription.tier === 'pro' ? 200 : -1}
+              label="Generations"
+              variant="compact"
+            />
+          )}
+
+          {/* Profile */}
+          <div className={`flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 cursor-pointer transition-colors ${isSidebarCollapsed ? 'justify-center' : ''}`}>
+            <UserAvatar
+              src={profile?.avatar_url}
+              username={profile?.username}
+              displayName={profile?.display_name}
+              size="sm"
+              isPro={subscription?.tier !== 'free'}
+            />
+            {!isSidebarCollapsed && (
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-white truncate">
+                  {profile?.display_name || profile?.username}
+                </p>
+                <p className="text-xs text-slate-500 truncate">@{profile?.username}</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Collapse toggle */}
+        <button
+          onClick={() => setSidebarCollapsed(!isSidebarCollapsed)}
+          className="absolute -right-3 top-20 w-6 h-6 bg-surface-100 border border-white/10 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-surface-200 transition-colors"
+        >
+          <svg 
+            className={`w-3 h-3 transition-transform ${isSidebarCollapsed ? 'rotate-180' : ''}`} 
+            viewBox="0 0 24 24" 
+            fill="none" 
+            stroke="currentColor" 
+            strokeWidth={2}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+      </aside>
+
+      {/* Main content */}
+      <div className={`flex-1 flex flex-col transition-all duration-300 ${isSidebarCollapsed ? 'ml-20' : 'ml-64'}`}>
+        {/* Top bar */}
+        <header className="h-16 border-b border-white/[0.06] bg-surface/80 backdrop-blur-xl sticky top-0 z-30">
+          <div className="h-full max-w-7xl mx-auto px-6 flex items-center justify-between">
+            {/* Breadcrumb / Page title area */}
+            <div />
+
+            {/* Actions */}
+            <div className="flex items-center gap-4">
+              <NotificationBell />
+              
+              {subscription?.tier === 'free' && (
+                <Link
+                  href="/pricing"
+                  className="hidden sm:flex items-center gap-2 px-4 py-1.5 bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/30 rounded-full text-amber-400 text-sm font-medium hover:from-amber-500/30 hover:to-orange-500/30 transition-all"
+                >
+                  <span>⚡</span>
+                  Upgrade to Pro
+                </Link>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Page content */}
+        <main className="flex-1">
+          {children}
+        </main>
+      </div>
+
+      {/* Feedback Button */}
+      <button
+        onClick={() => {
+          // Replace with your actual feedback form URL
+          const feedbackUrl = process.env.NEXT_PUBLIC_FEEDBACK_FORM_URL || 'https://forms.gle/YOUR_FORM_ID';
+          window.open(feedbackUrl, '_blank', 'noopener,noreferrer');
+        }}
+        className="fixed bottom-4 right-4 z-50 bg-accent hover:bg-accent/90 text-surface px-4 py-2.5 rounded-full shadow-lg shadow-accent/20 font-medium text-sm transition-all hover:scale-105 flex items-center gap-2"
+        aria-label="Provide feedback"
+      >
+        <svg
+          className="w-4 h-4"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"
+          />
+        </svg>
+        Feedback
+      </button>
+    </div>
+  );
+}
+
+// Icons
+function HomeIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+    </svg>
+  );
+}
+
+function SparklesIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" />
+    </svg>
+  );
+}
+
+function FolderIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
+    </svg>
+  );
+}
+
+function GlobeIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418" />
+    </svg>
+  );
+}
+
+function ChatIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
+    </svg>
+  );
+}
+
+function CogIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+  );
+}
+
