@@ -1,11 +1,7 @@
 'use client';
 
-import type { Avatar } from '@/types';
-import { STORAGE } from './constants';
-
-const DB_NAME = STORAGE.DB_NAME;
-const STORE_NAME = STORAGE.STORE_NAME;
-const DB_VERSION = STORAGE.DB_VERSION;
+import type { Avatar } from '@/types/avatar';
+import { STORAGE } from '@/lib/constants/storage';
 
 class AvatarStorageService {
   private db: IDBDatabase | null = null;
@@ -25,12 +21,12 @@ class AvatarStorageService {
           return;
         }
 
-        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        const request = indexedDB.open(STORAGE.DB_NAME, STORAGE.DB_VERSION);
 
         request.onupgradeneeded = (event) => {
           const db = (event.target as IDBOpenDBRequest).result;
-          if (!db.objectStoreNames.contains(STORE_NAME)) {
-            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          if (!db.objectStoreNames.contains(STORAGE.STORE_NAME)) {
+            db.createObjectStore(STORAGE.STORE_NAME, { keyPath: 'id' });
           }
         };
 
@@ -64,8 +60,8 @@ class AvatarStorageService {
     try {
       const db = await this.getDB();
       return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const store = tx.objectStore(STORE_NAME);
+        const tx = db.transaction(STORAGE.STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORAGE.STORE_NAME);
         const request = store.getAll();
 
         request.onsuccess = () => {
@@ -89,8 +85,8 @@ class AvatarStorageService {
   async saveAvatar(avatar: Avatar): Promise<void> {
     const db = await this.getDB();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
+      const tx = db.transaction(STORAGE.STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORAGE.STORE_NAME);
       const request = store.put(avatar);
 
       tx.oncomplete = () => resolve();
@@ -105,8 +101,8 @@ class AvatarStorageService {
   async deleteAvatar(id: string): Promise<void> {
     const db = await this.getDB();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
+      const tx = db.transaction(STORAGE.STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORAGE.STORE_NAME);
       const request = store.delete(id);
 
       tx.oncomplete = () => resolve();
@@ -121,8 +117,8 @@ class AvatarStorageService {
   async clearStore(): Promise<void> {
     const db = await this.getDB();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
+      const tx = db.transaction(STORAGE.STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORAGE.STORE_NAME);
       const request = store.clear();
 
       tx.oncomplete = () => resolve();

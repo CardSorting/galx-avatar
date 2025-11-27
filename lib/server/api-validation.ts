@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import type { ApiError } from '@/types';
+import type { ApiError } from '@/types/api';
+
+/**
+ * Server-side API validation and error handling utilities
+ */
 
 /**
  * Validates that a string value is present and non-empty

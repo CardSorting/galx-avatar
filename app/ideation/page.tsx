@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation';
 import { Stepper } from '@/components/ui/Stepper';
 import { Button } from '@/components/ui/Button';
 import { ErrorToast } from '@/components/layout/ErrorToast';
-import { DEFAULT_AVATAR_PROMPT } from '@/lib/traits';
-import { avatarStorage } from '@/lib/storage';
-import { apiClient } from '@/lib/api-client';
-import { createAvatar } from '@/lib/avatar-utils';
+import { DEFAULT_AVATAR_PROMPT } from '@/lib/constants/gemini';
+import { avatarStorage } from '@/lib/client/storage';
+import { apiClient } from '@/lib/client/api';
+import { createAvatar } from '@/lib/client/avatar';
 
 /**
  * Client Component - Ideation Page

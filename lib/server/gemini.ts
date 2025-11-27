@@ -1,6 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-
-const GEMINI_MODEL = 'gemini-2.5-flash-preview-05-20';
+import { GEMINI_MODEL } from '@/lib/constants/gemini';
 
 // Server-side only - this file should only be imported in API routes
 const getGeminiClient = () => {

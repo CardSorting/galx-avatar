@@ -1,8 +1,4 @@
-import { Trait, TraitCategory } from '@/types';
-
-export const GEMINI_MODEL = 'gemini-2.5-flash-preview-05-20';
-
-export const DEFAULT_AVATAR_PROMPT = "A close-up portrait of a futuristic cyberpunk character, neon lighting, detailed digital art style";
+import { Trait, TraitCategory } from '@/types/avatar';
 
 // Abstract Factory
 abstract class TraitFactory {

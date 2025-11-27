@@ -1,10 +1,10 @@
 'use client';
 
 import { useReducer, useCallback, useEffect, useMemo } from 'react';
-import { avatarStorage } from '@/lib/storage';
-import { apiClient } from '@/lib/api-client';
-import { createAvatar } from '@/lib/avatar-utils';
-import type { Avatar, AvatarState, AvatarAction } from '@/types';
+import { avatarStorage } from '@/lib/client/storage';
+import { apiClient } from '@/lib/client/api';
+import { createAvatar } from '@/lib/client/avatar';
+import type { Avatar, AvatarState, AvatarAction } from '@/types/avatar';
 
 const initialState: AvatarState = {
   avatars: [],

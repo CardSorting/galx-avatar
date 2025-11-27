@@ -3,7 +3,7 @@
 import React from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import type { Avatar } from '@/types';
+import type { Avatar } from '@/types/avatar';
 
 interface AvatarDetailsModalProps {
   isOpen: boolean;

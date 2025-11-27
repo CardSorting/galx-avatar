@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { editAvatarImage } from '@/lib/gemini';
-import { validateRequiredString, createErrorResponse, handleApiError } from '@/lib/api-validation';
-import type { EditAvatarRequest, EditAvatarResponse } from '@/types';
+import { editAvatarImage } from '@/lib/server/gemini';
+import { validateRequiredString, createErrorResponse, handleApiError } from '@/lib/server/api-validation';
+import type { EditAvatarRequest, EditAvatarResponse } from '@/types/api';
 
 export async function POST(request: NextRequest) {
   try {

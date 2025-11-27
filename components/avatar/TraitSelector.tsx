@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import type { Trait } from '@/types';
-import { TRAITS } from '@/lib/traits';
+import type { Trait } from '@/types/avatar';
+import { TRAITS } from '@/lib/shared/traits';
 
 interface TraitSelectorProps {
   onTraitClick: (trait: Trait) => void;

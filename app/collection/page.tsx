@@ -11,11 +11,10 @@ import { GalleryGrid } from '@/components/avatar/GalleryGrid';
 import { InspectorPanel } from '@/components/avatar/InspectorPanel';
 import { AvatarDetailsModal } from '@/components/avatar/AvatarDetailsModal';
 import { ErrorToast } from '@/components/layout/ErrorToast';
-import { avatarStorage } from '@/lib/storage';
-import { downloadAvatars } from '@/lib/avatar-utils';
-import type { Avatar } from '@/types';
-
-import { PAGINATION } from '@/lib/constants';
+import { avatarStorage } from '@/lib/client/storage';
+import { downloadAvatars } from '@/lib/client/avatar';
+import { PAGINATION } from '@/lib/constants/app';
+import type { Avatar } from '@/types/avatar';
 
 const ITEMS_PER_PAGE = PAGINATION.ITEMS_PER_PAGE;
 

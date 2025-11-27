@@ -1,4 +1,11 @@
-import type { Avatar } from '@/types';
+'use client';
+
+import type { Avatar } from '@/types/avatar';
+import { DELAYS } from '@/lib/constants/app';
+
+/**
+ * Client-side avatar utility functions
+ */
 
 /**
  * Downloads an avatar image
@@ -11,8 +18,6 @@ export function downloadAvatar(avatar: Avatar): void {
   link.click();
   document.body.removeChild(link);
 }
-
-import { DELAYS } from './constants';
 
 /**
  * Downloads multiple avatars with a delay between each

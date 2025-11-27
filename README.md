@@ -46,13 +46,25 @@ nanobanana-avatar-forge/
 │       ├── Footer.tsx
 │       └── ErrorToast.tsx
 ├── lib/
-│   ├── gemini.ts            # Server-side Gemini client
-│   ├── storage.ts           # IndexedDB service (client-only)
-│   └── traits.ts            # Trait factories and constants
+│   ├── client/              # Client-side utilities
+│   │   ├── api.ts           # API client for client-side calls
+│   │   ├── avatar.ts        # Avatar utility functions
+│   │   └── storage.ts       # IndexedDB service
+│   ├── server/              # Server-side utilities
+│   │   ├── gemini.ts        # Gemini API integration
+│   │   └── api-validation.ts # API validation helpers
+│   ├── shared/              # Shared utilities
+│   │   └── traits.ts        # Trait definitions
+│   └── constants/           # Application constants
+│       ├── app.ts           # App-wide constants
+│       ├── storage.ts       # Storage constants
+│       └── gemini.ts        # Gemini constants
 ├── hooks/
 │   └── use-avatar-studio.ts # Client-side state management hook
-├── types/
-│   └── index.ts             # TypeScript definitions
+├── types/                   # TypeScript definitions
+│   ├── api.ts               # API request/response types
+│   ├── avatar.ts            # Avatar and trait types
+│   └── index.ts             # Barrel export
 ├── next.config.ts
 ├── tailwind.config.ts
 ├── postcss.config.js
@@ -184,7 +196,7 @@ The codebase follows Next.js 15 best practices for server/client component separ
 - **Client Components**: Interactive UI, state management, browser APIs
 - **Proper Composition**: Server components can render client components
 
-See [Component Architecture Guide](./docs/COMPONENT_ARCHITECTURE.md) for detailed documentation.
+See [Component Architecture Guide](./docs/COMPONENT_ARCHITECTURE.md) and [Directory Structure Guide](./docs/DIRECTORY_STRUCTURE.md) for detailed documentation.
 
 ## Code Quality & Best Practices
 

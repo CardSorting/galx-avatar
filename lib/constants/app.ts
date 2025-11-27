@@ -1,5 +1,5 @@
 /**
- * Shared constants used across the application
+ * Application-wide constants
  */
 
 export const PAGINATION = {
@@ -10,12 +10,6 @@ export const ROUTES = {
   IDEATION: '/ideation',
   COLLECTION: '/collection',
   EDITOR: '/editor',
-} as const;
-
-export const STORAGE = {
-  DB_NAME: 'NanoBananaDB',
-  STORE_NAME: 'avatars',
-  DB_VERSION: 1,
 } as const;
 
 export const DELAYS = {

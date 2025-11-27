@@ -9,11 +9,11 @@ import { TraitSelector } from '@/components/avatar/TraitSelector';
 import { ErrorToast } from '@/components/layout/ErrorToast';
 import { PageSuspense } from '@/components/ui/PageSuspense';
 import { PageLoading } from '@/components/ui/LoadingSpinner';
-import { avatarStorage } from '@/lib/storage';
-import { TRAITS } from '@/lib/traits';
-import { apiClient } from '@/lib/api-client';
-import { createAvatar, downloadAvatar } from '@/lib/avatar-utils';
-import type { Avatar, Trait } from '@/types';
+import { avatarStorage } from '@/lib/client/storage';
+import { TRAITS } from '@/lib/shared/traits';
+import { apiClient } from '@/lib/client/api';
+import { createAvatar, downloadAvatar } from '@/lib/client/avatar';
+import type { Avatar, Trait } from '@/types/avatar';
 
 // Internal component for optimized image rendering with double-buffering
 const ImagePreview: React.FC<{ src: string; alt: string; isLoading: boolean }> = ({ src, alt, isLoading }) => {

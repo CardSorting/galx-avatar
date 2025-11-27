@@ -1,7 +1,10 @@
-import type { ApiError, GenerateAvatarResponse, EditAvatarResponse } from '@/types';
+'use client';
+
+import type { ApiError, GenerateAvatarResponse, EditAvatarResponse } from '@/types/api';
 
 /**
- * Standardized API client for Gemini endpoints with consistent error handling
+ * Client-side API client for Gemini endpoints
+ * Standardized error handling for client-side API calls
  */
 class ApiClient {
   private async request<T>(

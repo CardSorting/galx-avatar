@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import type { Avatar } from '@/types';
+import type { Avatar } from '@/types/avatar';
 
 interface AvatarCardProps {
   avatar: Avatar;
