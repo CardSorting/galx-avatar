@@ -1,17 +1,18 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/lib/stores/ui-store';
-import { collectionStorageService, avatarStorageService } from '@/lib/supabase/storage';
-import { Pagination } from '@/components/ui/Pagination';
+import { collectionStorageService } from '@/lib/supabase/storage';
 import { DraggableAvatar } from '@/components/avatar/DraggableAvatar';
 import { CollectionTags } from '@/components/avatar/CollectionTags';
+import { useCollection, useCollectionAvatars } from '@/hooks';
+import { SortSelect, EmptyState, SearchBar, CollectionFormModal, Pagination } from '@/components/vault';
+import { COLLECTION_AVATAR_SORT_OPTIONS, DEFAULT_PAGE_SIZE } from '@/lib/vault/constants';
 import type { DBAvatar, Collection } from '@/types/database';
 
 export default function CollectionDetailPage() {
@@ -22,131 +23,109 @@ export default function CollectionDetailPage() {
   
   const collectionId = params.id as string;
   
-  const [collection, setCollection] = useState<Collection | null>(null);
-  const [avatars, setAvatars] = useState<DBAvatar[]>([]);
-  const [totalAvatars, setTotalAvatars] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
+  // Selection and UI state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isMultiSelect, setIsMultiSelect] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [showCoverSelectionModal, setShowCoverSelectionModal] = useState(false);
   const [deleteAvatars, setDeleteAvatars] = useState(false);
+  
+  // Bulk operations state
+  const [isDeleting, setIsDeleting] = useState(false);
   const [isRemovingAvatars, setIsRemovingAvatars] = useState(false);
   const [operationProgress, setOperationProgress] = useState({ current: 0, total: 0 });
-  
+
   // Pagination and search state
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize] = useState(20);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'added_at' | 'order_index' | 'created_at'>('order_index');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
-  
-  // Edit form state
-  const [editName, setEditName] = useState('');
-  const [editDescription, setEditDescription] = useState('');
-  const [editIsPublic, setEditIsPublic] = useState(false);
-  const [editTags, setEditTags] = useState<string[]>([]);
-  const [isSaving, setIsSaving] = useState(false);
 
   // Drag and drop state
   const [draggedAvatarId, setDraggedAvatarId] = useState<string | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number>(-1);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  // Cover selection state
-  const [showCoverSelectionModal, setShowCoverSelectionModal] = useState(false);
+  // Use hooks for data fetching
+  const {
+    collection,
+    isLoading: isLoadingCollection,
+    refetch: refetchCollection,
+    updateCollection: updateCollectionState,
+  } = useCollection({
+    collectionId,
+    enabled: !!collectionId,
+  });
 
+  const {
+    avatars,
+    total: totalAvatars,
+    isLoading: isLoadingAvatars,
+    refetch: refetchAvatars,
+    updateOptions: updateAvatarOptions,
+  } = useCollectionAvatars({
+    collectionId,
+    enabled: !!collectionId,
+    initialOptions: {
+      search: searchQuery || undefined,
+      sortBy,
+      sortOrder,
+      limit: DEFAULT_PAGE_SIZE,
+      offset: (currentPage - 1) * DEFAULT_PAGE_SIZE,
+    },
+  });
+
+  // Check collection ownership and redirect if needed
   useEffect(() => {
-    const loadCollection = async () => {
-      if (!profile || !collectionId) return;
+    if (collection && profile && collection.user_id !== profile.id) {
+      toast.error('You do not have permission to view this collection');
+      router.push('/vault');
+    }
+  }, [collection, profile, router, toast]);
 
-      try {
-        setIsLoading(true);
-        const collectionData = await collectionStorageService.getCollection(collectionId);
-        if (!collectionData) {
-          toast.error('Collection not found');
-          router.push('/vault');
-          return;
-        }
-
-        // Check if user owns this collection
-        if (collectionData.user_id !== profile.id) {
-          toast.error('You do not have permission to view this collection');
-          router.push('/vault');
-          return;
-        }
-
-        setCollection(collectionData);
-        setEditName(collectionData.name);
-        setEditDescription(collectionData.description || '');
-        setEditIsPublic(collectionData.is_public);
-        setEditTags(collectionData.tags || []);
-      } catch (error) {
-        console.error('Failed to load collection:', error);
-        toast.error('Failed to load collection');
-        router.push('/vault');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadCollection();
-  }, [profile, collectionId, router, toast]);
-
-  // Load avatars with pagination and search
+  // Update avatar options when filters change
   useEffect(() => {
-    const loadAvatars = async () => {
-      if (!collectionId) return;
+    updateAvatarOptions({
+      search: searchQuery || undefined,
+      sortBy,
+      sortOrder,
+      limit: DEFAULT_PAGE_SIZE,
+      offset: (currentPage - 1) * DEFAULT_PAGE_SIZE,
+    });
+  }, [searchQuery, sortBy, sortOrder, currentPage, updateAvatarOptions]);
 
-      try {
-        setIsLoadingAvatars(true);
-        const offset = (currentPage - 1) * pageSize;
-        const result = await collectionStorageService.getCollectionAvatars(collectionId, {
-          search: searchQuery || undefined,
-          sortBy,
-          sortOrder,
-          limit: pageSize,
-          offset,
-        });
+  // Reset to first page when search or sort changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, sortBy, sortOrder]);
 
-        setAvatars(result.avatars);
-        setTotalAvatars(result.total);
-      } catch (error) {
-        console.error('Failed to load avatars:', error);
-        toast.error('Failed to load avatars');
-      } finally {
-        setIsLoadingAvatars(false);
-      }
-    };
+  const handleEdit = useCallback(async (data: {
+    name: string;
+    description: string;
+    tags: string[];
+    isPublic?: boolean;
+  }) => {
+    if (!collection) return;
 
-    loadAvatars();
-  }, [collectionId, currentPage, pageSize, searchQuery, sortBy, sortOrder, toast]);
-
-  const handleEdit = async () => {
-    if (!collection || !editName.trim()) return;
-
-    setIsSaving(true);
     try {
       const updated = await collectionStorageService.updateCollection(collection.id, {
-        name: editName.trim(),
-        description: editDescription.trim() || null,
-        is_public: editIsPublic,
-        tags: editTags,
+        name: data.name,
+        description: data.description || null,
+        is_public: data.isPublic ?? collection.is_public,
+        tags: data.tags,
         updated_at: new Date().toISOString(),
       });
 
-      setCollection(updated);
+      updateCollectionState(updated);
       setShowEditModal(false);
       toast.success('Collection updated successfully');
     } catch (error) {
       console.error('Failed to update collection:', error);
       toast.error('Failed to update collection');
-    } finally {
-      setIsSaving(false);
+      throw error;
     }
-  };
+  }, [collection, updateCollectionState, toast]);
 
   const handleDelete = async () => {
     if (!collection || !isDeleting) return;
@@ -164,7 +143,7 @@ export default function CollectionDetailPage() {
     }
   };
 
-  const handleRemoveAvatars = async () => {
+  const handleRemoveAvatars = useCallback(async () => {
     if (selectedIds.length === 0) return;
 
     setIsRemovingAvatars(true);
@@ -179,22 +158,7 @@ export default function CollectionDetailPage() {
       toast.success(`Removed ${selectedIds.length} avatar(s) from collection`);
       
       // Refresh collection and avatars
-      const collectionData = await collectionStorageService.getCollection(collectionId);
-      if (collectionData) {
-        setCollection(collectionData);
-      }
-      
-      // Reload current page
-      const offset = (currentPage - 1) * pageSize;
-      const result = await collectionStorageService.getCollectionAvatars(collectionId, {
-        search: searchQuery || undefined,
-        sortBy,
-        sortOrder,
-        limit: pageSize,
-        offset,
-      });
-      setAvatars(result.avatars);
-      setTotalAvatars(result.total);
+      await Promise.all([refetchCollection(), refetchAvatars()]);
     } catch (error) {
       console.error('Failed to remove avatars:', error);
       toast.error('Failed to remove avatars from collection');
@@ -202,33 +166,22 @@ export default function CollectionDetailPage() {
       setIsRemovingAvatars(false);
       setOperationProgress({ current: 0, total: 0 });
     }
-  };
+  }, [selectedIds, collectionId, refetchCollection, refetchAvatars, toast]);
 
-  const totalPages = Math.ceil(totalAvatars / pageSize);
+  const totalPages = Math.ceil(totalAvatars / DEFAULT_PAGE_SIZE);
 
-  const handleMoveAvatar = async (avatarId: string, targetCollectionId: string) => {
+  const handleMoveAvatar = useCallback(async (avatarId: string, targetCollectionId: string) => {
     try {
       await collectionStorageService.moveAvatarToCollection(collectionId, targetCollectionId, avatarId);
       toast.success('Avatar moved successfully');
-      
-      // Reload avatars
-      const offset = (currentPage - 1) * pageSize;
-      const result = await collectionStorageService.getCollectionAvatars(collectionId, {
-        search: searchQuery || undefined,
-        sortBy,
-        sortOrder,
-        limit: pageSize,
-        offset,
-      });
-      setAvatars(result.avatars);
-      setTotalAvatars(result.total);
+      await refetchAvatars();
     } catch (error) {
       console.error('Failed to move avatar:', error);
       toast.error(error instanceof Error ? error.message : 'Failed to move avatar');
     }
-  };
+  }, [collectionId, refetchAvatars, toast]);
 
-  const handleReorder = async (avatarId: string, direction: 'up' | 'down') => {
+  const handleReorder = useCallback(async (avatarId: string, direction: 'up' | 'down') => {
     if (!collection) return;
 
     const currentIndex = avatars.findIndex(a => a.id === avatarId);
@@ -248,21 +201,13 @@ export default function CollectionDetailPage() {
       await collectionStorageService.reorderAvatarsInCollection(collectionId, avatarIds);
       
       // Reload to reflect new order
-      const offset = (currentPage - 1) * pageSize;
-      const result = await collectionStorageService.getCollectionAvatars(collectionId, {
-        search: searchQuery || undefined,
-        sortBy: 'order_index',
-        sortOrder: 'asc',
-        limit: pageSize,
-        offset,
-      });
-      setAvatars(result.avatars);
+      await refetchAvatars();
       toast.success('Avatar reordered');
     } catch (error) {
       console.error('Failed to reorder avatar:', error);
       toast.error('Failed to reorder avatar');
     }
-  };
+  }, [collection, avatars, collectionId, refetchAvatars, toast]);
 
   // Drag and drop handlers
   const handleDragStart = (e: React.DragEvent, avatarId: string, index: number) => {
@@ -277,7 +222,7 @@ export default function CollectionDetailPage() {
     e.dataTransfer.dropEffect = 'move';
   };
 
-  const handleDrop = async (e: React.DragEvent, targetIndex: number) => {
+  const handleDrop = useCallback(async (e: React.DragEvent, targetIndex: number) => {
     e.preventDefault();
     
     if (draggedAvatarId === null || draggedIndex === -1) return;
@@ -290,15 +235,7 @@ export default function CollectionDetailPage() {
 
     try {
       await collectionStorageService.moveAvatarInCollection(collectionId, draggedAvatarId, targetIndex);
-      
-      // Reload to reflect new order
-      const offset = (currentPage - 1) * pageSize;
-      const result = await collectionStorageService.getCollectionAvatars(collectionId, {
-        search: searchQuery || undefined,
-        sortBy: 'order_index',
-        sortOrder: 'asc',
-      });
-      setAvatars(result.avatars);
+      await refetchAvatars();
       toast.success('Avatar moved');
     } catch (error) {
       console.error('Failed to move avatar:', error);
@@ -308,7 +245,7 @@ export default function CollectionDetailPage() {
       setDraggedAvatarId(null);
       setDraggedIndex(-1);
     }
-  };
+  }, [draggedAvatarId, draggedIndex, collectionId, refetchAvatars, toast]);
 
   const handleDragEnd = () => {
     setDragOverIndex(null);
@@ -316,20 +253,17 @@ export default function CollectionDetailPage() {
     setDraggedIndex(-1);
   };
 
-  const handleSetCover = async (avatarId: string) => {
+  const handleSetCover = useCallback(async (avatarId: string) => {
     try {
       await collectionStorageService.setCollectionCover(collectionId, avatarId);
-      const updated = await collectionStorageService.getCollection(collectionId);
-      if (updated) {
-        setCollection(updated);
-      }
+      await refetchCollection();
       setShowCoverSelectionModal(false);
       toast.success('Cover image updated');
     } catch (error) {
       console.error('Failed to set cover:', error);
       toast.error('Failed to set cover image');
     }
-  };
+  }, [collectionId, refetchCollection, toast]);
 
   const toggleSelect = (id: string) => {
     if (isMultiSelect) {
@@ -346,7 +280,7 @@ export default function CollectionDetailPage() {
     [avatars, selectedIds]
   );
 
-  if (isLoading) {
+  if (isLoadingCollection) {
     return (
       <div className="max-w-7xl mx-auto px-6 py-8">
         <div className="animate-pulse space-y-6">
@@ -441,68 +375,18 @@ export default function CollectionDetailPage() {
       {/* Search and Sort Bar */}
       <div className="mb-4 p-4 bg-surface-50 border border-white/[0.06] rounded-xl">
         <div className="flex items-center gap-3 flex-wrap">
-          {/* Search */}
-          <div className="flex-1 min-w-[200px] relative">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1); // Reset to first page on search
-              }}
-              placeholder="Search avatars..."
-              className="w-full px-4 py-2 pl-10 bg-surface-100 border border-white/10 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all"
-            />
-            <svg
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </div>
-
-          {/* Sort */}
-          <div className="relative">
-            <select
-              value={sortBy}
-              onChange={(e) => {
-                setSortBy(e.target.value as any);
-                setCurrentPage(1);
-              }}
-              className="px-3 py-2 bg-surface-100 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent appearance-none pr-8"
-            >
-              <option value="order_index">Custom Order</option>
-              <option value="added_at">Date Added</option>
-              <option value="created_at">Date Created</option>
-            </select>
-            <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
-              <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </div>
-          </div>
-
-          {/* Sort Order */}
-          <button
-            onClick={() => {
-              setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-              setCurrentPage(1);
-            }}
-            className="p-2 bg-surface-100 hover:bg-surface-200 border border-white/10 rounded-lg text-slate-400 hover:text-white transition-colors"
-            title={sortOrder === 'asc' ? 'Ascending' : 'Descending'}
-          >
-            {sortOrder === 'asc' ? (
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-              </svg>
-            ) : (
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            )}
-          </button>
+          <SearchBar
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search avatars..."
+          />
+          <SortSelect
+            value={sortBy}
+            onChange={setSortBy}
+            options={COLLECTION_AVATAR_SORT_OPTIONS}
+            sortOrder={sortOrder}
+            onSortOrderChange={setSortOrder}
+          />
         </div>
       </div>
 
@@ -554,30 +438,28 @@ export default function CollectionDetailPage() {
       {/* Avatars Grid */}
       {isLoadingAvatars ? (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-          {[...Array(pageSize)].map((_, i) => (
+          {[...Array(DEFAULT_PAGE_SIZE)].map((_, i) => (
             <div key={i} className="aspect-square bg-surface-100 rounded-xl animate-pulse" />
           ))}
         </div>
       ) : avatars.length === 0 ? (
-        <div className="text-center py-20 bg-surface-50 border border-dashed border-white/10 rounded-2xl">
-          <div className="w-20 h-20 mx-auto mb-4 rounded-2xl bg-surface-100 flex items-center justify-center">
-            <span className="text-4xl">🖼️</span>
-          </div>
-          <h3 className="text-xl font-semibold text-white mb-2">
-            {searchQuery ? 'No avatars found' : 'No avatars in this collection'}
-          </h3>
-          <p className="text-slate-500 mb-6">
-            {searchQuery 
+        <EmptyState
+          icon={<span className="text-4xl">🖼️</span>}
+          title={searchQuery ? 'No avatars found' : 'No avatars in this collection'}
+          description={
+            searchQuery 
               ? 'Try adjusting your search query.'
               : 'Add avatars from your vault to get started.'
-            }
-          </p>
-          {!searchQuery && (
-            <Button onClick={() => router.push('/vault')}>
-              Go to Vault
-            </Button>
-          )}
-        </div>
+          }
+          action={
+            !searchQuery
+              ? {
+                  label: 'Go to Vault',
+                  onClick: () => router.push('/vault'),
+                }
+              : undefined
+          }
+        />
       ) : (
         <>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
@@ -608,114 +490,22 @@ export default function CollectionDetailPage() {
             })}
           </div>
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="mt-6 flex items-center justify-center gap-2">
-              <Button
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                disabled={currentPage === 1}
-                variant="secondary"
-                size="sm"
-              >
-                Previous
-              </Button>
-              <span className="text-sm text-slate-400 px-4">
-                Page {currentPage} of {totalPages}
-              </span>
-              <Button
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                disabled={currentPage === totalPages}
-                variant="secondary"
-                size="sm"
-              >
-                Next
-              </Button>
-            </div>
-          )}
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
         </>
       )}
 
       {/* Edit Collection Modal */}
-      <Modal
+      <CollectionFormModal
         isOpen={showEditModal}
         onClose={() => setShowEditModal(false)}
+        onSubmit={handleEdit}
+        initialData={collection}
         title="Edit Collection"
-      >
-        <div className="p-6 space-y-6">
-          <div>
-            <label htmlFor="edit-name" className="block text-sm font-medium text-white mb-2">
-              Collection name
-            </label>
-            <input
-              id="edit-name"
-              type="text"
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              placeholder="Enter collection name..."
-              className="w-full px-4 py-3 bg-surface-100 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="edit-description" className="block text-sm font-medium text-white mb-2">
-              Description (optional)
-            </label>
-            <textarea
-              id="edit-description"
-              value={editDescription}
-              onChange={(e) => setEditDescription(e.target.value)}
-              placeholder="Describe this collection..."
-              rows={3}
-              className="w-full px-4 py-3 bg-surface-100 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all resize-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-white mb-2">
-              Tags
-            </label>
-            <CollectionTags
-              tags={editTags}
-              onTagsChange={setEditTags}
-              editable={true}
-            />
-            <p className="text-xs text-slate-400 mt-2">
-              Add tags to organize and categorize your collection
-            </p>
-          </div>
-
-          <div>
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={editIsPublic}
-                onChange={(e) => setEditIsPublic(e.target.checked)}
-                className="w-5 h-5 rounded border-white/20 bg-surface-100 text-accent focus:ring-2 focus:ring-accent/50"
-              />
-              <div>
-                <span className="text-sm font-medium text-white">Make collection public</span>
-                <p className="text-xs text-slate-400">Others can view this collection</p>
-              </div>
-            </label>
-          </div>
-
-          <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
-            <Button
-              onClick={() => setShowEditModal(false)}
-              variant="ghost"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleEdit}
-              disabled={!editName.trim() || isSaving}
-              isLoading={isSaving}
-            >
-              Save Changes
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      />
 
       {/* Delete Collection Modal */}
       <Modal
@@ -802,10 +592,7 @@ export default function CollectionDetailPage() {
                 onClick={async () => {
                   try {
                     await collectionStorageService.clearCollectionCover(collectionId);
-                    const updated = await collectionStorageService.getCollection(collectionId);
-                    if (updated) {
-                      setCollection(updated);
-                    }
+                    await refetchCollection();
                     toast.success('Cover image cleared');
                   } catch (error) {
                     console.error('Failed to clear cover:', error);

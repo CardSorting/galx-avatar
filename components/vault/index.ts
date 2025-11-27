@@ -7,4 +7,5 @@ export { SortSelect } from './SortSelect';
 export { EmptyState } from './EmptyState';
 export { SearchBar } from './SearchBar';
 export { CollectionFormModal } from './CollectionFormModal';
+export { Pagination } from './Pagination';
 

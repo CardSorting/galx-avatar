@@ -5,12 +5,12 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Button } from '@/components/ui/Button';
-import { avatarStorageService, collectionStorageService } from '@/lib/supabase/storage';
+import { collectionStorageService, avatarStorageService } from '@/lib/supabase/storage';
 import { CollectionThumbnail } from '@/components/avatar/CollectionThumbnail';
 import { CollectionTags } from '@/components/avatar/CollectionTags';
 import { CollectionQuickActions } from '@/components/avatar/CollectionQuickActions';
 import { useToast } from '@/lib/stores/ui-store';
-import { useCollections } from '@/hooks/use-collections';
+import { useAvatars, useCollections } from '@/hooks';
 import { FilterBar, SortSelect, EmptyState, SearchBar, CollectionFormModal } from '@/components/vault';
 import { COLLECTION_SORT_OPTIONS } from '@/lib/vault/constants';
 import type { DBAvatar, Collection } from '@/types/database';
@@ -20,9 +20,7 @@ export default function VaultPage() {
   const { profile } = useAuth();
   const toast = useToast();
   
-  // Avatar state
-  const [avatars, setAvatars] = useState<DBAvatar[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  // Selection and view state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isMultiSelect, setIsMultiSelect] = useState(false);
   const [filter, setFilter] = useState<'all' | 'public' | 'private'>('all');
@@ -61,22 +59,15 @@ export default function VaultPage() {
     },
   });
 
-  useEffect(() => {
-    const loadAvatars = async () => {
-      if (!profile) return;
-
-      try {
-        const data = await avatarStorageService.getUserAvatars(profile.id);
-        setAvatars(data);
-      } catch (error) {
-        console.error('Failed to load avatars:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadAvatars();
-  }, [profile]);
+  // Use avatars hook
+  const {
+    avatars,
+    isLoading,
+    refetch: refetchAvatars,
+  } = useAvatars({
+    userId: profile?.id,
+    enabled: viewMode === 'grid' && !!profile,
+  });
 
   // Update collection options when filters change
   useEffect(() => {
@@ -166,10 +157,10 @@ export default function VaultPage() {
         setOperationProgress({ current: i + 1, total: selectedIds.length });
       }
       
-      setAvatars(prev => prev.filter(a => !selectedIds.includes(a.id)));
       setSelectedIds([]);
       setIsMultiSelect(false);
       toast.success(`Deleted ${selectedIds.length} avatar(s)`);
+      await refetchAvatars();
     } catch (error) {
       console.error('Failed to delete:', error);
       toast.error('Failed to delete avatars');
