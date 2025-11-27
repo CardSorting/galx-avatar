@@ -13,7 +13,7 @@ import { DELAYS } from '@/lib/constants/app';
 export function downloadAvatar(avatar: Avatar): void {
   const link = document.createElement('a');
   link.href = avatar.imageData;
-  link.download = `dreambeesart-${avatar.id.slice(0, 6)}.png`;
+  link.download = `nano-banana-${avatar.id.slice(0, 6)}.png`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

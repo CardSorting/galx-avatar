@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 
 // Animated Bee Logo SVG
@@ -453,38 +454,54 @@ export function GeometricShapes({ className = "w-full h-full" }: { className?: s
 
 // Floating Particles SVG
 export function FloatingParticlesSVG({ count = 20 }: { count?: number }) {
+  const [particles, setParticles] = useState<Array<{
+    x: number;
+    y: number;
+    size: number;
+    delay: number;
+    color: string;
+    duration: number;
+  }>>([]);
+
+  // Generate particles only on client to avoid hydration mismatch
+  useEffect(() => {
+    const generatedParticles = Array.from({ length: count }).map(() => {
+      const colors = ['#FFD700', '#8B5CF6', '#00f0ff'];
+      return {
+        x: Math.random() * 400,
+        y: Math.random() * 400,
+        size: 2 + Math.random() * 3,
+        delay: Math.random() * 2,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        duration: 4 + Math.random() * 2,
+      };
+    });
+    setParticles(generatedParticles);
+  }, [count]);
+
   return (
     <svg viewBox="0 0 400 400" className="absolute inset-0 w-full h-full" preserveAspectRatio="none">
-      {Array.from({ length: count }).map((_, i) => {
-        const x = Math.random() * 400;
-        const y = Math.random() * 400;
-        const size = 2 + Math.random() * 3;
-        const delay = Math.random() * 2;
-        const colors = ['#FFD700', '#8B5CF6', '#00f0ff'];
-        const color = colors[Math.floor(Math.random() * colors.length)];
-        
-        return (
-          <motion.circle
-            key={i}
-            cx={x}
-            cy={y}
-            r={size}
-            fill={color}
-            opacity="0.6"
-            animate={{
-              y: [y, y - 100, y],
-              opacity: [0.6, 1, 0.6],
-              scale: [1, 1.5, 1],
-            }}
-            transition={{
-              duration: 4 + Math.random() * 2,
-              repeat: Infinity,
-              delay,
-              ease: "easeInOut",
-            }}
-          />
-        );
-      })}
+      {particles.map((particle, i) => (
+        <motion.circle
+          key={i}
+          cx={particle.x}
+          cy={particle.y}
+          r={particle.size}
+          fill={particle.color}
+          opacity="0.6"
+          animate={{
+            y: [particle.y, particle.y - 100, particle.y],
+            opacity: [0.6, 1, 0.6],
+            scale: [1, 1.5, 1],
+          }}
+          transition={{
+            duration: particle.duration,
+            repeat: Infinity,
+            delay: particle.delay,
+            ease: "easeInOut",
+          }}
+        />
+      ))}
     </svg>
   );
 }
