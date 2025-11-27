@@ -195,14 +195,14 @@ export default function DashboardPage() {
 
       {/* Quick Actions */}
       <section id="create-flow" className="mb-12">
-        <div className="flex flex-col gap-2 mb-4">
-          <div className="flex items-center gap-2">
+        <div className="mb-8">
+          <div className="flex items-center gap-2 mb-3">
             <div className="w-1 h-5 bg-gradient-to-b from-accent to-magenta rounded-full" />
             <span className="text-xs uppercase tracking-[0.18em] text-slate-400">Creation</span>
           </div>
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-2">
-            <h2 className="text-2xl font-display font-bold text-white">Choose your flow</h2>
-            <p className="text-sm text-slate-400">Pick a path: deep Studio sessions, rapid drafts, or organize the vault.</p>
+          <div className="space-y-3">
+            <h2 className="text-3xl md:text-4xl font-display font-bold text-white">Choose your flow</h2>
+            <p className="text-lg text-slate-300 max-w-2xl">Pick a path: deep Studio sessions, rapid drafts, or organize the vault.</p>
           </div>
         </div>
 
@@ -216,30 +216,30 @@ export default function DashboardPage() {
         >
           <Link
             href="/studio"
-            className="group block h-full p-8 glass-strong rounded-2xl border border-accent/40 hover:border-accent/60 hover:shadow-glow transition-all relative overflow-hidden"
+            className="group block h-full p-10 glass-strong rounded-2xl border-2 border-accent/50 hover:border-accent/70 hover:shadow-glow transition-all relative overflow-hidden"
           >
-            <div className="absolute inset-0 bg-gradient-to-br from-accent/12 via-accent/6 to-magenta/14 opacity-80" />
-            <div className="absolute -right-12 -bottom-16 w-48 h-48 bg-magenta/25 blur-3xl" />
+            <div className="absolute inset-0 bg-gradient-to-br from-accent/15 via-accent/8 to-magenta/16 opacity-90" />
+            <div className="absolute -right-12 -bottom-16 w-48 h-48 bg-magenta/30 blur-3xl" />
             <div className="relative z-10">
-              <div className="flex items-start justify-between mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg shadow-accent/30">
-                    <span className="text-3xl">🍌</span>
+              <div className="flex items-start justify-between mb-8">
+                <div className="flex items-center gap-4">
+                  <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center group-hover:scale-110 transition-transform shadow-xl shadow-accent/40">
+                    <span className="text-4xl">🍌</span>
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-xs uppercase tracking-[0.14em] text-accent font-semibold">Primary flow</span>
-                    <span className="text-sm text-slate-300">Full control, guided steps</span>
+                    <span className="text-sm uppercase tracking-[0.14em] text-accent font-bold">Primary flow</span>
+                    <span className="text-base text-slate-200 font-medium">Full control, guided steps</span>
                   </div>
                 </div>
-                <div className="px-3 py-1.5 bg-accent/15 border border-accent/30 rounded-full text-xs font-semibold text-white">
+                <div className="px-4 py-2 bg-accent/20 border border-accent/40 rounded-full text-sm font-bold text-white">
                   Studio
                 </div>
               </div>
-              <h3 className="text-2xl md:text-3xl font-display font-bold text-white mb-2">Open Studio</h3>
-              <p className="text-slate-100 text-base md:text-lg mb-6 leading-relaxed max-w-xl">
+              <h3 className="text-3xl md:text-4xl font-display font-bold text-white mb-4 leading-tight">Open Studio</h3>
+              <p className="text-slate-100 text-lg md:text-xl mb-8 leading-relaxed max-w-xl font-medium">
                 Ideate, collect inspiration, generate, and polish without leaving the editor.
               </p>
-              <div className="grid sm:grid-cols-3 gap-3 text-sm font-semibold text-white/90">
+              <div className="grid sm:grid-cols-3 gap-4 text-sm font-semibold text-white">
                 {[
                   { step: '1', title: 'Prompt & references', hint: 'Mood, pose, vibe' },
                   { step: '2', title: 'Generate & edit', hint: 'Iterate with tools' },
@@ -247,15 +247,15 @@ export default function DashboardPage() {
                 ].map((item) => (
                   <div
                     key={item.step}
-                    className="relative p-3 rounded-xl border border-white/15 bg-white/6 group-hover:border-white/30 transition-colors"
+                    className="relative p-4 rounded-xl border border-white/20 bg-white/8 group-hover:border-white/40 transition-colors hover:bg-white/10"
                   >
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 border border-white/30 text-xs font-bold">
+                    <div className="flex items-center gap-3 mb-2">
+                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent/20 border border-accent/40 text-sm font-bold">
                         {item.step}
                       </span>
-                      <span className="text-sm">{item.title}</span>
+                      <span className="text-base font-semibold">{item.title}</span>
                     </div>
-                    <p className="text-[11px] text-slate-300">{item.hint}</p>
+                    <p className="text-sm text-slate-200">{item.hint}</p>
                   </div>
                 ))}
               </div>
@@ -271,36 +271,36 @@ export default function DashboardPage() {
         >
           <Link
             href="/create"
-            className="group block h-full p-6 glass rounded-2xl border border-white/[0.1] hover:border-accent/50 hover:shadow-lg hover:shadow-accent/15 transition-all relative overflow-hidden"
+            className="group block h-full p-7 glass rounded-2xl border border-accent/30 hover:border-accent/60 hover:shadow-lg hover:shadow-accent/20 transition-all relative overflow-hidden"
           >
             <div className="absolute inset-0 opacity-0 group-hover:opacity-100 bg-gradient-to-br from-accent/10 to-magenta/10 transition-opacity" />
             <div className="relative">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between mb-5">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg shadow-accent/20">
-                    <svg className="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg shadow-accent/25">
+                    <svg className="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                     </svg>
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-[11px] uppercase tracking-[0.14em] text-slate-400">Fast Track</span>
-                    <span className="text-sm text-slate-200">One-shot idea</span>
+                    <span className="text-sm uppercase tracking-[0.14em] text-slate-400 font-semibold">Fast Track</span>
+                    <span className="text-base text-slate-200 font-medium">One-shot idea</span>
                   </div>
                 </div>
-                <span className="px-3 py-1 text-[11px] font-semibold rounded-full bg-white/[0.08] border border-white/[0.1] text-slate-200 uppercase tracking-[0.14em]">
+                <div className="px-3 py-1.5 text-sm font-bold rounded-full bg-accent/15 border border-accent/30 text-accent uppercase tracking-wide">
                   Quick Create
-                </span>
+                </div>
               </div>
-              <h3 className="text-xl font-display font-bold text-white mb-2">Rapid generate</h3>
-              <p className="text-slate-300 text-sm leading-relaxed mb-4">Ship an idea in seconds. Perfect for drafts and quick inspiration.</p>
-              <div className="flex items-center justify-between text-sm font-semibold text-accent">
-                <span className="inline-flex items-center gap-2 group-hover:translate-x-1 transition-transform">
+              <h3 className="text-2xl font-display font-bold text-white mb-3 leading-tight">Rapid generate</h3>
+              <p className="text-slate-200 text-base leading-relaxed mb-5 font-medium">Ship an idea in seconds. Perfect for drafts and quick inspiration.</p>
+              <div className="flex items-center justify-between">
+                <div className="inline-flex items-center gap-2 text-base font-bold text-accent group-hover:translate-x-1 transition-transform">
                   <span>Generate now</span>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
-                </span>
-                <span className="text-[11px] uppercase tracking-[0.16em] text-slate-400">~30s</span>
+                </div>
+                <div className="text-sm uppercase tracking-wide text-slate-400 font-semibold">~30s</div>
               </div>
             </div>
           </Link>
@@ -314,36 +314,36 @@ export default function DashboardPage() {
         >
           <Link
             href="/vault"
-            className="group block h-full p-6 rounded-2xl border border-white/[0.08] bg-white/[0.04] hover:border-magenta/50 hover:shadow-lg hover:shadow-magenta/15 transition-all relative overflow-hidden"
+            className="group block h-full p-7 glass rounded-2xl border border-accent/30 hover:border-magenta/60 hover:shadow-lg hover:shadow-magenta/20 transition-all relative overflow-hidden"
           >
             <div className="absolute inset-0 opacity-0 group-hover:opacity-100 bg-gradient-to-br from-magenta/10 to-accent/10 transition-opacity" />
             <div className="relative">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between mb-5">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-magenta to-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg shadow-magenta/25">
-                    <svg className="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-magenta to-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg shadow-magenta/25">
+                    <svg className="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 9.75V19.5A1.5 1.5 0 006 21h12a1.5 1.5 0 001.5-1.5V9.75m-15 0L12 3l7.5 6.75m-15 0H21" />
                     </svg>
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-[11px] uppercase tracking-[0.14em] text-slate-400">Library</span>
-                    <span className="text-sm text-slate-200">Archive & series</span>
+                    <span className="text-sm uppercase tracking-[0.14em] text-slate-400 font-semibold">Library</span>
+                    <span className="text-base text-slate-200 font-medium">Archive & series</span>
                   </div>
                 </div>
-                <span className="px-3 py-1 text-[11px] font-semibold rounded-full bg-white/[0.08] border border-white/[0.1] text-slate-200 uppercase tracking-[0.14em]">
+                <div className="px-3 py-1.5 text-sm font-bold rounded-full bg-magenta/15 border border-magenta/30 text-magenta uppercase tracking-wide">
                   Vault
-                </span>
+                </div>
               </div>
-              <h3 className="text-xl font-display font-bold text-white mb-2">Organize your work</h3>
-              <p className="text-slate-300 text-sm leading-relaxed mb-4">Revisit prompts, bundle collections, and keep the best sets together.</p>
-              <div className="flex items-center justify-between text-sm font-semibold text-magenta">
-                <span className="inline-flex items-center gap-2 group-hover:translate-x-1 transition-transform">
+              <h3 className="text-2xl font-display font-bold text-white mb-3 leading-tight">Organize your work</h3>
+              <p className="text-slate-200 text-base leading-relaxed mb-5 font-medium">Revisit prompts, bundle collections, and keep the best sets together.</p>
+              <div className="flex items-center justify-between">
+                <div className="inline-flex items-center gap-2 text-base font-bold text-magenta group-hover:translate-x-1 transition-transform">
                   <span>Browse {recentAvatars.length ? `${recentAvatars.length} pieces` : 'collection'}</span>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
-                </span>
-                <span className="text-[11px] uppercase tracking-[0.16em] text-slate-400">Save</span>
+                </div>
+                <div className="text-sm uppercase tracking-wide text-slate-400 font-semibold">Save</div>
               </div>
             </div>
           </Link>
