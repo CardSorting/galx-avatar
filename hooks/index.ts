@@ -12,4 +12,9 @@ export { useSelection } from './use-selection';
 export type { UseSelectionReturn } from './use-selection';
 export { useVaultFilters } from './use-vault-filters';
 export type { PrivacyFilter, ViewMode, CollectionSortOptions, AvatarSortOptions, UseVaultFiltersReturn } from './use-vault-filters';
+export { useCollectionOperations } from './use-collection-operations';
+export { useDragAndDrop } from './use-drag-and-drop';
+export { useCollectionFilters } from './use-collection-filters';
+export type { CollectionAvatarSortBy, SortOrder } from './use-collection-filters';
+export { useDebounce } from './use-debounce';
 

@@ -14,4 +14,5 @@ export { CollectionCard } from './CollectionCard';
 export { CollectionGrid } from './CollectionGrid';
 export { AvatarGrid } from './AvatarGrid';
 export { VaultHeader } from './VaultHeader';
+export * from './CollectionDetail';
 
