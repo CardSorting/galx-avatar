@@ -153,7 +153,7 @@ export default function OnboardingPage() {
         className="text-center"
       >
         <div className="w-24 h-24 mx-auto mb-8 rounded-2xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center shadow-glow">
-          <span className="text-5xl">🍌</span>
+          <span className="text-5xl">🐝</span>
         </div>
         <h1 className="text-4xl font-display font-bold text-white mb-4">
           Welcome to DreamBeesArt!
@@ -358,7 +358,7 @@ export default function OnboardingPage() {
       <div className="min-h-screen flex items-center justify-center bg-surface">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center animate-pulse">
-            <span className="text-2xl">🍌</span>
+            <span className="text-2xl">🐝</span>
           </div>
           <p className="text-slate-400 text-sm">Loading...</p>
         </div>

@@ -17,7 +17,7 @@ export const AvatarDetailsModal: React.FC<AvatarDetailsModalProps> = ({ isOpen, 
   const downloadImage = () => {
     const link = document.createElement('a');
     link.href = avatar.imageData;
-    link.download = `nano-banana-${avatar.id.slice(0, 8)}.png`;
+    link.download = `dreambeesart-${avatar.id.slice(0, 8)}.png`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

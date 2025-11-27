@@ -32,7 +32,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen flex items-center justify-center bg-surface">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center animate-pulse">
-            <span className="text-2xl">🍌</span>
+            <span className="text-2xl">🐝</span>
           </div>
           <p className="text-slate-400 text-sm">Loading...</p>
         </div>
@@ -55,7 +55,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="h-16 flex items-center px-4 border-b border-white/[0.06]">
           <Link href="/dashboard" className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center shadow-lg shadow-accent/20 flex-shrink-0">
-              <span className="text-xl">🍌</span>
+              <span className="text-xl">🐝</span>
             </div>
             {!isSidebarCollapsed && (
               <motion.span 
@@ -63,7 +63,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 animate={{ opacity: 1 }}
                 className="font-display font-bold text-lg text-white whitespace-nowrap"
               >
-                Nano<span className="gradient-text">Banana</span>
+                Dream<span className="gradient-text">BeesArt</span>
               </motion.span>
             )}
           </Link>

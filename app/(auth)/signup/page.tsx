@@ -106,10 +106,10 @@ function SignupContent() {
         {/* Logo */}
         <Link href="/" className="inline-flex items-center gap-3 mb-6 group">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-400 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-cyan-500/20 group-hover:shadow-cyan-500/40 transition-shadow">
-            <span className="text-2xl">🍌</span>
+            <span className="text-2xl">🐝</span>
           </div>
           <h1 className="font-display font-bold text-2xl text-white">
-            Nano<span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-400">Banana</span>
+            Dream<span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-400">BeesArt</span>
           </h1>
         </Link>
         
