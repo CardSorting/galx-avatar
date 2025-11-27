@@ -19,4 +19,6 @@ export type { CollectionAvatarSortBy, SortOrder } from './use-collection-filters
 export { useDebounce } from './use-debounce';
 export { useSolanaWallet } from './use-solana-wallet';
 export type { UseSolanaWalletReturn } from './use-solana-wallet';
+export { useSolanaNFT } from './use-solana-nft';
+export type { UseSolanaNFTReturn } from './use-solana-nft';
 
