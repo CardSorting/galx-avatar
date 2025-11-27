@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { getSupabaseClient } from '@/lib/supabase/client';
+import { useSolanaWallet } from '@/hooks/use-solana-wallet';
 
 function SignupContent() {
   const router = useRouter();
@@ -19,6 +20,7 @@ function SignupContent() {
   const [success, setSuccess] = useState(false);
 
   const supabase = getSupabaseClient();
+  const { isWalletInstalled, isLoading: isWalletLoading, signIn: signInWithSolana } = useSolanaWallet();
 
   const handleEmailSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +67,26 @@ function SignupContent() {
 
     if (error) {
       setError(error.message);
+      setIsLoading(false);
+    }
+  };
+
+  const handleSolanaSignup = async () => {
+    setIsLoading(true);
+    setError('');
+
+    try {
+      const result = await signInWithSolana();
+      
+      if (result.success) {
+        router.push(redirect);
+      } else {
+        setError(result.error || 'Failed to sign up with Solana wallet');
+        setIsLoading(false);
+      }
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to sign up with Solana wallet';
+      setError(errorMessage);
       setIsLoading(false);
     }
   };
@@ -155,6 +177,19 @@ function SignupContent() {
             </svg>
             Sign up with Discord
           </button>
+
+          {isWalletInstalled && (
+            <button
+              onClick={handleSolanaSignup}
+              disabled={isLoading || isWalletLoading}
+              className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-gradient-to-r from-[#9945FF] to-[#14F195] text-white rounded-xl font-medium hover:from-[#7A35CC] hover:to-[#11C177] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-500/20"
+            >
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+              </svg>
+              Sign up with Solana
+            </button>
+          )}
         </div>
 
         <div className="relative my-6">

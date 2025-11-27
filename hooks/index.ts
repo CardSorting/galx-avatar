@@ -17,4 +17,6 @@ export { useDragAndDrop } from './use-drag-and-drop';
 export { useCollectionFilters } from './use-collection-filters';
 export type { CollectionAvatarSortBy, SortOrder } from './use-collection-filters';
 export { useDebounce } from './use-debounce';
+export { useSolanaWallet } from './use-solana-wallet';
+export type { UseSolanaWalletReturn } from './use-solana-wallet';
 
