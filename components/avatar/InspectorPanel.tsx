@@ -3,6 +3,7 @@
 import React from 'react';
 import type { Avatar } from '@/types/avatar';
 import { Button } from '@/components/ui/Button';
+import { SaveToVaultPanel } from '@/components/studio/SaveToVaultPanel';
 
 interface InspectorPanelProps {
   selectedAvatars: Avatar[];
@@ -82,6 +83,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     Clear Selection
                 </Button>
              </div>
+
+             <div className="p-5 border-t border-slate-700/50">
+                <SaveToVaultPanel avatars={selectedAvatars} />
+             </div>
         </div>
       );
   }
@@ -147,6 +152,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         Delete
                     </Button>
                 </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-700/30">
+                <SaveToVaultPanel avatars={[primaryAvatar]} />
             </div>
         </div>
     </div>
