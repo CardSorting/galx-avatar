@@ -134,7 +134,7 @@
   /* Avatar grid item */
   .avatar-card {
     @apply relative aspect-square rounded-xl overflow-hidden bg-surface-100 
-           border border-white/[0.06] group cursor-pointer
+           border border-white/[0.06] cursor-pointer
            hover:border-accent/30 hover:shadow-glow-sm transition-all duration-300;
   }
 

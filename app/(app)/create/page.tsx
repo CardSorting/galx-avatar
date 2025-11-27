@@ -206,7 +206,7 @@ export default function CreatePage() {
           {/* Generate button */}
           <Button
             onClick={handleGenerate}
-            disabled={!prompt.trim() || isGenerating || (usageStats && !usageStats.canGenerate)}
+            disabled={!prompt.trim() || isGenerating || (usageStats ? !usageStats.canGenerate : false)}
             isLoading={isGenerating}
             variant="gradient"
             size="lg"

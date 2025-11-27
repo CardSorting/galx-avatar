@@ -7,7 +7,10 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { Button } from '@/components/ui/Button';
 import { getSupabaseClient } from '@/lib/supabase/client';
-import type { ConversationWithParticipant, Message, Profile } from '@/types/database';
+import type { ConversationWithParticipant, Message, Profile, Database } from '@/types/database';
+
+type MessageUpdate = Database['public']['Tables']['messages']['Update'];
+type MessageInsert = Database['public']['Tables']['messages']['Insert'];
 
 export default function MessagesPage() {
   const { profile } = useAuth();
@@ -45,7 +48,7 @@ export default function MessagesPage() {
         if (error) throw error;
 
         // Transform to get other participant
-        const transformedConversations = (data || []).map(conv => {
+        const transformedConversations = (data || []).map((conv: any) => {
           const otherParticipant = conv.participant_1 === profile.id
             ? conv.participant_2_profile
             : conv.participant_1_profile;
@@ -90,6 +93,7 @@ export default function MessagesPage() {
       if (profile) {
         await supabase
           .from('messages')
+          // @ts-expect-error - Supabase type inference issue with Database type
           .update({ read: true })
           .eq('conversation_id', selectedConversation.id)
           .neq('sender_id', profile.id)
@@ -137,11 +141,15 @@ export default function MessagesPage() {
 
     setIsSending(true);
     try {
-      const { error } = await supabase.from('messages').insert({
+      const insertData: MessageInsert = {
         conversation_id: selectedConversation.id,
         sender_id: profile.id,
         content: newMessage.trim(),
-      });
+      };
+      const { error } = await supabase
+        .from('messages')
+        // @ts-expect-error - Supabase type inference issue with Database type
+        .insert(insertData);
 
       if (error) throw error;
       setNewMessage('');
