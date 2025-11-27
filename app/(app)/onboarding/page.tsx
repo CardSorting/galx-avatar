@@ -152,7 +152,7 @@ export default function OnboardingPage() {
           <span className="text-5xl">🍌</span>
         </div>
         <h1 className="text-4xl font-display font-bold text-white mb-4">
-          Welcome to NanoBanana!
+          Welcome to DreamBeesArt!
         </h1>
         <p className="text-xl text-slate-400 mb-8 max-w-lg mx-auto">
           Let's set up your profile and create your first AI avatar in just a few steps.

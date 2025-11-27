@@ -1,4 +1,4 @@
-# NanoBanana Avatar Forge
+# DreamBeesArt Avatar Forge
 
 A powerful AI-driven avatar creator and editor using Google Gemini 2.5 Flash Image. Generate unique characters, apply traits, and build your collection.
 
@@ -14,7 +14,7 @@ A powerful AI-driven avatar creator and editor using Google Gemini 2.5 Flash Ima
 ## Project Structure
 
 ```
-nanobanana-avatar-forge/
+dreambeesart-avatar-forge/
 ├── app/
 │   ├── layout.tsx           # Root layout with fonts, metadata
 │   ├── page.tsx             # Redirects to /ideation
@@ -84,7 +84,7 @@ nanobanana-avatar-forge/
 
 1. Clone the repository:
    ```bash
-   cd nanobanana-avatar-forge
+   cd dreambeesart-avatar-forge
    ```
 
 2. Install dependencies:
@@ -247,4 +247,4 @@ components/
 
 ## License
 
-MIT License - NanoBanana Project
+MIT License - DreamBeesArt Project

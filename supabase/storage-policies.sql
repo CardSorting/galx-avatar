@@ -1,4 +1,4 @@
--- NanoBanana Avatar Forge - Storage Bucket Policies
+-- DreamBeesArt Avatar Forge - Storage Bucket Policies
 -- Run this in your Supabase SQL Editor after creating the buckets
 -- 
 -- IMPORTANT: Create the buckets first in Supabase Dashboard → Storage

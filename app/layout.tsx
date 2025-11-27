@@ -14,18 +14,18 @@ const orbitron = Orbitron({
 });
 
 export const metadata: Metadata = {
-  title: 'NanoBanana Avatar Forge | AI-Powered Avatar Creation',
-  description: 'Create stunning AI-generated avatars with NanoBanana Avatar Forge. Join our creative community to design, share, and discover unique digital characters powered by Gemini AI.',
+  title: 'DreamBeesArt Avatar Forge | AI-Powered Avatar Creation',
+  description: 'Create stunning AI-generated avatars with DreamBeesArt Avatar Forge. Join our creative community to design, share, and discover unique digital characters powered by Gemini AI.',
   keywords: ['avatar', 'AI', 'generator', 'Gemini', 'character', 'digital art', 'community', 'NFT'],
-  authors: [{ name: 'NanoBanana' }],
+  authors: [{ name: 'DreamBeesArt' }],
   openGraph: {
-    title: 'NanoBanana Avatar Forge',
+    title: 'DreamBeesArt Avatar Forge',
     description: 'Create stunning AI-generated avatars and join our creative community.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'NanoBanana Avatar Forge',
+    title: 'DreamBeesArt Avatar Forge',
     description: 'Create stunning AI-generated avatars and join our creative community.',
   },
 };

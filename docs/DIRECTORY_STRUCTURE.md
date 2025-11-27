@@ -13,7 +13,7 @@ The project follows industry-standard practices with clear separation of concern
 ## Directory Structure
 
 ```
-nanobanana-avatar-forge/
+dreambeesart-avatar-forge/
 ├── app/                          # Next.js App Router
 │   ├── api/                      # API routes (server-side only)
 │   │   └── gemini/

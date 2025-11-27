@@ -1,4 +1,4 @@
-# NanoBanana Avatar Forge — Execution Playbook
+# DreamBeesArt Avatar Forge — Execution Playbook
 
 > Single source of truth for launch and post-launch execution.  
 > Scope locked. No feature creep. Ship fast, iterate based on data.
@@ -58,11 +58,11 @@ Dashboard → Authentication → Providers → Email
 Dashboard → Authentication → Email Templates
 
 Confirm signup:
-Subject: "Verify your NanoBanana account"
+Subject: "Verify your DreamBeesArt account"
 Body: Keep default, update branding
 
 Magic Link:
-Subject: "Your NanoBanana login link"  
+Subject: "Your DreamBeesArt login link"  
 Body: Keep default, update branding
 ```
 
@@ -72,7 +72,7 @@ Body: Keep default, update branding
 2. Create OAuth 2.0 Client ID (Web application)
 3. Authorized JavaScript origins: 
    - http://localhost:3000
-   - https://nanobanana.xyz
+   - https://dreambeesart.xyz
 4. Authorized redirect URIs:
    - https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback
 5. Copy Client ID and Client Secret
@@ -188,7 +188,7 @@ Product 2:
 ```
 Stripe Dashboard → Developers → Webhooks → Add endpoint
 
-Endpoint URL: https://nanobanana.xyz/api/webhooks/stripe
+Endpoint URL: https://dreambeesart.xyz/api/webhooks/stripe
 Events to send:
 ☑ checkout.session.completed
 ☑ customer.subscription.created
@@ -206,10 +206,10 @@ Save → Copy Signing Secret → STRIPE_WEBHOOK_SECRET
 Stripe Dashboard → Settings → Billing → Customer portal
 
 Business information:
-- Business name: NanoBanana
-- Support email: support@nanobanana.xyz
-- Privacy policy: https://nanobanana.xyz/privacy
-- Terms of service: https://nanobanana.xyz/terms
+- Business name: DreamBeesArt
+- Support email: support@dreambeesart.xyz
+- Privacy policy: https://dreambeesart.xyz/privacy
+- Terms of service: https://dreambeesart.xyz/terms
 
 Features:
 ☑ Allow customers to update subscriptions
@@ -262,7 +262,7 @@ NEXT_PUBLIC_APP_URL="http://localhost:3000"
 | `STRIPE_PRO_PRICE_ID` | Production price ID | Production |
 | `STRIPE_STUDIO_PRICE_ID` | Production price ID | Production |
 | `GEMINI_API_KEY` | API key | Production |
-| `NEXT_PUBLIC_APP_URL` | `https://nanobanana.xyz` | Production |
+| `NEXT_PUBLIC_APP_URL` | `https://dreambeesart.xyz` | Production |
 
 ---
 
@@ -290,7 +290,7 @@ vercel --prod
 
 | Check | How to Verify |
 |-------|---------------|
-| Landing page loads | Visit https://nanobanana.xyz |
+| Landing page loads | Visit https://dreambeesart.xyz |
 | Auth works | Sign up with email, verify email received |
 | Google OAuth works | Click "Continue with Google" |
 | Avatar generation works | Create avatar, check it appears |
@@ -412,7 +412,7 @@ Add to `app/(app)/layout.tsx`:
 ```
 
 **Feedback Form Questions:**
-1. What brought you to NanoBanana? (Open text)
+1. What brought you to DreamBeesArt? (Open text)
 2. What's the ONE thing we should improve? (Open text)
 3. How likely to recommend? (1-10)
 4. Can we contact you for a 15-min call? (Email optional)

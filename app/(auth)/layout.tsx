@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Sign In - NanoBanana Avatar Forge',
-  description: 'Sign in to NanoBanana Avatar Forge to create and share AI-generated avatars.',
+  title: 'Sign In - DreamBeesArt Avatar Forge',
+  description: 'Sign in to DreamBeesArt Avatar Forge to create and share AI-generated avatars.',
 };
 
 export default function AuthLayout({

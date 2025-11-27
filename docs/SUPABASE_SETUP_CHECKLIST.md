@@ -1,6 +1,6 @@
 # Supabase Setup Checklist
 
-Quick reference checklist for setting up Supabase for NanoBanana Avatar Forge.
+Quick reference checklist for setting up Supabase for DreamBeesArt Avatar Forge.
 
 ## Prerequisites
 - [ ] Supabase account created
@@ -43,10 +43,10 @@ Quick reference checklist for setting up Supabase for NanoBanana Avatar Forge.
 ### Email Templates
 - [ ] Navigate to: Dashboard → Authentication → Email Templates
 - [ ] Update "Confirm signup" template:
-  - [ ] Subject: "Verify your NanoBanana account"
+  - [ ] Subject: "Verify your DreamBeesArt account"
   - [ ] Update branding in body
 - [ ] Update "Magic Link" template:
-  - [ ] Subject: "Your NanoBanana login link"
+  - [ ] Subject: "Your DreamBeesArt login link"
   - [ ] Update branding in body
 
 ### Google OAuth (Optional but Recommended)
@@ -55,7 +55,7 @@ Quick reference checklist for setting up Supabase for NanoBanana Avatar Forge.
 - [ ] Create OAuth 2.0 Client ID (Web application)
 - [ ] Add authorized JavaScript origins:
   - [ ] `http://localhost:3000`
-  - [ ] `https://nanobanana.xyz` (or your production domain)
+  - [ ] `https://dreambeesart.xyz` (or your production domain)
 - [ ] Add authorized redirect URI:
   - [ ] `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`
 - [ ] Copy Client ID and Client Secret

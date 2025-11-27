@@ -64,7 +64,7 @@ export const useUserStore = create<UserState>()(
       },
     }),
     {
-      name: 'nanobanana-user',
+      name: 'dreambeesart-user',
       partialize: (state) => ({ 
         user: state.user,
         subscription: state.subscription,
