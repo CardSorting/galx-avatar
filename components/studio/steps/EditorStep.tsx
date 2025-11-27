@@ -33,7 +33,7 @@ const ImagePreview: React.FC<{ src: string; alt: string; isLoading: boolean }> =
   }, [src, displaySrc]);
 
   return (
-    <div className="relative w-full h-full bg-slate-900">
+    <div className="relative w-full h-full bg-surface">
       {/* Background Layer (Previous Image) - Keeps view stable during transition */}
       {previousSrc && (isTransitioning || isLoading) && (
         <img 
@@ -56,14 +56,14 @@ const ImagePreview: React.FC<{ src: string; alt: string; isLoading: boolean }> =
       {/* Loading Overlay */}
       <div 
         className={`absolute inset-0 flex flex-col items-center justify-center backdrop-blur-sm z-20 transition-all duration-300
-        ${isLoading ? 'bg-slate-900/60 opacity-100 visible' : 'bg-transparent opacity-0 invisible pointer-events-none'}`}
+        ${isLoading ? 'bg-surface/60 opacity-100 visible' : 'bg-transparent opacity-0 invisible pointer-events-none'}`}
       >
-        <div className="bg-slate-900/80 p-4 rounded-2xl shadow-2xl border border-indigo-500/30 flex flex-col items-center animate-bounce-in">
-          <svg className="animate-spin h-8 w-8 text-indigo-400 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <div className="glass-strong p-4 rounded-2xl shadow-2xl border border-accent/30 flex flex-col items-center animate-bounce-in">
+          <svg className="animate-spin h-8 w-8 text-accent mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
-          <span className="text-indigo-200 font-bold text-xs uppercase tracking-widest">Processing</span>
+          <span className="text-accent font-bold text-xs uppercase tracking-widest">Processing</span>
         </div>
       </div>
     </div>
@@ -123,8 +123,8 @@ export const EditorStep: React.FC<EditorStepProps> = ({ avatar, state, actions }
     <div className="flex flex-col lg:flex-row gap-8 w-full animate-fade-in">
       {/* Left Column: Visualizer */}
       <div className="flex-1 lg:max-w-md">
-        <div className="sticky top-24 space-y-4">
-          <div className="relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-700 shadow-2xl aspect-square group ring-1 ring-white/5">
+        <div className="sticky top-28 space-y-4">
+          <div className="relative rounded-2xl overflow-hidden glass-strong aspect-square group ring-1 ring-white/5">
             <ImagePreview 
               src={avatar.imageData} 
               alt={avatar.prompt} 
@@ -135,7 +135,7 @@ export const EditorStep: React.FC<EditorStepProps> = ({ avatar, state, actions }
             <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-30">
               <button 
                 onClick={downloadAvatar}
-                className="bg-black/50 hover:bg-black/70 text-white p-2 rounded-lg backdrop-blur border border-white/10 transition-colors shadow-lg"
+                className="bg-surface-50/90 hover:bg-surface-100 text-white p-2 rounded-lg backdrop-blur-xl border border-white/[0.06] transition-colors shadow-lg"
                 title="Download"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
@@ -148,14 +148,14 @@ export const EditorStep: React.FC<EditorStepProps> = ({ avatar, state, actions }
           </div>
           
           {/* Manual Prompt Input */}
-          <div className="bg-slate-800/40 border border-slate-700/50 rounded-xl p-4 backdrop-blur-sm">
+          <div className="glass rounded-xl p-4">
             <form onSubmit={handleManualEditSubmit} className="flex gap-2">
               <input
                 type="text"
                 value={editPrompt}
                 onChange={(e) => setEditPrompt(e.target.value)}
                 placeholder="Custom instruction (e.g., 'Make it cybernetic')"
-                className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all placeholder-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="input flex-1"
                 disabled={state.loadingState !== 'idle'}
               />
               <Button 
@@ -173,16 +173,16 @@ export const EditorStep: React.FC<EditorStepProps> = ({ avatar, state, actions }
       </div>
 
       {/* Right Column: Controls */}
-      <div className="flex-1 bg-slate-800/40 rounded-2xl border border-slate-700/50 backdrop-blur-sm p-6 lg:max-h-[800px] lg:overflow-y-auto custom-scrollbar">
-        <div className="mb-6 pb-4 border-b border-slate-700/50 flex items-center justify-between">
+      <div className="flex-1 glass rounded-2xl p-6 lg:max-h-[800px] lg:overflow-y-auto custom-scrollbar">
+        <div className="mb-6 pb-4 border-b border-white/[0.06] flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-bold text-slate-100">Instant Editor</h3>
-            <p className="text-xs text-slate-500">Click a trait to apply it immediately.</p>
+            <h3 className="text-lg font-display font-bold text-white">Instant Editor</h3>
+            <p className="text-xs text-slate-400">Click a trait to apply it immediately.</p>
           </div>
           <button 
             onClick={handleRandomize}
             disabled={state.loadingState !== 'idle'}
-            className="text-xs bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white px-3 py-1.5 rounded-lg flex items-center gap-1 transition-all shadow-lg shadow-indigo-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="text-xs bg-gradient-to-r from-accent to-magenta hover:from-accent-400 hover:to-magenta-400 text-white px-3 py-1.5 rounded-lg flex items-center gap-1 transition-all shadow-lg shadow-accent/20 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isRandomizing ? (
               <>

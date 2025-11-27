@@ -59,69 +59,355 @@ export default function DashboardPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8">
-      {/* Header */}
-      <motion.div
+      {/* Hero */}
+      <motion.section
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="mb-8"
+        className="relative overflow-hidden mb-10 rounded-3xl border border-white/[0.08] glass-strong px-6 py-8 md:px-10 md:py-10"
+        id="top"
       >
-        <h1 className="text-3xl font-display font-bold text-white mb-2">
-          {greeting()}, {profile?.display_name || profile?.username || 'Creator'}!
-        </h1>
-        <p className="text-slate-400">
-          Ready to create something amazing?
-        </p>
-      </motion.div>
+        <div className="absolute inset-0 bg-gradient-to-r from-accent/10 via-transparent to-magenta/10" />
+        <div className="absolute -right-16 -top-16 w-64 h-64 bg-magenta/20 blur-3xl" />
+        <div className="relative flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
+          <div className="space-y-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/[0.08] bg-white/[0.05] text-xs uppercase tracking-[0.08em] text-slate-300">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-accent opacity-75 animate-ping" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
+              </span>
+              Dashboard
+            </div>
+            <div className="space-y-2">
+              <h1 className="text-4xl md:text-5xl font-display font-bold text-white leading-tight">
+                {greeting()}, {profile?.display_name || profile?.username || 'Creator'}.
+              </h1>
+              <p className="text-lg text-slate-300 max-w-2xl">
+                Everything you need to design, refine, and ship your next avatar drop.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-200">
+              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.08]">
+                <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-accent to-magenta text-center text-sm flex items-center justify-center text-white">
+                  ⚡
+                </span>
+                <div className="flex flex-col leading-tight">
+                  <span className="text-[11px] uppercase tracking-[0.12em] text-slate-400">Plan</span>
+                  <span className="font-semibold text-white">
+                    {(subscription?.tier || 'free').replace(/^\w/, (c) => c.toUpperCase())}
+                  </span>
+                </div>
+              </div>
+              <div className="inline-flex items-center gap-3 px-3 py-2 rounded-xl bg-white/[0.05] border border-white/[0.07]">
+                <div className="flex items-center gap-2 text-slate-200">
+                  <div className="w-8 h-8 rounded-lg bg-accent/15 border border-accent/40 flex items-center justify-center text-accent">
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l3 3" />
+                    </svg>
+                  </div>
+                  <div className="flex flex-col leading-tight">
+                    <span className="text-[11px] uppercase tracking-[0.12em] text-slate-400">Generations</span>
+                    <span className="font-semibold text-white">
+                      {usageStats ? `${usageStats.generations.used}/${usageStats.generations.limit}` : 'Loading...'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="inline-flex items-center gap-3 px-3 py-2 rounded-xl bg-white/[0.05] border border-white/[0.07]">
+                <div className="flex items-center gap-2 text-slate-200">
+                  <div className="w-8 h-8 rounded-lg bg-magenta/15 border border-magenta/40 flex items-center justify-center text-magenta">
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 5h18M9 3v4m6-4v4M5 9h14v10a2 2 0 01-2 2H7a2 2 0 01-2-2V9z" />
+                    </svg>
+                  </div>
+                  <div className="flex flex-col leading-tight">
+                    <span className="text-[11px] uppercase tracking-[0.12em] text-slate-400">Vault</span>
+                    <span className="font-semibold text-white">{recentAvatars.length} saved</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
-      {/* Quick Actions Grid */}
-      <div className="grid md:grid-cols-3 gap-6 mb-12">
-        {/* Create CTA */}
+          <div className="md:max-w-sm w-full">
+            <div className="p-5 rounded-2xl border border-white/[0.08] bg-white/[0.04] backdrop-blur">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent to-magenta flex items-center justify-center text-white shadow-lg shadow-magenta/20">
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.14em] text-slate-400">Next up</p>
+                    <p className="text-sm font-semibold text-white">Ship a new collection</p>
+                  </div>
+                </div>
+                {subscription?.tier === 'free' && (
+                  <Link
+                    href="/pricing"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-400/30 text-amber-200 text-xs font-semibold hover:from-amber-500/30 hover:to-orange-500/30 transition-all"
+                  >
+                    Upgrade
+                  </Link>
+                )}
+              </div>
+              <div className="space-y-3 text-sm text-slate-200">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 text-accent">•</span>
+                  <span>Start in Studio for prompts, styles, and revisions in one flow.</span>
+                </div>
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 text-accent">•</span>
+                  <span>Use Quick Create for a fast idea, then polish inside the editor.</span>
+                </div>
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 text-accent">•</span>
+                  <span>Share to the community to climb the trending board.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </motion.section>
+
+      <div className="h-px bg-white/5 mb-10" />
+
+      {/* Section shortcuts */}
+      <div className="mb-8 md:sticky md:top-6 md:z-10">
+        <div className="flex flex-wrap gap-3">
+          {[
+            { href: '#create-flow', label: 'Create', icon: '🎨' },
+            { href: '#monitor', label: 'Usage', icon: '📊' },
+            { href: '#recent', label: 'Recent', icon: '🗂️' },
+            { href: '#community', label: 'Community', icon: '🌐' },
+          ].map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/[0.08] bg-white/[0.04] text-sm font-medium text-slate-200 hover:border-accent/50 hover:text-white hover:shadow-glow transition-all"
+            >
+              <span>{item.icon}</span>
+              <span>{item.label}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      {/* Quick Actions */}
+      <section id="create-flow" className="mb-12">
+        <div className="flex flex-col gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <div className="w-1 h-5 bg-gradient-to-b from-accent to-magenta rounded-full" />
+            <span className="text-xs uppercase tracking-[0.18em] text-slate-400">Creation</span>
+          </div>
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-2">
+            <h2 className="text-2xl font-display font-bold text-white">Choose your flow</h2>
+            <p className="text-sm text-slate-400">Pick a path: deep Studio sessions, rapid drafts, or organize the vault.</p>
+          </div>
+        </div>
+
+        <div className="grid lg:grid-cols-3 gap-6">
+        {/* Studio CTA - Primary Action */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
+          transition={{ delay: 0.12 }}
+          className="lg:col-span-2"
         >
           <Link
-            href="/create"
-            className="group block h-full p-6 bg-gradient-to-br from-accent/20 via-surface-100 to-magenta/20 border border-accent/20 rounded-2xl hover:border-accent/40 transition-all"
+            href="/studio"
+            className="group block h-full p-8 glass-strong rounded-2xl border border-accent/40 hover:border-accent/60 hover:shadow-glow transition-all relative overflow-hidden"
           >
-            <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center mb-4 group-hover:scale-110 transition-transform shadow-lg shadow-accent/20">
-              <svg className="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
+            <div className="absolute inset-0 bg-gradient-to-br from-accent/12 via-accent/6 to-magenta/14 opacity-80" />
+            <div className="absolute -right-12 -bottom-16 w-48 h-48 bg-magenta/25 blur-3xl" />
+            <div className="relative z-10">
+              <div className="flex items-start justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg shadow-accent/30">
+                    <span className="text-3xl">🍌</span>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-xs uppercase tracking-[0.14em] text-accent font-semibold">Primary flow</span>
+                    <span className="text-sm text-slate-300">Full control, guided steps</span>
+                  </div>
+                </div>
+                <div className="px-3 py-1.5 bg-accent/15 border border-accent/30 rounded-full text-xs font-semibold text-white">
+                  Studio
+                </div>
+              </div>
+              <h3 className="text-2xl md:text-3xl font-display font-bold text-white mb-2">Open Studio</h3>
+              <p className="text-slate-100 text-base md:text-lg mb-6 leading-relaxed max-w-xl">
+                Ideate, collect inspiration, generate, and polish without leaving the editor.
+              </p>
+              <div className="grid sm:grid-cols-3 gap-3 text-sm font-semibold text-white/90">
+                {[
+                  { step: '1', title: 'Prompt & references', hint: 'Mood, pose, vibe' },
+                  { step: '2', title: 'Generate & edit', hint: 'Iterate with tools' },
+                  { step: '3', title: 'Publish', hint: 'Share or stash' },
+                ].map((item) => (
+                  <div
+                    key={item.step}
+                    className="relative p-3 rounded-xl border border-white/15 bg-white/6 group-hover:border-white/30 transition-colors"
+                  >
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 border border-white/30 text-xs font-bold">
+                        {item.step}
+                      </span>
+                      <span className="text-sm">{item.title}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-300">{item.hint}</p>
+                  </div>
+                ))}
+              </div>
             </div>
-            <h3 className="text-xl font-semibold text-white mb-2">Create New Avatar</h3>
-            <p className="text-slate-400">Generate a unique AI avatar from your description</p>
           </Link>
         </motion.div>
 
+        {/* Quick Create */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.18 }}
+        >
+          <Link
+            href="/create"
+            className="group block h-full p-6 glass rounded-2xl border border-white/[0.1] hover:border-accent/50 hover:shadow-lg hover:shadow-accent/15 transition-all relative overflow-hidden"
+          >
+            <div className="absolute inset-0 opacity-0 group-hover:opacity-100 bg-gradient-to-br from-accent/10 to-magenta/10 transition-opacity" />
+            <div className="relative">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg shadow-accent/20">
+                    <svg className="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-[11px] uppercase tracking-[0.14em] text-slate-400">Fast Track</span>
+                    <span className="text-sm text-slate-200">One-shot idea</span>
+                  </div>
+                </div>
+                <span className="px-3 py-1 text-[11px] font-semibold rounded-full bg-white/[0.08] border border-white/[0.1] text-slate-200 uppercase tracking-[0.14em]">
+                  Quick Create
+                </span>
+              </div>
+              <h3 className="text-xl font-display font-bold text-white mb-2">Rapid generate</h3>
+              <p className="text-slate-300 text-sm leading-relaxed mb-4">Ship an idea in seconds. Perfect for drafts and quick inspiration.</p>
+              <div className="flex items-center justify-between text-sm font-semibold text-accent">
+                <span className="inline-flex items-center gap-2 group-hover:translate-x-1 transition-transform">
+                  <span>Generate now</span>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </span>
+                <span className="text-[11px] uppercase tracking-[0.16em] text-slate-400">~30s</span>
+              </div>
+            </div>
+          </Link>
+        </motion.div>
+
+        {/* Vault */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.22 }}
+        >
+          <Link
+            href="/vault"
+            className="group block h-full p-6 rounded-2xl border border-white/[0.08] bg-white/[0.04] hover:border-magenta/50 hover:shadow-lg hover:shadow-magenta/15 transition-all relative overflow-hidden"
+          >
+            <div className="absolute inset-0 opacity-0 group-hover:opacity-100 bg-gradient-to-br from-magenta/10 to-accent/10 transition-opacity" />
+            <div className="relative">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-magenta to-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg shadow-magenta/25">
+                    <svg className="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 9.75V19.5A1.5 1.5 0 006 21h12a1.5 1.5 0 001.5-1.5V9.75m-15 0L12 3l7.5 6.75m-15 0H21" />
+                    </svg>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-[11px] uppercase tracking-[0.14em] text-slate-400">Library</span>
+                    <span className="text-sm text-slate-200">Archive & series</span>
+                  </div>
+                </div>
+                <span className="px-3 py-1 text-[11px] font-semibold rounded-full bg-white/[0.08] border border-white/[0.1] text-slate-200 uppercase tracking-[0.14em]">
+                  Vault
+                </span>
+              </div>
+              <h3 className="text-xl font-display font-bold text-white mb-2">Organize your work</h3>
+              <p className="text-slate-300 text-sm leading-relaxed mb-4">Revisit prompts, bundle collections, and keep the best sets together.</p>
+              <div className="flex items-center justify-between text-sm font-semibold text-magenta">
+                <span className="inline-flex items-center gap-2 group-hover:translate-x-1 transition-transform">
+                  <span>Browse {recentAvatars.length ? `${recentAvatars.length} pieces` : 'collection'}</span>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </span>
+                <span className="text-[11px] uppercase tracking-[0.16em] text-slate-400">Save</span>
+              </div>
+            </div>
+          </Link>
+        </motion.div>
+        </div>
+      </section>
+
+      {/* Stats Grid */}
+      <section id="monitor" className="mb-12">
+        <div className="flex flex-col gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <div className="w-1 h-5 bg-gradient-to-b from-accent to-magenta rounded-full" />
+            <span className="text-xs uppercase tracking-[0.18em] text-slate-400">Monitor</span>
+          </div>
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-2">
+            <h2 className="text-2xl font-display font-bold text-white">Usage & reach</h2>
+            <p className="text-sm text-slate-400">Stay within limits and watch your audience move.</p>
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-6">
         {/* Usage Stats */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="p-6 bg-surface-50 border border-white/[0.06] rounded-2xl"
+          transition={{ delay: 0.25 }}
+          className="relative p-6 glass rounded-2xl overflow-hidden border border-white/[0.07]"
         >
-          <h3 className="text-lg font-semibold text-white mb-4">This Month's Usage</h3>
+          <div className="absolute -right-6 -top-10 w-32 h-32 bg-accent/10 blur-3xl" />
+          <div className="relative flex items-start justify-between mb-6">
+            <div className="flex items-center gap-2">
+              <div className="w-1 h-5 bg-gradient-to-b from-accent to-magenta rounded-full" />
+              <div>
+                <h3 className="text-lg font-display font-bold text-white">This Month's Usage</h3>
+                <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Keep an eye on your runway</p>
+              </div>
+            </div>
+            <div className="px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-xs font-semibold text-slate-200">
+              {(subscription?.tier || 'Free').toString().replace(/^\w/, (c) => c.toUpperCase())}
+            </div>
+          </div>
           {isLoading ? (
             <div className="space-y-4">
               <div className="h-16 skeleton rounded-xl" />
               <div className="h-16 skeleton rounded-xl" />
             </div>
           ) : usageStats ? (
-            <div className="space-y-4">
-              <UsageBar
-                used={usageStats.generations.used}
-                limit={usageStats.generations.limit}
-                label="Generations"
-                showUpgrade={subscription?.tier === 'free'}
-              />
-              <UsageBar
-                used={usageStats.edits.used}
-                limit={usageStats.edits.limit}
-                label="Edits"
-                showUpgrade={false}
-              />
+            <div className="space-y-5">
+              <div>
+                <UsageBar
+                  used={usageStats.generations.used}
+                  limit={usageStats.generations.limit}
+                  label="Generations"
+                  showUpgrade={subscription?.tier === 'free'}
+                />
+              </div>
+              <div>
+                <UsageBar
+                  used={usageStats.edits.used}
+                  limit={usageStats.edits.limit}
+                  label="Edits"
+                  showUpgrade={false}
+                />
+              </div>
             </div>
           ) : null}
         </motion.div>
@@ -131,146 +417,262 @@ export default function DashboardPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="p-6 bg-surface-50 border border-white/[0.06] rounded-2xl"
+          className="relative p-6 glass rounded-2xl overflow-hidden border border-white/[0.07]"
         >
-          <h3 className="text-lg font-semibold text-white mb-4">Your Stats</h3>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="absolute -left-10 -bottom-12 w-36 h-36 bg-magenta/15 blur-3xl" />
+          <div className="relative flex items-start justify-between mb-6">
+            <div className="flex items-center gap-2">
+              <div className="w-1 h-5 bg-gradient-to-b from-accent to-magenta rounded-full" />
+              <div>
+                <h3 className="text-lg font-display font-bold text-white">Your Stats</h3>
+                <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Community snapshot</p>
+              </div>
+            </div>
+            <div className="px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-xs font-semibold text-slate-200">
+              Live
+            </div>
+          </div>
+          <div className="relative grid grid-cols-2 gap-4">
             {[
-              { label: 'Avatars', value: recentAvatars.length, icon: '🎨' },
-              { label: 'Likes', value: profile?.total_likes || 0, icon: '❤️' },
-              { label: 'Followers', value: profile?.followers_count || 0, icon: '👥' },
-              { label: 'Following', value: profile?.following_count || 0, icon: '👤' },
+              { label: 'Avatars', value: recentAvatars.length, icon: '🎨', color: 'from-accent to-cyan-500' },
+              { label: 'Likes', value: profile?.total_likes || 0, icon: '❤️', color: 'from-magenta to-pink-500' },
+              { label: 'Followers', value: profile?.followers_count || 0, icon: '👥', color: 'from-violet to-purple-500' },
+              { label: 'Following', value: profile?.following_count || 0, icon: '👤', color: 'from-amber-500 to-orange-500' },
             ].map((stat) => (
-              <div key={stat.label} className="text-center p-3 bg-surface-100 rounded-xl">
-                <span className="text-2xl">{stat.icon}</span>
-                <div className="text-2xl font-bold text-white mt-1">{stat.value}</div>
-                <div className="text-xs text-slate-500">{stat.label}</div>
+              <div key={stat.label} className="text-center p-4 glass rounded-xl hover:border-accent/20 transition-all group">
+                <div className={`w-12 h-12 mx-auto mb-3 rounded-xl bg-gradient-to-br ${stat.color} flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform`}>
+                  <span className="text-2xl">{stat.icon}</span>
+                </div>
+                <div className="text-3xl font-display font-bold text-white mb-1">{stat.value.toLocaleString()}</div>
+                <div className="text-xs font-medium text-slate-400 uppercase tracking-wider">{stat.label}</div>
               </div>
             ))}
           </div>
         </motion.div>
-      </div>
-
-      {/* Recent Creations */}
-      <motion.section
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4 }}
-        className="mb-12"
-      >
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-semibold text-white">Recent Creations</h2>
-          <Link href="/vault" className="text-sm text-accent hover:text-accent-400 transition-colors">
-            View All →
-          </Link>
         </div>
+      </section>
 
-        {isLoading ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="aspect-square skeleton rounded-xl" />
-            ))}
-          </div>
-        ) : recentAvatars.length > 0 ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            {recentAvatars.map((avatar) => (
-              <Link
-                key={avatar.id}
-                href={`/studio?id=${avatar.id}`}
-                className="avatar-card"
-              >
-                <img
-                  src={avatar.image_url}
-                  alt={avatar.prompt}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-12 bg-surface-50 border border-dashed border-white/10 rounded-2xl">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-surface-100 flex items-center justify-center">
-              <span className="text-3xl grayscale opacity-50">🎨</span>
+      <div className="h-px bg-white/5 mb-10" />
+
+      <div className="grid xl:grid-cols-2 gap-8 mb-4">
+        {/* Recent Creations */}
+        <motion.section
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="h-full"
+          id="recent"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div className="w-1 h-6 bg-gradient-to-b from-accent to-magenta rounded-full" />
+              <div>
+                <div className="flex items-center gap-3">
+                  <h2 className="text-2xl font-display font-bold text-white">Recent Creations</h2>
+                  {recentAvatars.length > 0 && (
+                    <span className="px-2.5 py-0.5 bg-surface-100 border border-white/[0.06] rounded-full text-xs font-mono text-slate-400">
+                      {recentAvatars.length}
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-slate-400">Your freshest outputs, right where you left them.</p>
+              </div>
             </div>
-            <h3 className="text-lg font-semibold text-white mb-2">No avatars yet</h3>
-            <p className="text-slate-500 mb-4">Create your first avatar to get started!</p>
             <Link
-              href="/create"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-accent text-surface-DEFAULT rounded-lg font-medium hover:bg-accent-400 transition-colors"
+              href="/vault"
+              className="flex items-center gap-2 text-sm font-medium text-accent hover:text-accent-400 transition-colors group"
             >
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              <span>View All</span>
+              <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
               </svg>
-              Create Avatar
             </Link>
           </div>
-        )}
-      </motion.section>
 
-      {/* Trending from Community */}
-      <motion.section
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.5 }}
-      >
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-semibold text-white">Trending in Community</h2>
-          <Link href="/explore" className="text-sm text-accent hover:text-accent-400 transition-colors">
-            Explore All →
-          </Link>
-        </div>
-
-        {isLoading ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="aspect-square skeleton rounded-xl" />
-            ))}
-          </div>
-        ) : trendingAvatars.length > 0 ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {trendingAvatars.slice(0, 4).map((avatar) => (
-              <Link
-                key={avatar.id}
-                href={`/explore?avatar=${avatar.id}`}
-                className="avatar-card group"
-              >
-                <img
-                  src={avatar.image_url}
-                  alt={avatar.prompt}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="absolute bottom-0 inset-x-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <div className="flex items-center gap-2">
-                    <UserAvatar
-                      src={avatar.creator?.avatar_url}
-                      username={avatar.creator?.username}
-                      size="xs"
+          {isLoading ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-4">
+              {[...Array(6)].map((_, i) => (
+                <div key={i} className="aspect-square skeleton rounded-xl" />
+              ))}
+            </div>
+          ) : recentAvatars.length > 0 ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-4">
+              {recentAvatars.map((avatar, index) => (
+                <motion.div
+                  key={avatar.id}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.4 + index * 0.05 }}
+                >
+                  <Link
+                    href={`/studio`}
+                    onClick={() => {
+                      // Store the avatar ID to select it when studio loads
+                      sessionStorage.setItem('studioSelectedAvatarId', avatar.id);
+                    }}
+                    className="avatar-card group relative overflow-hidden"
+                  >
+                    <img
+                      src={avatar.image_url}
+                      alt={avatar.prompt}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                     />
-                    <span className="text-xs text-white truncate">
-                      @{avatar.creator?.username}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                    <div className="absolute inset-0 border-2 border-accent/0 group-hover:border-accent/50 transition-all duration-300 rounded-xl" />
+                    <div className="absolute bottom-0 left-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 transform translate-y-2 group-hover:translate-y-0">
+                      <p className="text-xs font-medium text-white truncate drop-shadow-lg mb-1">{avatar.prompt.slice(0, 35)}...</p>
+                      <div className="flex items-center gap-2 text-[10px] text-slate-300">
+                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        {new Date(avatar.created_at || Date.now()).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                      <div className="w-6 h-6 rounded-full bg-accent/90 backdrop-blur-sm flex items-center justify-center border border-white/20">
+                        <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                        </svg>
+                      </div>
+                    </div>
+                  </Link>
+                </motion.div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-16 glass rounded-2xl border border-dashed border-white/[0.06]">
+              <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-accent/10 to-magenta/10 flex items-center justify-center border border-accent/20">
+                <span className="text-4xl">🎨</span>
+              </div>
+              <h3 className="text-xl font-display font-bold text-white mb-2">No avatars yet</h3>
+              <p className="text-slate-400 mb-6 max-w-md mx-auto">Create your first avatar to get started! Use Studio for the full workflow or Quick Create for a fast generation.</p>
+              <div className="flex items-center justify-center gap-3">
+                <Link
+                  href="/studio"
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-accent to-magenta text-white rounded-lg font-semibold hover:from-accent-400 hover:to-magenta-400 transition-all shadow-lg shadow-accent/20 hover:shadow-glow"
+                >
+                  <span>🍌</span>
+                  Open Studio
+                </Link>
+                <Link
+                  href="/create"
+                  className="inline-flex items-center gap-2 px-6 py-3 glass border border-white/[0.06] text-white rounded-lg font-medium hover:border-accent/30 transition-all"
+                >
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                  </svg>
+                  Quick Create
+                </Link>
+              </div>
+            </div>
+          )}
+        </motion.section>
+
+        {/* Trending from Community */}
+        <motion.section
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+          id="community"
+          className="h-full"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div className="w-1 h-6 bg-gradient-to-b from-accent to-magenta rounded-full" />
+              <div>
+                <div className="flex items-center gap-3">
+                  <h2 className="text-2xl font-display font-bold text-white">Trending in Community</h2>
+                  {trendingAvatars.length > 0 && (
+                    <span className="px-2.5 py-0.5 bg-surface-100 border border-white/[0.06] rounded-full text-xs font-mono text-slate-400">
+                      {trendingAvatars.length}
                     </span>
-                  </div>
-                  <div className="flex items-center gap-2 mt-2 text-xs text-slate-300">
-                    <span className="flex items-center gap-1">
-                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z" />
-                      </svg>
-                      {avatar.likes_count}
-                    </span>
-                  </div>
+                  )}
                 </div>
+                <p className="text-sm text-slate-400">See what other makers are generating right now.</p>
+              </div>
+            </div>
+            <Link
+              href="/explore"
+              className="flex items-center gap-2 text-sm font-medium text-accent hover:text-accent-400 transition-colors group"
+            >
+              <span>Explore All</span>
+              <svg className="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+            </Link>
+          </div>
+
+          {isLoading ? (
+            <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-2 gap-4">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="aspect-square skeleton rounded-xl" />
+              ))}
+            </div>
+          ) : trendingAvatars.length > 0 ? (
+            <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-2 gap-4">
+              {trendingAvatars.slice(0, 4).map((avatar, index) => (
+                <motion.div
+                  key={avatar.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.5 + index * 0.1 }}
+                >
+                  <Link
+                    href={`/explore?avatar=${avatar.id}`}
+                    className="avatar-card group relative overflow-hidden"
+                  >
+                    <img
+                      src={avatar.image_url}
+                      alt={avatar.prompt}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                    <div className="absolute inset-0 border-2 border-magenta/0 group-hover:border-magenta/50 transition-all duration-300 rounded-xl" />
+                    <div className="absolute top-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                      <div className="px-2 py-1 bg-magenta/90 backdrop-blur-sm rounded-full border border-white/20">
+                        <span className="text-[10px] font-bold text-white uppercase tracking-wider">Trending</span>
+                      </div>
+                    </div>
+                    <div className="absolute bottom-0 inset-x-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 transform translate-y-2 group-hover:translate-y-0">
+                      <div className="flex items-center gap-2 mb-2">
+                        <UserAvatar
+                          src={avatar.creator?.avatar_url}
+                          username={avatar.creator?.username}
+                          size="xs"
+                        />
+                        <span className="text-xs font-medium text-white truncate">
+                          @{avatar.creator?.username}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs">
+                        <span className="flex items-center gap-1.5 text-white font-medium">
+                          <svg className="w-4 h-4 text-magenta" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z" />
+                          </svg>
+                          {avatar.likes_count.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                </motion.div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-16 glass rounded-2xl border border-dashed border-white/[0.06]">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-accent/10 to-magenta/10 flex items-center justify-center border border-accent/20">
+                <span className="text-3xl">🌐</span>
+              </div>
+              <p className="text-slate-400">No trending avatars yet</p>
+              <Link
+                href="/explore"
+                className="inline-block mt-4 text-sm text-accent hover:text-accent-400 font-medium transition-colors"
+              >
+                Be the first to share →
               </Link>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-12 bg-surface-50 border border-dashed border-white/10 rounded-2xl">
-            <p className="text-slate-500">No trending avatars yet</p>
-          </div>
-        )}
-      </motion.section>
+            </div>
+          )}
+        </motion.section>
+      </div>
     </div>
   );
 }
-

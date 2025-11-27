@@ -120,10 +120,10 @@ export const CollectionStep: React.FC<CollectionStepProps> = ({
       {/* LEFT COLUMN: Library Grid */}
       <div className="flex-1 w-full flex flex-col">
         {/* Toolbar */}
-        <div className="flex items-center justify-between mb-6 px-1 bg-slate-900/50 p-2 rounded-xl border border-slate-800/50">
+        <div className="flex items-center justify-between mb-6 px-1 bg-surface-50 p-2 rounded-xl border border-white/[0.06]">
           <div className="flex items-center gap-4 pl-2">
-            <h2 className="text-lg font-bold text-white tracking-tight">Library</h2>
-            <span className="text-xs font-mono text-slate-500">{avatars.length} Items</span>
+            <h2 className="text-lg font-display font-bold text-white tracking-tight">Library</h2>
+            <span className="text-xs font-mono text-slate-400">{avatars.length} Items</span>
           </div>
           
           <div className="flex items-center gap-2">
@@ -154,7 +154,7 @@ export const CollectionStep: React.FC<CollectionStepProps> = ({
       </div>
 
       {/* RIGHT COLUMN: Inspector Panel (Sticky) */}
-      <div className="w-full lg:w-[380px] lg:sticky lg:top-8 shrink-0 flex flex-col gap-4">
+      <div className="w-full lg:w-[380px] lg:sticky lg:top-24 shrink-0 flex flex-col gap-4">
         <InspectorPanel 
           selectedAvatars={selectedAvatars}
           onClose={() => {

@@ -13,9 +13,9 @@ export const StudioStepper: React.FC<StudioStepperProps> = ({ currentStep, onSte
     <div className="w-full py-6">
       <div className="relative flex items-center justify-between w-full max-w-2xl mx-auto">
         {/* Connecting Line */}
-        <div className="absolute top-1/2 left-0 w-full h-1 bg-slate-800 -z-10 rounded-full"></div>
+        <div className="absolute top-1/2 left-0 w-full h-1 bg-surface-100 -z-10 rounded-full"></div>
         <div 
-          className="absolute top-1/2 left-0 h-1 bg-indigo-600 transition-all duration-500 rounded-full -z-10"
+          className="absolute top-1/2 left-0 h-1 bg-gradient-to-r from-accent to-magenta transition-all duration-500 rounded-full -z-10"
           style={{ width: `${((currentStep - 1) / (steps.length - 1)) * 100}%` }}
         ></div>
 
@@ -27,14 +27,14 @@ export const StudioStepper: React.FC<StudioStepperProps> = ({ currentStep, onSte
           return (
             <div 
               key={label} 
-              className={`flex flex-col items-center gap-2 cursor-pointer group ${isActive || isCompleted ? 'text-indigo-400' : 'text-slate-600'}`}
+              className={`flex flex-col items-center gap-2 cursor-pointer group ${isActive || isCompleted ? 'text-accent' : 'text-slate-500'}`}
               onClick={() => onStepClick(stepNum)}
             >
               <div 
-                className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm border-2 transition-all duration-300 z-10 bg-slate-900 
-                  ${isActive ? 'border-indigo-500 text-white shadow-[0_0_15px_rgba(99,102,241,0.5)] scale-110' : ''}
-                  ${isCompleted ? 'border-indigo-600 bg-indigo-600 text-white' : ''}
-                  ${!isActive && !isCompleted ? 'border-slate-700 text-slate-500 group-hover:border-slate-500' : ''}
+                className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm border-2 transition-all duration-300 z-10 bg-surface-50
+                  ${isActive ? 'border-accent text-white shadow-glow scale-110' : ''}
+                  ${isCompleted ? 'border-accent bg-accent text-surface-DEFAULT' : ''}
+                  ${!isActive && !isCompleted ? 'border-white/[0.06] text-slate-500 group-hover:border-white/[0.12] group-hover:text-slate-400' : ''}
                 `}
               >
                 {isCompleted ? (
@@ -45,7 +45,7 @@ export const StudioStepper: React.FC<StudioStepperProps> = ({ currentStep, onSte
                   stepNum
                 )}
               </div>
-              <span className={`text-xs font-semibold uppercase tracking-wider transition-colors ${isActive ? 'text-white' : 'text-slate-500'}`}>
+              <span className={`text-xs font-semibold uppercase tracking-wider transition-colors ${isActive ? 'text-white' : 'text-slate-400'}`}>
                 {label}
               </span>
             </div>

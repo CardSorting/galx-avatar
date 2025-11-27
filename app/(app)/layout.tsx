@@ -12,6 +12,7 @@ import { useUIStore } from '@/lib/stores';
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: HomeIcon },
+  { name: 'Studio', href: '/studio', icon: StudioIcon },
   { name: 'Create', href: '/create', icon: SparklesIcon },
   { name: 'Vault', href: '/vault', icon: FolderIcon },
   { name: 'Explore', href: '/explore', icon: GlobeIcon },
@@ -187,7 +188,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <header className="h-16 border-b border-white/[0.06] bg-surface/80 backdrop-blur-xl sticky top-0 z-30">
           <div className="h-full max-w-7xl mx-auto px-6 flex items-center justify-between">
             {/* Breadcrumb / Page title area */}
-            <div />
+            <div className="flex items-center gap-3">
+              {pathname === '/studio' && (
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent to-magenta flex items-center justify-center shadow-lg shadow-accent/20">
+                    <span className="text-sm">🍌</span>
+                  </div>
+                  <span className="text-sm font-medium text-slate-400">Studio</span>
+                </div>
+              )}
+            </div>
 
             {/* Actions */}
             <div className="flex items-center gap-4">
@@ -278,6 +288,14 @@ function ChatIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
+    </svg>
+  );
+}
+
+function StudioIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.393 1.571a9.065 9.065 0 01-.693 6.23L19.8 15.3zm-14.8.8a2.25 2.25 0 00-2.25 2.25v5.714a2.25 2.25 0 002.25 2.25h14.5a2.25 2.25 0 002.25-2.25V18.35a2.25 2.25 0 00-2.25-2.25H5z" />
     </svg>
   );
 }
