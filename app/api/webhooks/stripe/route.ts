@@ -3,7 +3,7 @@ import Stripe from 'stripe';
 import { createAdminClient } from '@/lib/supabase/server';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2024-12-18.acacia',
+  apiVersion: '2025-11-17.clover',
 });
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET!;
@@ -33,13 +33,18 @@ export async function POST(request: NextRequest) {
         if (userId && subscriptionId) {
           // Get subscription details
           const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-          const priceId = subscription.items.data[0]?.price.id;
+          const subscriptionItem = subscription.items.data[0];
+          const priceId = subscriptionItem?.price.id;
           
           // Determine tier based on price ID
           let tier: 'pro' | 'studio' = 'pro';
           if (priceId === process.env.STRIPE_STUDIO_PRICE_ID) {
             tier = 'studio';
           }
+
+          // Get billing period from the subscription item
+          const currentPeriodStart = subscriptionItem?.current_period_start;
+          const currentPeriodEnd = subscriptionItem?.current_period_end;
 
           // Update subscription in database
           await supabase
@@ -48,8 +53,8 @@ export async function POST(request: NextRequest) {
               tier,
               status: 'active',
               stripe_subscription_id: subscriptionId,
-              current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
-              current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
+              current_period_start: currentPeriodStart ? new Date(currentPeriodStart * 1000).toISOString() : null,
+              current_period_end: currentPeriodEnd ? new Date(currentPeriodEnd * 1000).toISOString() : null,
               updated_at: new Date().toISOString(),
             })
             .eq('user_id', userId);
@@ -75,11 +80,16 @@ export async function POST(request: NextRequest) {
           .single();
 
         if (sub) {
-          const priceId = subscription.items.data[0]?.price.id;
+          const subscriptionItem = subscription.items.data[0];
+          const priceId = subscriptionItem?.price.id;
           let tier: 'free' | 'pro' | 'studio' = 'pro';
           if (priceId === process.env.STRIPE_STUDIO_PRICE_ID) {
             tier = 'studio';
           }
+
+          // Get billing period from the subscription item
+          const currentPeriodStart = subscriptionItem?.current_period_start;
+          const currentPeriodEnd = subscriptionItem?.current_period_end;
 
           await supabase
             .from('subscriptions')
@@ -88,8 +98,8 @@ export async function POST(request: NextRequest) {
               status: subscription.status === 'active' ? 'active' : 
                       subscription.status === 'past_due' ? 'past_due' : 
                       subscription.status === 'canceled' ? 'canceled' : 'active',
-              current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
-              current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
+              current_period_start: currentPeriodStart ? new Date(currentPeriodStart * 1000).toISOString() : null,
+              current_period_end: currentPeriodEnd ? new Date(currentPeriodEnd * 1000).toISOString() : null,
               cancel_at_period_end: subscription.cancel_at_period_end,
               updated_at: new Date().toISOString(),
             })

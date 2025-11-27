@@ -8,7 +8,7 @@ import { UserAvatar } from '@/components/ui/UserAvatar';
 import { Button } from '@/components/ui/Button';
 import { useNotificationStore } from '@/lib/stores';
 import { getSupabaseClient } from '@/lib/supabase/client';
-import type { NotificationWithActor } from '@/types/database';
+import type { NotificationWithActor, Database } from '@/types/database';
 
 export default function NotificationsPage() {
   const { profile } = useAuth();

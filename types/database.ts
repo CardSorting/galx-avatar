@@ -67,6 +67,7 @@ export interface Database {
           total_likes?: number;
           updated_at?: string;
         };
+        Relationships: [];
       };
       avatars: {
         Row: {
@@ -100,6 +101,7 @@ export interface Database {
           comments_count?: number;
           parent_id?: string | null;
         };
+        Relationships: [];
       };
       collections: {
         Row: {
@@ -132,6 +134,7 @@ export interface Database {
           avatar_count?: number;
           updated_at?: string;
         };
+        Relationships: [];
       };
       collection_avatars: {
         Row: {
@@ -145,6 +148,7 @@ export interface Database {
           added_at?: string;
         };
         Update: never;
+        Relationships: [];
       };
       likes: {
         Row: {
@@ -158,6 +162,7 @@ export interface Database {
           created_at?: string;
         };
         Update: never;
+        Relationships: [];
       };
       comments: {
         Row: {
@@ -182,6 +187,15 @@ export interface Database {
           content?: string;
           updated_at?: string;
         };
+        Relationships: [
+          {
+            foreignKeyName: "comments_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
       };
       follows: {
         Row: {
@@ -195,6 +209,7 @@ export interface Database {
           created_at?: string;
         };
         Update: never;
+        Relationships: [];
       };
       notifications: {
         Row: {
@@ -220,8 +235,25 @@ export interface Database {
           created_at?: string;
         };
         Update: {
+          id?: string;
+          user_id?: string;
+          type?: NotificationType;
+          actor_id?: string | null;
+          target_type?: string | null;
+          target_id?: string | null;
+          message?: string | null;
           read?: boolean;
+          created_at?: string;
         };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
       };
       conversations: {
         Row: {
@@ -241,6 +273,7 @@ export interface Database {
         Update: {
           last_message_at?: string;
         };
+        Relationships: [];
       };
       messages: {
         Row: {
@@ -264,6 +297,7 @@ export interface Database {
         Update: {
           read?: boolean;
         };
+        Relationships: [];
       };
       subscriptions: {
         Row: {
@@ -302,6 +336,7 @@ export interface Database {
           cancel_at_period_end?: boolean;
           updated_at?: string;
         };
+        Relationships: [];
       };
       generation_usage: {
         Row: {
@@ -320,6 +355,7 @@ export interface Database {
           generation_count?: number;
           edit_count?: number;
         };
+        Relationships: [];
       };
     };
     Views: {

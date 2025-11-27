@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
 // Make sure adding Sentry options is the last code to run before exporting
 export default withSentryConfig(nextConfig, {
   // For all available options, see:
-  // https://github.com/getsentry/sentry-webpack-plugin#options
+  // https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/
 
   // Suppresses source map uploading logs during build
   silent: true,
@@ -29,8 +29,12 @@ export default withSentryConfig(nextConfig, {
   
   // Only upload source maps in production
   widenClientFileUpload: true,
-  hideSourceMaps: true,
   disableLogger: true,
+  
+  // Source maps configuration
+  sourcemaps: {
+    deleteSourcemapsAfterUpload: true,
+  },
   
   // Automatically annotate React components to show their props/state in Sentry
   reactComponentAnnotation: {

@@ -93,7 +93,6 @@ export default function MessagesPage() {
       if (profile) {
         await supabase
           .from('messages')
-          // @ts-expect-error - Supabase type inference issue with Database type
           .update({ read: true })
           .eq('conversation_id', selectedConversation.id)
           .neq('sender_id', profile.id)
@@ -148,7 +147,6 @@ export default function MessagesPage() {
       };
       const { error } = await supabase
         .from('messages')
-        // @ts-expect-error - Supabase type inference issue with Database type
         .insert(insertData);
 
       if (error) throw error;

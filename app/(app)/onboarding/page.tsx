@@ -7,7 +7,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { getSupabaseClient } from '@/lib/supabase/client';
 
-type Step = 'welcome' | 'username' | 'profile' | 'first-avatar' | 'complete';
+type Step = 'welcome' | 'username' | 'profile' | 'first-avatar';
 
 const PROMPT_SUGGESTIONS = [
   'A cyberpunk hacker with neon implants and holographic hair',
@@ -68,6 +68,8 @@ export default function OnboardingPage() {
   };
 
   const handleUsernameSubmit = async () => {
+    if (!profile?.id) return;
+    
     const error = validateUsername(username);
     if (error) {
       setUsernameError(error);
@@ -81,7 +83,7 @@ export default function OnboardingPage() {
         .from('profiles')
         .select('username')
         .eq('username', username.toLowerCase())
-        .neq('id', profile?.id)
+        .neq('id', profile.id)
         .maybeSingle();
 
       if (existing) {
@@ -94,7 +96,7 @@ export default function OnboardingPage() {
       await supabase
         .from('profiles')
         .update({ username: username.toLowerCase() })
-        .eq('id', profile?.id);
+        .eq('id', profile.id);
 
       await refreshProfile();
       setCurrentStep('profile');
@@ -107,6 +109,8 @@ export default function OnboardingPage() {
   };
 
   const handleProfileSubmit = async () => {
+    if (!profile?.id) return;
+    
     setIsLoading(true);
     try {
       await supabase
@@ -115,7 +119,7 @@ export default function OnboardingPage() {
           display_name: displayName || null,
           bio: bio || null,
         })
-        .eq('id', profile?.id);
+        .eq('id', profile.id);
 
       await refreshProfile();
       setCurrentStep('first-avatar');

@@ -2,6 +2,7 @@
 
 import { createBrowserClient } from '@supabase/ssr';
 import type { Database } from '@/types/database';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export function createClient() {
   return createBrowserClient<Database>(
@@ -11,9 +12,9 @@ export function createClient() {
 }
 
 // Singleton for client-side usage
-let client: ReturnType<typeof createClient> | null = null;
+let client: SupabaseClient<Database> | null = null;
 
-export function getSupabaseClient() {
+export function getSupabaseClient(): SupabaseClient<Database> {
   if (!client) {
     client = createClient();
   }

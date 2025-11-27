@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { getSupabaseClient } from '@/lib/supabase/client';
 
-export default function SignupPage() {
+function SignupContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = searchParams.get('redirect') || '/dashboard';
@@ -254,6 +254,22 @@ export default function SignupPage() {
         <Link href="/privacy" className="text-slate-500 hover:text-slate-400">Privacy Policy</Link>
       </p>
     </div>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense fallback={
+      <div className="w-full max-w-md mx-auto px-6">
+        <div className="animate-pulse flex flex-col items-center">
+          <div className="w-12 h-12 bg-white/10 rounded-xl mb-6" />
+          <div className="h-8 w-48 bg-white/10 rounded mb-4" />
+          <div className="h-4 w-64 bg-white/10 rounded" />
+        </div>
+      </div>
+    }>
+      <SignupContent />
+    </Suspense>
   );
 }
 
