@@ -4,23 +4,35 @@
 node_modules
 /.pnp
 .pnp.js
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
 .yarn/install-state.gz
+.pnp.*
 
 # testing
 /coverage
+*.lcov
+.nyc_output
 
 # next.js
 /.next/
 /out/
+.next
+out
 
 # production
 /build
 /dist
 /dist-ssr
+*.tsbuildinfo
 
 # misc
 .DS_Store
 *.pem
+*.pid
+*.seed
+*.pid.lock
 
 # debug
 npm-debug.log*
@@ -28,6 +40,7 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+.pnpm-debug.log*
 
 # local env files
 .env*.local
@@ -35,29 +48,122 @@ lerna-debug.log*
 .env.development.local
 .env.test.local
 .env.production.local
+.env.local
+.env.development
+.env.production
+.env.test
 
 # vercel
 .vercel
+.vercel/*
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+*.tsbuildinfo.*
 
 # turbo
 .turbo
+.turbo/*
 
 # swc
 .swc
+.swc/*
+
+# cache directories
+.cache
+.parcel-cache
+.eslintcache
+.stylelintcache
+.rpt2_cache
+.rts2_cache_cjs
+.rts2_cache_es
+.rts2_cache_umd
+
+# source maps
+*.map
+!*.css.map
+sourcemaps/
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
 .idea
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+.loadpath
+.externalToolBuilders/
 
 # Sentry
 .sentryclirc
+.sentry/
+.sentry-sourcemaps/
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.backup
+*.old
+*.orig
+tmp/
+temp/
+
+# Package manager lock files
+# Keep package-lock.json (standard for npm projects)
+# Ignore other package manager lock files
+yarn.lock
+pnpm-lock.yaml
+bun.lockb
+
+# Storybook
+storybook-static
+
+# PWA files
+**/public/sw.js
+**/public/workbox-*.js
+**/public/worker-*.js
+**/public/sw.js.map
+**/public/workbox-*.js.map
+**/public/worker-*.js.map
+
+# Local Netlify folder
+.netlify
+
+# Serverless directories
+.serverless/
+
+# FuseBox cache
+.fusebox/
+
+# DynamoDB Local files
+.dynamodb/
+
+# TernJS port file
+.tern-port
+
+# Stores VSCode versions used for testing VSCode extensions
+.vscode-test
