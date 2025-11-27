@@ -43,7 +43,6 @@ export async function updateSession(request: NextRequest) {
     '/explore',
     '/profile',
     '/notifications',
-    '/messages',
     '/settings',
   ];
 

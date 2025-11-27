@@ -150,37 +150,6 @@ CREATE INDEX idx_notifications_user_id ON notifications(user_id);
 CREATE INDEX idx_notifications_unread ON notifications(user_id, read) WHERE read = FALSE;
 
 -- ============================================
--- CONVERSATIONS TABLE
--- ============================================
-CREATE TABLE conversations (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  participant_1 UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-  participant_2 UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-  last_message_at TIMESTAMPTZ DEFAULT NOW(),
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  UNIQUE (participant_1, participant_2),
-  CHECK (participant_1 < participant_2) -- Ensure consistent ordering
-);
-
-CREATE INDEX idx_conversations_participants ON conversations(participant_1, participant_2);
-
--- ============================================
--- MESSAGES TABLE
--- ============================================
-CREATE TABLE messages (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-  sender_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-  content TEXT NOT NULL,
-  avatar_id UUID REFERENCES avatars(id) ON DELETE SET NULL, -- For sharing avatars
-  read BOOLEAN DEFAULT FALSE,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX idx_messages_conversation_id ON messages(conversation_id);
-CREATE INDEX idx_messages_created_at ON messages(conversation_id, created_at DESC);
-
--- ============================================
 -- SUBSCRIPTIONS TABLE
 -- ============================================
 CREATE TABLE subscriptions (
@@ -317,19 +286,6 @@ CREATE TRIGGER on_collection_avatar_change
   AFTER INSERT OR DELETE ON collection_avatars
   FOR EACH ROW EXECUTE FUNCTION update_collection_avatar_count();
 
--- Update conversation last_message_at
-CREATE OR REPLACE FUNCTION update_conversation_last_message()
-RETURNS TRIGGER AS $$
-BEGIN
-  UPDATE conversations SET last_message_at = NEW.created_at WHERE id = NEW.conversation_id;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-CREATE TRIGGER on_new_message
-  AFTER INSERT ON messages
-  FOR EACH ROW EXECUTE FUNCTION update_conversation_last_message();
-
 -- ============================================
 -- ROW LEVEL SECURITY (RLS)
 -- ============================================
@@ -342,8 +298,6 @@ ALTER TABLE likes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE follows ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
-ALTER TABLE conversations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE generation_usage ENABLE ROW LEVEL SECURITY;
 
@@ -406,39 +360,6 @@ CREATE POLICY "Users can view own notifications" ON notifications
   FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can update own notifications" ON notifications 
   FOR UPDATE USING (auth.uid() = user_id);
-
--- Conversations: Only participants
-CREATE POLICY "Users can view own conversations" ON conversations 
-  FOR SELECT USING (auth.uid() = participant_1 OR auth.uid() = participant_2);
-CREATE POLICY "Users can create conversations" ON conversations 
-  FOR INSERT WITH CHECK (auth.uid() = participant_1 OR auth.uid() = participant_2);
-
--- Messages: Only conversation participants
-CREATE POLICY "Users can view messages in their conversations" ON messages 
-  FOR SELECT USING (
-    EXISTS (
-      SELECT 1 FROM conversations 
-      WHERE id = conversation_id 
-      AND (participant_1 = auth.uid() OR participant_2 = auth.uid())
-    )
-  );
-CREATE POLICY "Users can send messages in their conversations" ON messages 
-  FOR INSERT WITH CHECK (
-    auth.uid() = sender_id AND
-    EXISTS (
-      SELECT 1 FROM conversations 
-      WHERE id = conversation_id 
-      AND (participant_1 = auth.uid() OR participant_2 = auth.uid())
-    )
-  );
-CREATE POLICY "Users can update own message read status" ON messages 
-  FOR UPDATE USING (
-    EXISTS (
-      SELECT 1 FROM conversations 
-      WHERE id = conversation_id 
-      AND (participant_1 = auth.uid() OR participant_2 = auth.uid())
-    )
-  );
 
 -- Subscriptions: Only own
 CREATE POLICY "Users can view own subscription" ON subscriptions 

@@ -156,12 +156,6 @@ export default function NotificationsPage() {
           message: <>Your avatar was featured!</>,
           href: `/explore?avatar=${notification.target_id}`,
         };
-      case 'dm':
-        return {
-          icon: '✉️',
-          message: <><strong>{actorName}</strong> sent you a message</>,
-          href: '/messages',
-        };
       default:
         return {
           icon: '🔔',
