@@ -1,16 +1,18 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { avatarStorageService, collectionStorageService } from '@/lib/supabase/storage';
-import { Modal } from '@/components/ui/Modal';
 import { CollectionThumbnail } from '@/components/avatar/CollectionThumbnail';
 import { CollectionTags } from '@/components/avatar/CollectionTags';
 import { CollectionQuickActions } from '@/components/avatar/CollectionQuickActions';
 import { useToast } from '@/lib/stores/ui-store';
+import { useCollections } from '@/hooks/use-collections';
+import { FilterBar, SortSelect, EmptyState, SearchBar, CollectionFormModal } from '@/components/vault';
+import { COLLECTION_SORT_OPTIONS } from '@/lib/vault/constants';
 import type { DBAvatar, Collection } from '@/types/database';
 
 export default function VaultPage() {
@@ -18,32 +20,46 @@ export default function VaultPage() {
   const { profile } = useAuth();
   const toast = useToast();
   
+  // Avatar state
   const [avatars, setAvatars] = useState<DBAvatar[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isMultiSelect, setIsMultiSelect] = useState(false);
   const [filter, setFilter] = useState<'all' | 'public' | 'private'>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'collections'>('grid');
-  const [collections, setCollections] = useState<Collection[]>([]);
-  const [collectionsLoading, setCollectionsLoading] = useState(true);
-  const [collectionAvatarsMap, setCollectionAvatarsMap] = useState<Record<string, DBAvatar[]>>({});
-  const [showCreateCollectionModal, setShowCreateCollectionModal] = useState(false);
-  const [creatingCollection, setCreatingCollection] = useState(false);
-  const [newCollectionName, setNewCollectionName] = useState('');
-  const [newCollectionDescription, setNewCollectionDescription] = useState('');
-  const [newCollectionTags, setNewCollectionTags] = useState<string[]>([]);
-  const [showSaveToCollectionMenu, setShowSaveToCollectionMenu] = useState(false);
   
-  // Search and filter state
+  // Collection state
   const [collectionSearch, setCollectionSearch] = useState('');
   const [collectionFilter, setCollectionFilter] = useState<'all' | 'public' | 'private'>('all');
   const [collectionSortBy, setCollectionSortBy] = useState<'name' | 'created_at' | 'updated_at' | 'avatar_count' | 'order_index'>('order_index');
   const [collectionSortOrder, setCollectionSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [collectionAvatarsMap, setCollectionAvatarsMap] = useState<Record<string, DBAvatar[]>>({});
+  
+  // Modals and menus
+  const [showCreateCollectionModal, setShowCreateCollectionModal] = useState(false);
+  const [showSaveToCollectionMenu, setShowSaveToCollectionMenu] = useState(false);
   
   // Bulk operations state
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSavingToCollection, setIsSavingToCollection] = useState(false);
   const [operationProgress, setOperationProgress] = useState({ current: 0, total: 0 });
+
+  // Use collections hook
+  const {
+    collections,
+    isLoading: collectionsLoading,
+    refetch: refetchCollections,
+    updateOptions: updateCollectionOptions,
+  } = useCollections({
+    userId: profile?.id,
+    enabled: viewMode === 'collections',
+    initialOptions: {
+      search: collectionSearch || undefined,
+      filter: collectionFilter === 'all' ? undefined : { isPublic: collectionFilter === 'public' },
+      sortBy: collectionSortBy,
+      sortOrder: collectionSortOrder,
+    },
+  });
 
   useEffect(() => {
     const loadAvatars = async () => {
@@ -62,52 +78,46 @@ export default function VaultPage() {
     loadAvatars();
   }, [profile]);
 
+  // Update collection options when filters change
   useEffect(() => {
-    const loadCollections = async () => {
-      if (!profile) return;
+    updateCollectionOptions({
+      search: collectionSearch || undefined,
+      filter: collectionFilter === 'all' ? undefined : { isPublic: collectionFilter === 'public' },
+      sortBy: collectionSortBy,
+      sortOrder: collectionSortOrder,
+    });
+  }, [collectionSearch, collectionFilter, collectionSortBy, collectionSortOrder, updateCollectionOptions]);
 
-      try {
-        setCollectionsLoading(true);
-        const filterOptions = collectionFilter === 'all' 
-          ? undefined 
-          : { isPublic: collectionFilter === 'public' };
-        
-        const data = await collectionStorageService.getUserCollections(profile.id, {
-          search: collectionSearch || undefined,
-          filter: filterOptions,
-          sortBy: collectionSortBy,
-          sortOrder: collectionSortOrder,
-        });
-        setCollections(data);
-        
-        // Load avatars for each collection to generate thumbnails
-        const avatarsMap: Record<string, DBAvatar[]> = {};
-        for (const collection of data) {
-          try {
-            const collectionData = await collectionStorageService.getCollectionWithAvatars(collection.id);
-            if (collectionData) {
-              avatarsMap[collection.id] = collectionData.avatars;
-              // Update thumbnail if collection doesn't have one
-              if (!collection.cover_url && collectionData.avatars.length > 0) {
-                await collectionStorageService.updateCollectionThumbnail(collection.id);
-              }
-            }
-          } catch (error) {
-            console.error(`Failed to load avatars for collection ${collection.id}:`, error);
-          }
-        }
-        setCollectionAvatarsMap(avatarsMap);
-      } catch (error) {
-        console.error('Failed to load collections:', error);
-      } finally {
-        setCollectionsLoading(false);
+  // Load avatars for collections to generate thumbnails
+  useEffect(() => {
+    const loadCollectionAvatars = async () => {
+      if (!collections.length) {
+        setCollectionAvatarsMap({});
+        return;
       }
+
+      const avatarsMap: Record<string, DBAvatar[]> = {};
+      for (const collection of collections) {
+        try {
+          const collectionData = await collectionStorageService.getCollectionWithAvatars(collection.id);
+          if (collectionData) {
+            avatarsMap[collection.id] = collectionData.avatars;
+            // Update thumbnail if collection doesn't have one
+            if (!collection.cover_url && collectionData.avatars.length > 0) {
+              await collectionStorageService.updateCollectionThumbnail(collection.id);
+            }
+          }
+        } catch (error) {
+          console.error(`Failed to load avatars for collection ${collection.id}:`, error);
+        }
+      }
+      setCollectionAvatarsMap(avatarsMap);
     };
 
-    if (viewMode === 'collections' || collections.length === 0) {
-      loadCollections();
+    if (viewMode === 'collections' && collections.length > 0) {
+      loadCollectionAvatars();
     }
-  }, [profile, viewMode, collectionSearch, collectionFilter, collectionSortBy, collectionSortOrder]);
+  }, [collections, viewMode]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -180,17 +190,20 @@ export default function VaultPage() {
     [avatars, selectedIds]
   );
 
-  const handleCreateCollection = async () => {
-    if (!profile || !newCollectionName.trim()) return;
+  const handleCreateCollection = useCallback(async (data: {
+    name: string;
+    description: string;
+    tags: string[];
+  }) => {
+    if (!profile) return;
 
-    setCreatingCollection(true);
     try {
       const newCollection = await collectionStorageService.createCollection({
         user_id: profile.id,
-        name: newCollectionName.trim(),
-        description: newCollectionDescription.trim() || null,
+        name: data.name,
+        description: data.description || null,
         is_public: false,
-        tags: newCollectionTags.length > 0 ? newCollectionTags : undefined,
+        tags: data.tags.length > 0 ? data.tags : undefined,
       });
 
       // If avatars are selected, add them to the new collection
@@ -200,31 +213,18 @@ export default function VaultPage() {
         setIsMultiSelect(false);
       }
 
-      // Refresh collections to get updated thumbnail
-      const filterOptions = collectionFilter === 'all' 
-        ? undefined 
-        : { isPublic: collectionFilter === 'public' };
-      const data = await collectionStorageService.getUserCollections(profile.id, {
-        search: collectionSearch || undefined,
-        filter: filterOptions,
-        sortBy: collectionSortBy,
-        sortOrder: collectionSortOrder,
-      });
-      setCollections(data);
+      // Refresh collections
+      await refetchCollections();
       setShowCreateCollectionModal(false);
-      setNewCollectionName('');
-      setNewCollectionDescription('');
-      setNewCollectionTags([]);
       toast.success('Collection created successfully');
     } catch (error) {
       console.error('Failed to create collection:', error);
       toast.error('Failed to create collection');
-    } finally {
-      setCreatingCollection(false);
+      throw error;
     }
-  };
+  }, [profile, selectedIds, refetchCollections, toast]);
 
-  const handleSaveToCollection = async (collectionId: string) => {
+  const handleSaveToCollection = useCallback(async (collectionId: string) => {
     if (selectedIds.length === 0) return;
 
     setIsSavingToCollection(true);
@@ -239,16 +239,7 @@ export default function VaultPage() {
       setShowSaveToCollectionMenu(false);
       
       // Refresh collections to update counts and thumbnails
-      const filterOptions = collectionFilter === 'all' 
-        ? undefined 
-        : { isPublic: collectionFilter === 'public' };
-      const data = await collectionStorageService.getUserCollections(profile!.id, {
-        search: collectionSearch || undefined,
-        filter: filterOptions,
-        sortBy: collectionSortBy,
-        sortOrder: collectionSortOrder,
-      });
-      setCollections(data);
+      await refetchCollections();
       toast.success(`Added ${selectedIds.length} avatar(s) to collection`);
     } catch (error) {
       console.error('Failed to add avatars to collection:', error);
@@ -257,7 +248,7 @@ export default function VaultPage() {
       setIsSavingToCollection(false);
       setOperationProgress({ current: 0, total: 0 });
     }
-  };
+  }, [selectedIds, refetchCollections, toast]);
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8">
@@ -317,80 +308,19 @@ export default function VaultPage() {
         {/* Search and filters row */}
         {viewMode === 'collections' && (
           <div className="flex items-center gap-3 p-4 bg-surface-50 border border-white/[0.06] rounded-xl">
-            {/* Search bar */}
-            <div className="flex-1 relative">
-              <input
-                type="text"
-                value={collectionSearch}
-                onChange={(e) => setCollectionSearch(e.target.value)}
-                placeholder="Search collections..."
-                className="w-full px-4 py-2 pl-10 bg-surface-100 border border-white/10 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all"
-              />
-              <svg
-                className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-
-            {/* Collection privacy filter */}
-            <div className="flex items-center gap-1 border-l border-white/10 pl-3">
-              {(['all', 'public', 'private'] as const).map((f) => (
-                <button
-                  key={f}
-                  onClick={() => setCollectionFilter(f)}
-                  className={`
-                    px-3 py-1.5 rounded-lg text-sm font-medium transition-colors
-                    ${collectionFilter === f
-                      ? 'bg-accent text-surface-DEFAULT'
-                      : 'text-slate-400 hover:text-white hover:bg-white/5'
-                    }
-                  `}
-                >
-                  {f.charAt(0).toUpperCase() + f.slice(1)}
-                </button>
-              ))}
-            </div>
-
-            {/* Sort dropdown */}
-            <div className="relative">
-              <select
-                value={collectionSortBy}
-                onChange={(e) => setCollectionSortBy(e.target.value as any)}
-                className="px-3 py-2 bg-surface-100 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent appearance-none pr-8"
-              >
-                <option value="order_index">Custom Order</option>
-                <option value="name">Name</option>
-                <option value="created_at">Date Created</option>
-                <option value="updated_at">Recently Updated</option>
-                <option value="avatar_count">Avatar Count</option>
-              </select>
-              <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
-                <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </div>
-            </div>
-
-            {/* Sort order toggle */}
-            <button
-              onClick={() => setCollectionSortOrder(collectionSortOrder === 'asc' ? 'desc' : 'asc')}
-              className="p-2 bg-surface-100 hover:bg-surface-200 border border-white/10 rounded-lg text-slate-400 hover:text-white transition-colors"
-              title={collectionSortOrder === 'asc' ? 'Ascending' : 'Descending'}
-            >
-              {collectionSortOrder === 'asc' ? (
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                </svg>
-              ) : (
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              )}
-            </button>
+            <SearchBar
+              value={collectionSearch}
+              onChange={setCollectionSearch}
+              placeholder="Search collections..."
+            />
+            <FilterBar value={collectionFilter} onChange={setCollectionFilter} />
+            <SortSelect
+              value={collectionSortBy}
+              onChange={setCollectionSortBy}
+              options={COLLECTION_SORT_OPTIONS}
+              sortOrder={collectionSortOrder}
+              onSortOrderChange={setCollectionSortOrder}
+            />
           </div>
         )}
 
@@ -428,23 +358,7 @@ export default function VaultPage() {
 
             {/* Privacy filters for grid view */}
             {viewMode === 'grid' && (
-              <div className="flex items-center gap-1 border-l border-white/10 pl-3">
-                {(['all', 'public', 'private'] as const).map((f) => (
-                  <button
-                    key={f}
-                    onClick={() => setFilter(f)}
-                    className={`
-                      px-3 py-1.5 rounded-lg text-sm font-medium transition-colors
-                      ${filter === f
-                        ? 'bg-accent text-surface-DEFAULT'
-                        : 'text-slate-400 hover:text-white hover:bg-white/5'
-                      }
-                    `}
-                  >
-                    {f.charAt(0).toUpperCase() + f.slice(1)}
-                  </button>
-                ))}
-              </div>
+              <FilterBar value={filter} onChange={setFilter} />
             )}
           </div>
 
@@ -548,23 +462,19 @@ export default function VaultPage() {
             ))}
           </div>
         ) : collections.length === 0 ? (
-          <div className="text-center py-20 bg-surface-50 border border-dashed border-white/10 rounded-2xl">
-            <div className="w-20 h-20 mx-auto mb-4 rounded-2xl bg-surface-100 flex items-center justify-center">
-              <span className="text-4xl">🗂️</span>
-            </div>
-            <h3 className="text-xl font-semibold text-white mb-2">No collections yet</h3>
-            <p className="text-slate-500 mb-6">
-              Create your first collection to organize avatars into curated sets.
-            </p>
-            <div className="flex gap-3 justify-center">
-              <Button onClick={() => setShowCreateCollectionModal(true)}>
-                Create Collection
-              </Button>
-              <Button onClick={() => setViewMode('grid')} variant="secondary">
-                Browse Grid View
-              </Button>
-            </div>
-          </div>
+          <EmptyState
+            icon={<span className="text-4xl">🗂️</span>}
+            title="No collections yet"
+            description="Create your first collection to organize avatars into curated sets."
+            action={{
+              label: 'Create Collection',
+              onClick: () => setShowCreateCollectionModal(true),
+            }}
+            secondaryAction={{
+              label: 'Browse Grid View',
+              onClick: () => setViewMode('grid'),
+            }}
+          />
         ) : (
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -614,17 +524,7 @@ export default function VaultPage() {
                             try {
                               await collectionStorageService.deleteCollection(collection.id);
                               toast.success('Collection deleted');
-                              // Reload collections
-                              const filterOptions = collectionFilter === 'all' 
-                                ? undefined 
-                                : { isPublic: collectionFilter === 'public' };
-                              const data = await collectionStorageService.getUserCollections(profile!.id, {
-                                search: collectionSearch || undefined,
-                                filter: filterOptions,
-                                sortBy: collectionSortBy,
-                                sortOrder: collectionSortOrder,
-                              });
-                              setCollections(data);
+                              await refetchCollections();
                             } catch (error) {
                               console.error('Failed to delete collection:', error);
                               toast.error('Failed to delete collection');
@@ -633,23 +533,13 @@ export default function VaultPage() {
                         }}
                         onDuplicate={async () => {
                           try {
-                            const newCollection = await collectionStorageService.duplicateCollection(
+                            await collectionStorageService.duplicateCollection(
                               collection.id,
                               `${collection.name} (Copy)`,
                               true
                             );
                             toast.success('Collection duplicated');
-                            // Reload collections
-                            const filterOptions = collectionFilter === 'all' 
-                              ? undefined 
-                              : { isPublic: collectionFilter === 'public' };
-                            const data = await collectionStorageService.getUserCollections(profile!.id, {
-                              search: collectionSearch || undefined,
-                              filter: filterOptions,
-                              sortBy: collectionSortBy,
-                              sortOrder: collectionSortOrder,
-                            });
-                            setCollections(data);
+                            await refetchCollections();
                           } catch (error) {
                             console.error('Failed to duplicate collection:', error);
                             toast.error('Failed to duplicate collection');
@@ -733,25 +623,23 @@ export default function VaultPage() {
               ))}
             </div>
           ) : filteredAvatars.length === 0 ? (
-            <div className="text-center py-20 bg-surface-50 border border-dashed border-white/10 rounded-2xl">
-              <div className="w-20 h-20 mx-auto mb-4 rounded-2xl bg-surface-100 flex items-center justify-center">
-                <span className="text-4xl grayscale opacity-50">🖼️</span>
-              </div>
-              <h3 className="text-xl font-semibold text-white mb-2">
-                {filter === 'all' ? 'Your vault is empty' : `No ${filter} avatars`}
-              </h3>
-              <p className="text-slate-500 mb-6">
-                {filter === 'all'
+            <EmptyState
+              icon={<span className="text-4xl grayscale opacity-50">🖼️</span>}
+              title={filter === 'all' ? 'Your vault is empty' : `No ${filter} avatars`}
+              description={
+                filter === 'all'
                   ? 'Create your first avatar to get started!'
                   : `You don't have any ${filter} avatars yet`
-                }
-              </p>
-              {filter === 'all' && (
-                <Button onClick={() => router.push('/create')}>
-                  Create Avatar
-                </Button>
-              )}
-            </div>
+              }
+              action={
+                filter === 'all'
+                  ? {
+                      label: 'Create Avatar',
+                      onClick: () => router.push('/create'),
+                    }
+                  : undefined
+              }
+            />
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {filteredAvatars.map((avatar, i) => {
@@ -857,80 +745,12 @@ export default function VaultPage() {
       )}
 
       {/* Create Collection Modal */}
-      <Modal
+      <CollectionFormModal
         isOpen={showCreateCollectionModal}
-        onClose={() => {
-          setShowCreateCollectionModal(false);
-          setNewCollectionName('');
-          setNewCollectionDescription('');
-          setNewCollectionTags([]);
-        }}
+        onClose={() => setShowCreateCollectionModal(false)}
+        onSubmit={handleCreateCollection}
         title="Create new collection"
-      >
-        <div className="space-y-6">
-          <div>
-            <label htmlFor="collection-name" className="block text-sm font-medium text-white mb-2">
-              Collection name
-            </label>
-            <input
-              id="collection-name"
-              type="text"
-              value={newCollectionName}
-              onChange={(e) => setNewCollectionName(e.target.value)}
-              placeholder="Enter collection name..."
-              className="w-full px-4 py-3 bg-surface-100 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="collection-description" className="block text-sm font-medium text-white mb-2">
-              Description (optional)
-            </label>
-            <textarea
-              id="collection-description"
-              value={newCollectionDescription}
-              onChange={(e) => setNewCollectionDescription(e.target.value)}
-              placeholder="Describe this collection..."
-              rows={3}
-              className="w-full px-4 py-3 bg-surface-100 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all resize-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-white mb-2">
-              Tags (optional)
-            </label>
-            <CollectionTags
-              tags={newCollectionTags}
-              onTagsChange={setNewCollectionTags}
-              editable={true}
-            />
-            <p className="text-xs text-slate-400 mt-2">
-              Add tags to organize and categorize your collection
-            </p>
-          </div>
-
-          <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
-            <Button
-              onClick={() => {
-                setShowCreateCollectionModal(false);
-                setNewCollectionName('');
-                setNewCollectionDescription('');
-              }}
-              variant="ghost"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleCreateCollection}
-              disabled={!newCollectionName.trim() || creatingCollection}
-              isLoading={creatingCollection}
-            >
-              Create Collection
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      />
     </div>
   );
 }
