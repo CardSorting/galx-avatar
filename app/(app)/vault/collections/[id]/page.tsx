@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -10,31 +10,28 @@ import { useToast } from '@/lib/stores/ui-store';
 import { collectionStorageService } from '@/lib/supabase/storage';
 import { DraggableAvatar } from '@/components/avatar/DraggableAvatar';
 import { CollectionTags } from '@/components/avatar/CollectionTags';
-import { useCollection, useCollectionAvatars } from '@/hooks';
-import { SortSelect, EmptyState, SearchBar, CollectionFormModal, Pagination } from '@/components/vault';
+import { useCollection, useCollectionAvatars, useBulkOperations, useSelection } from '@/hooks';
+import { SortSelect, EmptyState, SearchBar, CollectionFormModal, Pagination, BulkActionsBar } from '@/components/vault';
 import { COLLECTION_AVATAR_SORT_OPTIONS, DEFAULT_PAGE_SIZE } from '@/lib/vault/constants';
-import type { DBAvatar, Collection } from '@/types/database';
 
 export default function CollectionDetailPage() {
   const router = useRouter();
   const params = useParams();
   const { profile } = useAuth();
   const toast = useToast();
-  
+
   const collectionId = params.id as string;
-  
-  // Selection and UI state
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [isMultiSelect, setIsMultiSelect] = useState(false);
+
+  // Hooks for state management
+  const bulkOps = useBulkOperations();
+  const selection = useSelection();
+
+  // UI state
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showCoverSelectionModal, setShowCoverSelectionModal] = useState(false);
   const [deleteAvatars, setDeleteAvatars] = useState(false);
-  
-  // Bulk operations state
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isRemovingAvatars, setIsRemovingAvatars] = useState(false);
-  const [operationProgress, setOperationProgress] = useState({ current: 0, total: 0 });
 
   // Pagination and search state
   const [currentPage, setCurrentPage] = useState(1);
@@ -47,7 +44,7 @@ export default function CollectionDetailPage() {
   const [draggedIndex, setDraggedIndex] = useState<number>(-1);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  // Use hooks for data fetching
+  // Data hooks
   const {
     collection,
     isLoading: isLoadingCollection,
@@ -100,6 +97,9 @@ export default function CollectionDetailPage() {
     setCurrentPage(1);
   }, [searchQuery, sortBy, sortOrder]);
 
+  const totalPages = Math.ceil(totalAvatars / DEFAULT_PAGE_SIZE);
+
+  // Handlers
   const handleEdit = useCallback(async (data: {
     name: string;
     description: string;
@@ -127,7 +127,7 @@ export default function CollectionDetailPage() {
     }
   }, [collection, updateCollectionState, toast]);
 
-  const handleDelete = async () => {
+  const handleDelete = useCallback(async () => {
     if (!collection || !isDeleting) return;
 
     try {
@@ -141,34 +141,30 @@ export default function CollectionDetailPage() {
       setIsDeleting(false);
       setShowDeleteModal(false);
     }
-  };
+  }, [collection, isDeleting, router, toast]);
 
   const handleRemoveAvatars = useCallback(async () => {
-    if (selectedIds.length === 0) return;
+    if (selection.selectedIds.length === 0) return;
 
-    setIsRemovingAvatars(true);
-    setOperationProgress({ current: 0, total: selectedIds.length });
+    bulkOps.startOperation('remove', selection.selectedIds.length);
 
     try {
-      await collectionStorageService.removeAvatarsFromCollection(collectionId, selectedIds);
-      setOperationProgress({ current: selectedIds.length, total: selectedIds.length });
-      
-      setSelectedIds([]);
-      setIsMultiSelect(false);
-      toast.success(`Removed ${selectedIds.length} avatar(s) from collection`);
-      
-      // Refresh collection and avatars
+      await collectionStorageService.removeAvatarsFromCollection(collectionId, selection.selectedIds);
+      bulkOps.updateProgress(selection.selectedIds.length);
+
+      selection.clearSelection();
+      selection.setIsMultiSelect(false);
+      bulkOps.finishOperation();
+      toast.success(`Removed ${selection.selectedIds.length} avatar(s) from collection`);
+
       await Promise.all([refetchCollection(), refetchAvatars()]);
     } catch (error) {
       console.error('Failed to remove avatars:', error);
       toast.error('Failed to remove avatars from collection');
     } finally {
-      setIsRemovingAvatars(false);
-      setOperationProgress({ current: 0, total: 0 });
+      bulkOps.reset();
     }
-  }, [selectedIds, collectionId, refetchCollection, refetchAvatars, toast]);
-
-  const totalPages = Math.ceil(totalAvatars / DEFAULT_PAGE_SIZE);
+  }, [selection, bulkOps, collectionId, refetchCollection, refetchAvatars, toast]);
 
   const handleMoveAvatar = useCallback(async (avatarId: string, targetCollectionId: string) => {
     try {
@@ -191,16 +187,9 @@ export default function CollectionDetailPage() {
     if (newIndex < 0 || newIndex >= avatars.length) return;
 
     try {
-      // Get all avatar IDs in current order
       const avatarIds = avatars.map(a => a.id);
-      
-      // Swap positions
       [avatarIds[currentIndex], avatarIds[newIndex]] = [avatarIds[newIndex], avatarIds[currentIndex]];
-      
-      // Reorder all avatars
       await collectionStorageService.reorderAvatarsInCollection(collectionId, avatarIds);
-      
-      // Reload to reflect new order
       await refetchAvatars();
       toast.success('Avatar reordered');
     } catch (error) {
@@ -224,7 +213,7 @@ export default function CollectionDetailPage() {
 
   const handleDrop = useCallback(async (e: React.DragEvent, targetIndex: number) => {
     e.preventDefault();
-    
+
     if (draggedAvatarId === null || draggedIndex === -1) return;
     if (draggedIndex === targetIndex) {
       setDragOverIndex(null);
@@ -264,21 +253,6 @@ export default function CollectionDetailPage() {
       toast.error('Failed to set cover image');
     }
   }, [collectionId, refetchCollection, toast]);
-
-  const toggleSelect = (id: string) => {
-    if (isMultiSelect) {
-      setSelectedIds(prev => 
-        prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
-      );
-    } else {
-      setSelectedIds([id]);
-    }
-  };
-
-  const selectedAvatars = useMemo(() =>
-    avatars.filter(a => selectedIds.includes(a.id)),
-    [avatars, selectedIds]
-  );
 
   if (isLoadingCollection) {
     return (
@@ -401,37 +375,26 @@ export default function CollectionDetailPage() {
               </span>
             )}
           </h2>
-          {selectedIds.length > 0 && (
+          {selection.selectedCount > 0 && (
             <span className="text-sm text-slate-400">
-              {selectedIds.length} selected
+              {selection.selectedCount} selected
             </span>
           )}
         </div>
         <div className="flex items-center gap-2">
           <Button
-            onClick={() => {
-              setIsMultiSelect(!isMultiSelect);
-              if (isMultiSelect) setSelectedIds([]);
-            }}
-            variant={isMultiSelect ? 'primary' : 'secondary'}
+            onClick={selection.toggleMultiSelect}
+            variant={selection.isMultiSelect ? 'primary' : 'secondary'}
             size="sm"
           >
-            {isMultiSelect ? 'Done' : 'Select'}
+            {selection.isMultiSelect ? 'Done' : 'Select'}
           </Button>
-          {selectedIds.length > 0 && (
-            <Button
-              onClick={handleRemoveAvatars}
-              variant="danger"
-              size="sm"
-              disabled={isRemovingAvatars}
-              isLoading={isRemovingAvatars}
-            >
-              {isRemovingAvatars 
-                ? `Removing... (${operationProgress.current}/${operationProgress.total})`
-                : `Remove (${selectedIds.length})`
-              }
-            </Button>
-          )}
+          <BulkActionsBar
+            selectedCount={selection.selectedCount}
+            bulkState={bulkOps.state}
+            onRemoveFromCollection={handleRemoveAvatars}
+            showRemoveAction={true}
+          />
         </div>
       </div>
 
@@ -447,7 +410,7 @@ export default function CollectionDetailPage() {
           icon={<span className="text-4xl">🖼️</span>}
           title={searchQuery ? 'No avatars found' : 'No avatars in this collection'}
           description={
-            searchQuery 
+            searchQuery
               ? 'Try adjusting your search query.'
               : 'Add avatars from your vault to get started.'
           }
@@ -464,7 +427,6 @@ export default function CollectionDetailPage() {
         <>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
             {avatars.map((avatar, i) => {
-              const isSelected = selectedIds.includes(avatar.id);
               const isDragging = draggedAvatarId === avatar.id;
 
               return (
@@ -472,9 +434,9 @@ export default function CollectionDetailPage() {
                   key={avatar.id}
                   avatar={avatar}
                   index={i}
-                  isSelected={isSelected}
-                  isMultiSelect={isMultiSelect}
-                  onToggleSelect={toggleSelect}
+                  isSelected={selection.isSelected(avatar.id)}
+                  isMultiSelect={selection.isMultiSelect}
+                  onToggleSelect={selection.toggleSelect}
                   onDragStart={handleDragStart}
                   onDragOver={handleDragOver}
                   onDrop={handleDrop}
@@ -517,7 +479,7 @@ export default function CollectionDetailPage() {
           <p className="text-slate-300">
             Are you sure you want to delete this collection? This action cannot be undone.
           </p>
-          
+
           <div>
             <label className="flex items-center gap-3 cursor-pointer">
               <input

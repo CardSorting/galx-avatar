@@ -6,4 +6,10 @@ export { useAvatars } from './use-avatars';
 export { useCollections } from './use-collections';
 export { useCollection } from './use-collection';
 export { useCollectionAvatars } from './use-collection-avatars';
+export { useBulkOperations } from './use-bulk-operations';
+export type { BulkOperationState, OperationProgress as BulkOperationProgress } from './use-bulk-operations';
+export { useSelection } from './use-selection';
+export type { UseSelectionReturn } from './use-selection';
+export { useVaultFilters } from './use-vault-filters';
+export type { PrivacyFilter, ViewMode, CollectionSortOptions, AvatarSortOptions, UseVaultFiltersReturn } from './use-vault-filters';
 

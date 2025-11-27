@@ -6,43 +6,35 @@ import { motion } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { collectionStorageService, avatarStorageService } from '@/lib/supabase/storage';
-import { CollectionThumbnail } from '@/components/avatar/CollectionThumbnail';
-import { CollectionTags } from '@/components/avatar/CollectionTags';
-import { CollectionQuickActions } from '@/components/avatar/CollectionQuickActions';
 import { useToast } from '@/lib/stores/ui-store';
-import { useAvatars, useCollections } from '@/hooks';
-import { FilterBar, SortSelect, EmptyState, SearchBar, CollectionFormModal } from '@/components/vault';
-import { COLLECTION_SORT_OPTIONS } from '@/lib/vault/constants';
-import type { DBAvatar, Collection } from '@/types/database';
+import { useAvatars, useCollections, useBulkOperations, useSelection, useVaultFilters } from '@/hooks';
+import {
+  EmptyState,
+  CollectionFormModal,
+  VaultToolbar,
+  BulkActionsBar,
+  AvatarGrid,
+  CollectionGrid,
+  VaultHeader,
+} from '@/components/vault';
+import { executeBulkOperation } from '@/lib/vault/operations';
+import type { DBAvatar } from '@/types/database';
 
 export default function VaultPage() {
   const router = useRouter();
   const { profile } = useAuth();
   const toast = useToast();
-  
-  // Selection and view state
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [isMultiSelect, setIsMultiSelect] = useState(false);
-  const [filter, setFilter] = useState<'all' | 'public' | 'private'>('all');
-  const [viewMode, setViewMode] = useState<'grid' | 'collections'>('grid');
-  
-  // Collection state
-  const [collectionSearch, setCollectionSearch] = useState('');
-  const [collectionFilter, setCollectionFilter] = useState<'all' | 'public' | 'private'>('all');
-  const [collectionSortBy, setCollectionSortBy] = useState<'name' | 'created_at' | 'updated_at' | 'avatar_count' | 'order_index'>('order_index');
-  const [collectionSortOrder, setCollectionSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [collectionAvatarsMap, setCollectionAvatarsMap] = useState<Record<string, DBAvatar[]>>({});
-  
-  // Modals and menus
-  const [showCreateCollectionModal, setShowCreateCollectionModal] = useState(false);
-  const [showSaveToCollectionMenu, setShowSaveToCollectionMenu] = useState(false);
-  
-  // Bulk operations state
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [isSavingToCollection, setIsSavingToCollection] = useState(false);
-  const [operationProgress, setOperationProgress] = useState({ current: 0, total: 0 });
 
-  // Use collections hook
+  // Hooks for state management
+  const bulkOps = useBulkOperations();
+  const selection = useSelection();
+  const filters = useVaultFilters('grid');
+
+  // Collection avatars map for thumbnails
+  const [collectionAvatarsMap, setCollectionAvatarsMap] = useState<Record<string, DBAvatar[]>>({});
+  const [showCreateCollectionModal, setShowCreateCollectionModal] = useState(false);
+
+  // Collections hook
   const {
     collections,
     isLoading: collectionsLoading,
@@ -50,39 +42,41 @@ export default function VaultPage() {
     updateOptions: updateCollectionOptions,
   } = useCollections({
     userId: profile?.id,
-    enabled: viewMode === 'collections',
+    enabled: filters.viewMode === 'collections',
     initialOptions: {
-      search: collectionSearch || undefined,
-      filter: collectionFilter === 'all' ? undefined : { isPublic: collectionFilter === 'public' },
-      sortBy: collectionSortBy,
-      sortOrder: collectionSortOrder,
+      search: filters.searchQuery || undefined,
+      filter: filters.privacyFilter === 'all' ? undefined : { isPublic: filters.privacyFilter === 'public' },
+      sortBy: filters.collectionSort.sortBy,
+      sortOrder: filters.collectionSort.sortOrder,
     },
   });
 
-  // Use avatars hook
+  // Avatars hook
   const {
     avatars,
-    isLoading,
+    isLoading: avatarsLoading,
     refetch: refetchAvatars,
   } = useAvatars({
     userId: profile?.id,
-    enabled: viewMode === 'grid' && !!profile,
+    enabled: filters.viewMode === 'grid' && !!profile,
   });
 
   // Update collection options when filters change
   useEffect(() => {
-    updateCollectionOptions({
-      search: collectionSearch || undefined,
-      filter: collectionFilter === 'all' ? undefined : { isPublic: collectionFilter === 'public' },
-      sortBy: collectionSortBy,
-      sortOrder: collectionSortOrder,
-    });
-  }, [collectionSearch, collectionFilter, collectionSortBy, collectionSortOrder, updateCollectionOptions]);
+    if (filters.viewMode === 'collections') {
+      updateCollectionOptions({
+        search: filters.searchQuery || undefined,
+        filter: filters.privacyFilter === 'all' ? undefined : { isPublic: filters.privacyFilter === 'public' },
+        sortBy: filters.collectionSort.sortBy,
+        sortOrder: filters.collectionSort.sortOrder,
+      });
+    }
+  }, [filters.viewMode, filters.searchQuery, filters.privacyFilter, filters.collectionSort, updateCollectionOptions]);
 
   // Load avatars for collections to generate thumbnails
   useEffect(() => {
     const loadCollectionAvatars = async () => {
-      if (!collections.length) {
+      if (!collections.length || filters.viewMode !== 'collections') {
         setCollectionAvatarsMap({});
         return;
       }
@@ -105,81 +99,80 @@ export default function VaultPage() {
       setCollectionAvatarsMap(avatarsMap);
     };
 
-    if (viewMode === 'collections' && collections.length > 0) {
-      loadCollectionAvatars();
-    }
-  }, [collections, viewMode]);
+    loadCollectionAvatars();
+  }, [collections, filters.viewMode]);
 
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      if (showSaveToCollectionMenu && !target.closest('.save-to-collection-menu')) {
-        setShowSaveToCollectionMenu(false);
-      }
-    };
-
-    if (showSaveToCollectionMenu) {
-      document.addEventListener('mousedown', handleClickOutside);
-      return () => document.removeEventListener('mousedown', handleClickOutside);
-    }
-  }, [showSaveToCollectionMenu]);
-
+  // Filter avatars by privacy
   const filteredAvatars = useMemo(() => {
-    if (filter === 'all') return avatars;
-    return avatars.filter(a => filter === 'public' ? a.is_public : !a.is_public);
-  }, [avatars, filter]);
+    if (filters.privacyFilter === 'all') return avatars;
+    return avatars.filter(a => filters.privacyFilter === 'public' ? a.is_public : !a.is_public);
+  }, [avatars, filters.privacyFilter]);
 
-  const toggleSelect = (id: string) => {
-    if (isMultiSelect) {
-      setSelectedIds(prev => 
-        prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
-      );
-    } else {
-      setSelectedIds([id]);
-    }
-  };
+  // Selected avatars
+  const selectedAvatars = useMemo(() =>
+    avatars.filter(a => selection.selectedIds.includes(a.id)),
+    [avatars, selection.selectedIds]
+  );
 
-  const handleDelete = async () => {
-    if (selectedIds.length === 0) return;
-    
-    if (!confirm(`Delete ${selectedIds.length} avatar(s)? This cannot be undone.`)) {
+  // Bulk operations
+  const handleDelete = useCallback(async () => {
+    if (selection.selectedIds.length === 0) return;
+
+    if (!confirm(`Delete ${selection.selectedIds.length} avatar(s)? This cannot be undone.`)) {
       return;
     }
 
-    setIsDeleting(true);
-    setOperationProgress({ current: 0, total: selectedIds.length });
+    bulkOps.startOperation('delete', selection.selectedIds.length);
 
     try {
-      // Delete with progress tracking
-      for (let i = 0; i < selectedIds.length; i++) {
-        await avatarStorageService.deleteAvatar(selectedIds[i]);
-        setOperationProgress({ current: i + 1, total: selectedIds.length });
-      }
-      
-      setSelectedIds([]);
-      setIsMultiSelect(false);
-      toast.success(`Deleted ${selectedIds.length} avatar(s)`);
+      await executeBulkOperation(
+        selection.selectedIds,
+        async (id) => {
+          await avatarStorageService.deleteAvatar(id);
+        },
+        (progress) => bulkOps.updateProgress(progress.current)
+      );
+
+      selection.clearSelection();
+      selection.setIsMultiSelect(false);
+      bulkOps.finishOperation();
+      toast.success(`Deleted ${selection.selectedIds.length} avatar(s)`);
       await refetchAvatars();
     } catch (error) {
       console.error('Failed to delete:', error);
       toast.error('Failed to delete avatars');
     } finally {
-      setIsDeleting(false);
-      setOperationProgress({ current: 0, total: 0 });
+      bulkOps.reset();
     }
-  };
+  }, [selection, bulkOps, toast, refetchAvatars]);
 
-  const handleEdit = () => {
-    if (selectedIds.length === 1) {
-      router.push(`/studio?id=${selectedIds[0]}`);
+  const handleEdit = useCallback(() => {
+    if (selection.selectedIds.length === 1) {
+      router.push(`/studio?id=${selection.selectedIds[0]}`);
     }
-  };
+  }, [selection.selectedIds, router]);
 
-  const selectedAvatars = useMemo(() =>
-    avatars.filter(a => selectedIds.includes(a.id)),
-    [avatars, selectedIds]
-  );
+  const handleSaveToCollection = useCallback(async (collectionId: string) => {
+    if (selection.selectedIds.length === 0) return;
+
+    bulkOps.startOperation('save-to-collection', selection.selectedIds.length);
+
+    try {
+      await collectionStorageService.addAvatarsToCollection(collectionId, selection.selectedIds);
+      bulkOps.updateProgress(selection.selectedIds.length);
+
+      selection.clearSelection();
+      selection.setIsMultiSelect(false);
+      bulkOps.finishOperation();
+      toast.success(`Added ${selection.selectedIds.length} avatar(s) to collection`);
+      await refetchCollections();
+    } catch (error) {
+      console.error('Failed to add avatars to collection:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to add avatars to collection');
+    } finally {
+      bulkOps.reset();
+    }
+  }, [selection, bulkOps, toast, refetchCollections]);
 
   const handleCreateCollection = useCallback(async (data: {
     name: string;
@@ -198,13 +191,12 @@ export default function VaultPage() {
       });
 
       // If avatars are selected, add them to the new collection
-      if (selectedIds.length > 0) {
-        await collectionStorageService.addAvatarsToCollection(newCollection.id, selectedIds);
-        setSelectedIds([]);
-        setIsMultiSelect(false);
+      if (selection.selectedIds.length > 0) {
+        await collectionStorageService.addAvatarsToCollection(newCollection.id, selection.selectedIds);
+        selection.clearSelection();
+        selection.setIsMultiSelect(false);
       }
 
-      // Refresh collections
       await refetchCollections();
       setShowCreateCollectionModal(false);
       toast.success('Collection created successfully');
@@ -213,235 +205,48 @@ export default function VaultPage() {
       toast.error('Failed to create collection');
       throw error;
     }
-  }, [profile, selectedIds, refetchCollections, toast]);
-
-  const handleSaveToCollection = useCallback(async (collectionId: string) => {
-    if (selectedIds.length === 0) return;
-
-    setIsSavingToCollection(true);
-    setOperationProgress({ current: 0, total: selectedIds.length });
-
-    try {
-      await collectionStorageService.addAvatarsToCollection(collectionId, selectedIds);
-      setOperationProgress({ current: selectedIds.length, total: selectedIds.length });
-      
-      setSelectedIds([]);
-      setIsMultiSelect(false);
-      setShowSaveToCollectionMenu(false);
-      
-      // Refresh collections to update counts and thumbnails
-      await refetchCollections();
-      toast.success(`Added ${selectedIds.length} avatar(s) to collection`);
-    } catch (error) {
-      console.error('Failed to add avatars to collection:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to add avatars to collection');
-    } finally {
-      setIsSavingToCollection(false);
-      setOperationProgress({ current: 0, total: 0 });
-    }
-  }, [selectedIds, refetchCollections, toast]);
+  }, [profile, selection, refetchCollections, toast]);
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8">
       {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <div className="flex items-center gap-3 mb-2">
-              <h1 className="text-3xl font-display font-bold text-white">Library</h1>
-              <span className="text-sm px-2 py-1 bg-accent/20 text-accent border border-accent/30 rounded-full">
-                Archive & series
-              </span>
-            </div>
-            <h2 className="text-xl font-semibold text-white">Vault</h2>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Button
-              onClick={() => router.push('/create')}
-              variant="primary"
-              leftIcon={
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-              }
-            >
-              Create New
-            </Button>
-          </div>
-        </div>
-
-        <div className="bg-gradient-to-r from-surface-50 to-surface-100 border border-white/[0.06] rounded-2xl p-6">
-          <h3 className="text-lg font-semibold text-white mb-2">Organize your work</h3>
-          <p className="text-slate-400 text-sm mb-4">
-            Revisit prompts, bundle collections, and keep the best sets together.
-          </p>
-          <div className="flex items-center gap-4 text-sm">
-            <span className="text-slate-300 flex items-center gap-2">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-              </svg>
-              Browse collection
-            </span>
-            <span className="text-slate-300 flex items-center gap-2">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-              </svg>
-              Save
-            </span>
-            <span className="text-slate-500">• {avatars.length} avatars total</span>
-          </div>
-        </div>
-      </div>
+      <VaultHeader avatarCount={avatars.length} />
 
       {/* Toolbar */}
-      <div className="flex flex-col gap-4 mb-6">
-        {/* Search and filters row */}
-        {viewMode === 'collections' && (
-          <div className="flex items-center gap-3 p-4 bg-surface-50 border border-white/[0.06] rounded-xl">
-            <SearchBar
-              value={collectionSearch}
-              onChange={setCollectionSearch}
-              placeholder="Search collections..."
-            />
-            <FilterBar value={collectionFilter} onChange={setCollectionFilter} />
-            <SortSelect
-              value={collectionSortBy}
-              onChange={setCollectionSortBy}
-              options={COLLECTION_SORT_OPTIONS}
-              sortOrder={collectionSortOrder}
-              onSortOrderChange={setCollectionSortOrder}
-            />
-          </div>
-        )}
-
-        {/* Main toolbar */}
-        <div className="flex items-center justify-between p-4 bg-surface-50 border border-white/[0.06] rounded-xl">
-          {/* View modes and filters */}
-          <div className="flex items-center gap-3">
-            {/* View toggles */}
-            <div className="flex items-center bg-surface-100 rounded-lg p-1">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={`
-                  px-3 py-1.5 rounded-md text-sm font-medium transition-colors
-                  ${viewMode === 'grid'
-                    ? 'bg-accent text-surface-DEFAULT'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
-                  }
-                `}
-              >
-                Grid
-              </button>
-              <button
-                onClick={() => setViewMode('collections')}
-                className={`
-                  px-3 py-1.5 rounded-md text-sm font-medium transition-colors
-                  ${viewMode === 'collections'
-                    ? 'bg-accent text-surface-DEFAULT'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
-                  }
-                `}
-              >
-                Collections
-              </button>
-            </div>
-
-            {/* Privacy filters for grid view */}
-            {viewMode === 'grid' && (
-              <FilterBar value={filter} onChange={setFilter} />
-            )}
-          </div>
-
-          {/* Actions */}
-          <div className="flex items-center gap-2">
-          {viewMode === 'grid' && (
-            <Button
-              onClick={() => {
-                setIsMultiSelect(!isMultiSelect);
-                if (isMultiSelect) setSelectedIds([]);
+      <VaultToolbar
+        viewMode={filters.viewMode}
+        onViewModeChange={filters.setViewMode}
+        searchQuery={filters.viewMode === 'collections' ? filters.searchQuery : undefined}
+        onSearchChange={filters.setSearchQuery}
+        searchPlaceholder="Search collections..."
+        privacyFilter={filters.viewMode === 'grid' ? filters.privacyFilter : undefined}
+        onPrivacyFilterChange={filters.setPrivacyFilter}
+        collectionSort={filters.collectionSort}
+        onCollectionSortChange={filters.setCollectionSort}
+        showCollectionFilters={filters.viewMode === 'collections'}
+        isMultiSelect={selection.isMultiSelect}
+        onToggleMultiSelect={selection.toggleMultiSelect}
+        onCreateCollection={() => setShowCreateCollectionModal(true)}
+        onCreateNew={() => router.push('/create')}
+        bulkActions={
+          selection.selectedCount > 0 && (
+            <BulkActionsBar
+              selectedCount={selection.selectedCount}
+              bulkState={bulkOps.state}
+              collections={collections}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onSaveToCollection={handleSaveToCollection}
+              onCreateCollection={() => {
+                setShowCreateCollectionModal(true);
               }}
-              variant={isMultiSelect ? 'primary' : 'secondary'}
-              size="sm"
-            >
-              {isMultiSelect ? 'Done' : 'Select'}
-            </Button>
-          )}
-
-          {selectedIds.length > 0 && (
-            <>
-              <div className="relative save-to-collection-menu">
-                <button
-                  onClick={() => setShowSaveToCollectionMenu(!showSaveToCollectionMenu)}
-                  disabled={isSavingToCollection}
-                  className="px-3 py-1.5 bg-surface-100 hover:bg-surface-200 border border-white/10 rounded-lg text-sm font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSavingToCollection 
-                    ? `Saving... (${operationProgress.current}/${operationProgress.total})`
-                    : `Save to Collection (${selectedIds.length})`
-                  }
-                </button>
-                {showSaveToCollectionMenu && (
-                  <div className="absolute top-full mt-2 right-0 z-20 bg-surface-100 border border-white/10 rounded-lg shadow-xl min-w-48 max-h-64 overflow-y-auto">
-                    <div className="p-2">
-                      {collections.length === 0 ? (
-                        <div className="px-3 py-2 text-sm text-slate-400">
-                          No collections yet
-                        </div>
-                      ) : (
-                        collections.map(collection => (
-                          <button
-                            key={collection.id}
-                            onClick={() => handleSaveToCollection(collection.id)}
-                            className="w-full text-left px-3 py-2 text-sm text-white hover:bg-surface-200 rounded-md transition-colors"
-                          >
-                            {collection.name} ({collection.avatar_count} items)
-                          </button>
-                        ))
-                      )}
-                      <div className="border-t border-white/10 mt-2 pt-2">
-                        <button
-                          onClick={() => {
-                            setShowSaveToCollectionMenu(false);
-                            setShowCreateCollectionModal(true);
-                          }}
-                          className="w-full text-left px-3 py-2 text-sm text-accent hover:bg-surface-200 rounded-md transition-colors font-medium"
-                        >
-                          + Create New Collection
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-              <Button onClick={handleEdit} variant="secondary" size="sm" disabled={selectedIds.length !== 1}>
-                Edit
-              </Button>
-              <Button 
-                onClick={handleDelete} 
-                variant="danger" 
-                size="sm"
-                disabled={isDeleting}
-                isLoading={isDeleting}
-              >
-                {isDeleting 
-                  ? `Deleting... (${operationProgress.current}/${operationProgress.total})`
-                  : `Delete (${selectedIds.length})`
-                }
-              </Button>
-            </>
-          )}
-
-          <Button onClick={() => setShowCreateCollectionModal(true)} variant="secondary" size="sm">
-            + New Collection
-          </Button>
-          </div>
-        </div>
-      </div>
+            />
+          )
+        }
+      />
 
       {/* Content */}
-      {viewMode === 'collections' ? (
-        /* Collections View */
+      {filters.viewMode === 'collections' ? (
         collectionsLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[...Array(6)].map((_, i) => (
@@ -463,256 +268,55 @@ export default function VaultPage() {
             }}
             secondaryAction={{
               label: 'Browse Grid View',
-              onClick: () => setViewMode('grid'),
+              onClick: () => filters.setViewMode('grid'),
             }}
           />
         ) : (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {collections.map((collection, i) => (
-                <motion.div
-                  key={collection.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.05 }}
-                  className="bg-surface-50 border border-white/[0.06] rounded-2xl overflow-hidden hover:border-white/20 transition-all group cursor-pointer"
-                  onClick={() => router.push(`/vault/collections/${collection.id}`)}
-                >
-                  <div className="relative">
-                    {collectionAvatarsMap[collection.id] ? (
-                      <CollectionThumbnail 
-                        avatars={collectionAvatarsMap[collection.id]} 
-                        className="rounded-t-2xl"
-                      />
-                    ) : collection.cover_url ? (
-                      <div className="aspect-video relative overflow-hidden">
-                        <img
-                          src={collection.cover_url}
-                          alt={collection.name}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <div className="aspect-video bg-gradient-to-br from-surface-100 to-surface-200 relative overflow-hidden flex items-center justify-center">
-                        <span className="text-6xl opacity-20">🗂️</span>
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-                    <div className="absolute top-3 left-3">
-                      <span className="px-2 py-1 bg-black/50 text-white text-xs rounded-full backdrop-blur-sm">
-                        {collection.avatar_count} items
-                      </span>
-                    </div>
-                  </div>
-                  <div className="p-4">
-                    <div className="flex items-start justify-between mb-2">
-                      <h3 className="font-semibold text-white flex-1">{collection.name}</h3>
-                      <CollectionQuickActions
-                        collection={collection}
-                        onEdit={() => router.push(`/vault/collections/${collection.id}`)}
-                        onDelete={async () => {
-                          if (confirm(`Delete collection "${collection.name}"?`)) {
-                            try {
-                              await collectionStorageService.deleteCollection(collection.id);
-                              toast.success('Collection deleted');
-                              await refetchCollections();
-                            } catch (error) {
-                              console.error('Failed to delete collection:', error);
-                              toast.error('Failed to delete collection');
-                            }
-                          }
-                        }}
-                        onDuplicate={async () => {
-                          try {
-                            await collectionStorageService.duplicateCollection(
-                              collection.id,
-                              `${collection.name} (Copy)`,
-                              true
-                            );
-                            toast.success('Collection duplicated');
-                            await refetchCollections();
-                          } catch (error) {
-                            console.error('Failed to duplicate collection:', error);
-                            toast.error('Failed to duplicate collection');
-                          }
-                        }}
-                        onSetCover={() => router.push(`/vault/collections/${collection.id}`)}
-                        onShare={() => {
-                          if (collection.is_public) {
-                            navigator.clipboard.writeText(`${window.location.origin}/vault/collections/${collection.id}`);
-                            toast.success('Collection link copied to clipboard');
-                          } else {
-                            toast.error('Collection must be public to share');
-                          }
-                        }}
-                        onExport={async () => {
-                          try {
-                            const data = await collectionStorageService.exportCollection(collection.id);
-                            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-                            const url = URL.createObjectURL(blob);
-                            const a = document.createElement('a');
-                            a.href = url;
-                            a.download = `${collection.name.replace(/\s+/g, '_')}_export.json`;
-                            document.body.appendChild(a);
-                            a.click();
-                            document.body.removeChild(a);
-                            URL.revokeObjectURL(url);
-                            toast.success('Collection exported');
-                          } catch (error) {
-                            console.error('Failed to export collection:', error);
-                            toast.error('Failed to export collection');
-                          }
-                        }}
-                      >
-                        <></>
-                      </CollectionQuickActions>
-                    </div>
-                    {collection.description && (
-                      <p className="text-sm text-slate-400 mb-2 line-clamp-2">{collection.description}</p>
-                    )}
-                    {collection.tags && collection.tags.length > 0 && (
-                      <div className="mb-3">
-                        <CollectionTags tags={collection.tags} onTagsChange={() => {}} editable={false} />
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span>Created {new Date(collection.created_at).toLocaleDateString()}</span>
-                      {collection.is_public && (
-                        <span className="px-2 py-0.5 bg-green-500/20 text-green-400 rounded-full">
-                          Public
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-
-            {/* Create new collection card */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="bg-surface-50 border border-dashed border-white/20 rounded-2xl p-8 hover:border-accent/40 transition-all group cursor-pointer"
-              onClick={() => setShowCreateCollectionModal(true)}
-            >
-              <div className="w-20 h-20 mx-auto mb-4 rounded-2xl bg-accent/10 flex items-center justify-center group-hover:bg-accent/20 transition-colors">
-                <span className="text-4xl">✨</span>
-              </div>
-              <h3 className="text-xl font-semibold text-white text-center mb-2">Create new collection</h3>
-              <p className="text-slate-400 text-center">Organize your avatars into curated sets</p>
-            </motion.div>
-          </div>
+          <CollectionGrid
+            collections={collections}
+            collectionAvatarsMap={collectionAvatarsMap}
+            onRefetch={refetchCollections}
+            onCreateNew={() => setShowCreateCollectionModal(true)}
+          />
         )
       ) : (
-        /* Grid View */
-        <>
-          {isLoading ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {[...Array(10)].map((_, i) => (
-                <div key={i} className="aspect-square skeleton rounded-xl" />
-              ))}
-            </div>
-          ) : filteredAvatars.length === 0 ? (
-            <EmptyState
-              icon={<span className="text-4xl grayscale opacity-50">🖼️</span>}
-              title={filter === 'all' ? 'Your vault is empty' : `No ${filter} avatars`}
-              description={
-                filter === 'all'
-                  ? 'Create your first avatar to get started!'
-                  : `You don't have any ${filter} avatars yet`
-              }
-              action={
-                filter === 'all'
-                  ? {
-                      label: 'Create Avatar',
-                      onClick: () => router.push('/create'),
-                    }
-                  : undefined
-              }
-            />
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {filteredAvatars.map((avatar, i) => {
-                const isSelected = selectedIds.includes(avatar.id);
-
-                return (
-                  <motion.div
-                    key={avatar.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.03 }}
-                    onClick={() => toggleSelect(avatar.id)}
-                    className={`
-                      relative aspect-square rounded-xl overflow-hidden bg-surface-100
-                      border cursor-pointer group transition-all duration-300
-                      ${isSelected
-                        ? 'border-accent ring-2 ring-accent/30'
-                        : 'border-white/[0.06] hover:border-white/[0.12]'
-                      }
-                    `}
-                  >
-                    <img
-                      src={avatar.image_url}
-                      alt={avatar.prompt}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
-
-                    {/* Selection checkbox */}
-                    {isMultiSelect && (
-                      <div className={`
-                        absolute top-3 left-3 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all
-                        ${isSelected
-                          ? 'bg-accent border-accent'
-                          : 'bg-black/50 border-white/50'
-                        }
-                      `}>
-                        {isSelected && (
-                          <svg className="w-4 h-4 text-surface-DEFAULT" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                          </svg>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Privacy badge */}
-                    <div className="absolute top-3 right-3">
-                      <span className={`
-                        px-2 py-0.5 rounded text-[10px] font-medium backdrop-blur-sm
-                        ${avatar.is_public
-                          ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-                          : 'bg-slate-500/20 text-slate-400 border border-slate-500/30'
-                        }
-                      `}>
-                        {avatar.is_public ? 'Public' : 'Private'}
-                      </span>
-                    </div>
-
-                    {/* Hover overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
-                      <div className="absolute bottom-3 inset-x-3">
-                        <p className="text-xs text-white line-clamp-2">{avatar.prompt}</p>
-                        <div className="flex items-center gap-2 mt-2 text-xs text-slate-400">
-                          <span className="flex items-center gap-1">
-                            <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
-                              <path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z" />
-                            </svg>
-                            {avatar.likes_count}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          )}
-        </>
+        avatarsLoading ? (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {[...Array(10)].map((_, i) => (
+              <div key={i} className="aspect-square skeleton rounded-xl" />
+            ))}
+          </div>
+        ) : filteredAvatars.length === 0 ? (
+          <EmptyState
+            icon={<span className="text-4xl grayscale opacity-50">🖼️</span>}
+            title={filters.privacyFilter === 'all' ? 'Your vault is empty' : `No ${filters.privacyFilter} avatars`}
+            description={
+              filters.privacyFilter === 'all'
+                ? 'Create your first avatar to get started!'
+                : `You don't have any ${filters.privacyFilter} avatars yet`
+            }
+            action={
+              filters.privacyFilter === 'all'
+                ? {
+                    label: 'Create Avatar',
+                    onClick: () => router.push('/create'),
+                  }
+                : undefined
+            }
+          />
+        ) : (
+          <AvatarGrid
+            avatars={filteredAvatars}
+            selectedIds={selection.selectedIds}
+            isMultiSelect={selection.isMultiSelect}
+            onAvatarClick={(avatar) => router.push(`/studio?id=${avatar.id}`)}
+            onToggleSelect={selection.toggleSelect}
+          />
+        )
       )}
 
       {/* Selected preview panel */}
-      {selectedIds.length === 1 && selectedAvatars[0] && (
+      {selection.selectedCount === 1 && selectedAvatars[0] && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
