@@ -37,8 +37,9 @@ export default withSentryConfig(nextConfig, {
   },
   
   // Automatically annotate React components to show their props/state in Sentry
+  // Temporarily disabled to fix webpack bundling issues with client components
   reactComponentAnnotation: {
-    enabled: true,
+    enabled: false,
   },
 });
 

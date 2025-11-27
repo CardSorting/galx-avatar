@@ -3,8 +3,7 @@ import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 import { Orbitron } from 'next/font/google';
 import './globals.css';
-import { AuthProvider } from '@/components/providers/AuthProvider';
-import { ToastProvider } from '@/components/ui/ToastProvider';
+import Providers from '@/components/providers/Providers';
 
 const orbitron = Orbitron({
   subsets: ['latin'],
@@ -41,11 +40,9 @@ export default function RootLayout({
       className={`${GeistSans.variable} ${GeistMono.variable} ${orbitron.variable}`}
     >
       <body className="min-h-screen bg-surface text-slate-100 font-sans antialiased">
-        <AuthProvider>
-          <ToastProvider>
-            {children}
-          </ToastProvider>
-        </AuthProvider>
+        <Providers>
+          {children}
+        </Providers>
       </body>
     </html>
   );
