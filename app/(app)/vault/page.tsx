@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/Button';
 import { avatarStorageService, collectionStorageService } from '@/lib/supabase/storage';
 import { Modal } from '@/components/ui/Modal';
 import { CollectionThumbnail } from '@/components/avatar/CollectionThumbnail';
+import { CollectionTags } from '@/components/avatar/CollectionTags';
+import { CollectionQuickActions } from '@/components/avatar/CollectionQuickActions';
 import { useToast } from '@/lib/stores/ui-store';
 import type { DBAvatar, Collection } from '@/types/database';
 
@@ -29,6 +31,7 @@ export default function VaultPage() {
   const [creatingCollection, setCreatingCollection] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
   const [newCollectionDescription, setNewCollectionDescription] = useState('');
+  const [newCollectionTags, setNewCollectionTags] = useState<string[]>([]);
   const [showSaveToCollectionMenu, setShowSaveToCollectionMenu] = useState(false);
   
   // Search and filter state
@@ -187,6 +190,7 @@ export default function VaultPage() {
         name: newCollectionName.trim(),
         description: newCollectionDescription.trim() || null,
         is_public: false,
+        tags: newCollectionTags.length > 0 ? newCollectionTags : undefined,
       });
 
       // If avatars are selected, add them to the new collection
@@ -210,6 +214,7 @@ export default function VaultPage() {
       setShowCreateCollectionModal(false);
       setNewCollectionName('');
       setNewCollectionDescription('');
+      setNewCollectionTags([]);
       toast.success('Collection created successfully');
     } catch (error) {
       console.error('Failed to create collection:', error);
@@ -599,9 +604,95 @@ export default function VaultPage() {
                     </div>
                   </div>
                   <div className="p-4">
-                    <h3 className="font-semibold text-white mb-1">{collection.name}</h3>
+                    <div className="flex items-start justify-between mb-2">
+                      <h3 className="font-semibold text-white flex-1">{collection.name}</h3>
+                      <CollectionQuickActions
+                        collection={collection}
+                        onEdit={() => router.push(`/vault/collections/${collection.id}`)}
+                        onDelete={async () => {
+                          if (confirm(`Delete collection "${collection.name}"?`)) {
+                            try {
+                              await collectionStorageService.deleteCollection(collection.id);
+                              toast.success('Collection deleted');
+                              // Reload collections
+                              const filterOptions = collectionFilter === 'all' 
+                                ? undefined 
+                                : { isPublic: collectionFilter === 'public' };
+                              const data = await collectionStorageService.getUserCollections(profile!.id, {
+                                search: collectionSearch || undefined,
+                                filter: filterOptions,
+                                sortBy: collectionSortBy,
+                                sortOrder: collectionSortOrder,
+                              });
+                              setCollections(data);
+                            } catch (error) {
+                              console.error('Failed to delete collection:', error);
+                              toast.error('Failed to delete collection');
+                            }
+                          }
+                        }}
+                        onDuplicate={async () => {
+                          try {
+                            const newCollection = await collectionStorageService.duplicateCollection(
+                              collection.id,
+                              `${collection.name} (Copy)`,
+                              true
+                            );
+                            toast.success('Collection duplicated');
+                            // Reload collections
+                            const filterOptions = collectionFilter === 'all' 
+                              ? undefined 
+                              : { isPublic: collectionFilter === 'public' };
+                            const data = await collectionStorageService.getUserCollections(profile!.id, {
+                              search: collectionSearch || undefined,
+                              filter: filterOptions,
+                              sortBy: collectionSortBy,
+                              sortOrder: collectionSortOrder,
+                            });
+                            setCollections(data);
+                          } catch (error) {
+                            console.error('Failed to duplicate collection:', error);
+                            toast.error('Failed to duplicate collection');
+                          }
+                        }}
+                        onSetCover={() => router.push(`/vault/collections/${collection.id}`)}
+                        onShare={() => {
+                          if (collection.is_public) {
+                            navigator.clipboard.writeText(`${window.location.origin}/vault/collections/${collection.id}`);
+                            toast.success('Collection link copied to clipboard');
+                          } else {
+                            toast.error('Collection must be public to share');
+                          }
+                        }}
+                        onExport={async () => {
+                          try {
+                            const data = await collectionStorageService.exportCollection(collection.id);
+                            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `${collection.name.replace(/\s+/g, '_')}_export.json`;
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                            URL.revokeObjectURL(url);
+                            toast.success('Collection exported');
+                          } catch (error) {
+                            console.error('Failed to export collection:', error);
+                            toast.error('Failed to export collection');
+                          }
+                        }}
+                      >
+                        <></>
+                      </CollectionQuickActions>
+                    </div>
                     {collection.description && (
-                      <p className="text-sm text-slate-400 mb-3 line-clamp-2">{collection.description}</p>
+                      <p className="text-sm text-slate-400 mb-2 line-clamp-2">{collection.description}</p>
+                    )}
+                    {collection.tags && collection.tags.length > 0 && (
+                      <div className="mb-3">
+                        <CollectionTags tags={collection.tags} onTagsChange={() => {}} editable={false} />
+                      </div>
                     )}
                     <div className="flex items-center justify-between text-xs text-slate-500">
                       <span>Created {new Date(collection.created_at).toLocaleDateString()}</span>
@@ -772,6 +863,7 @@ export default function VaultPage() {
           setShowCreateCollectionModal(false);
           setNewCollectionName('');
           setNewCollectionDescription('');
+          setNewCollectionTags([]);
         }}
         title="Create new collection"
       >
@@ -802,6 +894,20 @@ export default function VaultPage() {
               rows={3}
               className="w-full px-4 py-3 bg-surface-100 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all resize-none"
             />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-white mb-2">
+              Tags (optional)
+            </label>
+            <CollectionTags
+              tags={newCollectionTags}
+              onTagsChange={setNewCollectionTags}
+              editable={true}
+            />
+            <p className="text-xs text-slate-400 mt-2">
+              Add tags to organize and categorize your collection
+            </p>
           </div>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-white/10">

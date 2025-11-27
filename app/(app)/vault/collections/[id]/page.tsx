@@ -10,6 +10,8 @@ import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/lib/stores/ui-store';
 import { collectionStorageService, avatarStorageService } from '@/lib/supabase/storage';
 import { Pagination } from '@/components/ui/Pagination';
+import { DraggableAvatar } from '@/components/avatar/DraggableAvatar';
+import { CollectionTags } from '@/components/avatar/CollectionTags';
 import type { DBAvatar, Collection } from '@/types/database';
 
 export default function CollectionDetailPage() {
@@ -45,7 +47,16 @@ export default function CollectionDetailPage() {
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editIsPublic, setEditIsPublic] = useState(false);
+  const [editTags, setEditTags] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Drag and drop state
+  const [draggedAvatarId, setDraggedAvatarId] = useState<string | null>(null);
+  const [draggedIndex, setDraggedIndex] = useState<number>(-1);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  // Cover selection state
+  const [showCoverSelectionModal, setShowCoverSelectionModal] = useState(false);
 
   useEffect(() => {
     const loadCollection = async () => {
@@ -71,6 +82,7 @@ export default function CollectionDetailPage() {
         setEditName(collectionData.name);
         setEditDescription(collectionData.description || '');
         setEditIsPublic(collectionData.is_public);
+        setEditTags(collectionData.tags || []);
       } catch (error) {
         console.error('Failed to load collection:', error);
         toast.error('Failed to load collection');
@@ -121,6 +133,7 @@ export default function CollectionDetailPage() {
         name: editName.trim(),
         description: editDescription.trim() || null,
         is_public: editIsPublic,
+        tags: editTags,
         updated_at: new Date().toISOString(),
       });
 
@@ -251,6 +264,73 @@ export default function CollectionDetailPage() {
     }
   };
 
+  // Drag and drop handlers
+  const handleDragStart = (e: React.DragEvent, avatarId: string, index: number) => {
+    setDraggedAvatarId(avatarId);
+    setDraggedIndex(index);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/html', avatarId);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  };
+
+  const handleDrop = async (e: React.DragEvent, targetIndex: number) => {
+    e.preventDefault();
+    
+    if (draggedAvatarId === null || draggedIndex === -1) return;
+    if (draggedIndex === targetIndex) {
+      setDragOverIndex(null);
+      setDraggedAvatarId(null);
+      setDraggedIndex(-1);
+      return;
+    }
+
+    try {
+      await collectionStorageService.moveAvatarInCollection(collectionId, draggedAvatarId, targetIndex);
+      
+      // Reload to reflect new order
+      const offset = (currentPage - 1) * pageSize;
+      const result = await collectionStorageService.getCollectionAvatars(collectionId, {
+        search: searchQuery || undefined,
+        sortBy: 'order_index',
+        sortOrder: 'asc',
+      });
+      setAvatars(result.avatars);
+      toast.success('Avatar moved');
+    } catch (error) {
+      console.error('Failed to move avatar:', error);
+      toast.error('Failed to move avatar');
+    } finally {
+      setDragOverIndex(null);
+      setDraggedAvatarId(null);
+      setDraggedIndex(-1);
+    }
+  };
+
+  const handleDragEnd = () => {
+    setDragOverIndex(null);
+    setDraggedAvatarId(null);
+    setDraggedIndex(-1);
+  };
+
+  const handleSetCover = async (avatarId: string) => {
+    try {
+      await collectionStorageService.setCollectionCover(collectionId, avatarId);
+      const updated = await collectionStorageService.getCollection(collectionId);
+      if (updated) {
+        setCollection(updated);
+      }
+      setShowCoverSelectionModal(false);
+      toast.success('Cover image updated');
+    } catch (error) {
+      console.error('Failed to set cover:', error);
+      toast.error('Failed to set cover image');
+    }
+  };
+
   const toggleSelect = (id: string) => {
     if (isMultiSelect) {
       setSelectedIds(prev => 
@@ -312,6 +392,11 @@ export default function CollectionDetailPage() {
               {collection.description && (
                 <p className="text-slate-300 mb-4">{collection.description}</p>
               )}
+              {collection.tags && collection.tags.length > 0 && (
+                <div className="mb-4">
+                  <CollectionTags tags={collection.tags} onTagsChange={() => {}} editable={false} />
+                </div>
+              )}
               <div className="flex items-center gap-4 text-sm text-slate-400">
                 <span>{collection.avatar_count} avatars</span>
                 <span>•</span>
@@ -327,6 +412,13 @@ export default function CollectionDetailPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Button
+                onClick={() => setShowCoverSelectionModal(true)}
+                variant="secondary"
+                size="sm"
+              >
+                Set Cover
+              </Button>
               <Button
                 onClick={() => setShowEditModal(true)}
                 variant="secondary"
@@ -491,90 +583,27 @@ export default function CollectionDetailPage() {
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
             {avatars.map((avatar, i) => {
               const isSelected = selectedIds.includes(avatar.id);
+              const isDragging = draggedAvatarId === avatar.id;
 
               return (
-                <motion.div
+                <DraggableAvatar
                   key={avatar.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.03 }}
-                  className="relative group"
-                >
-                  <div
-                    onClick={() => toggleSelect(avatar.id)}
-                    className={`
-                      relative aspect-square rounded-xl overflow-hidden bg-surface-100
-                      border cursor-pointer transition-all duration-300
-                      ${isSelected
-                        ? 'border-accent ring-2 ring-accent/30'
-                        : 'border-white/[0.06] hover:border-white/[0.12]'
-                      }
-                    `}
-                  >
-                    <img
-                      src={avatar.image_url}
-                      alt={avatar.prompt}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
-
-                    {/* Selection checkbox */}
-                    {isMultiSelect && (
-                      <div className={`
-                        absolute top-3 left-3 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all z-10
-                        ${isSelected
-                          ? 'bg-accent border-accent'
-                          : 'bg-black/50 border-white/50'
-                        }
-                      `}>
-                        {isSelected && (
-                          <svg className="w-4 h-4 text-surface-DEFAULT" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                          </svg>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Reorder buttons (only in custom order mode) */}
-                    {sortBy === 'order_index' && !isMultiSelect && (
-                      <div className="absolute top-3 right-3 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleReorder(avatar.id, 'up');
-                          }}
-                          disabled={i === 0}
-                          className="p-1 bg-black/70 hover:bg-black/90 rounded text-white disabled:opacity-30 disabled:cursor-not-allowed"
-                          title="Move up"
-                        >
-                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                          </svg>
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleReorder(avatar.id, 'down');
-                          }}
-                          disabled={i === avatars.length - 1}
-                          className="p-1 bg-black/70 hover:bg-black/90 rounded text-white disabled:opacity-30 disabled:cursor-not-allowed"
-                          title="Move down"
-                        >
-                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                          </svg>
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Hover overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
-                      <div className="absolute bottom-3 inset-x-3">
-                        <p className="text-xs text-white line-clamp-2">{avatar.prompt}</p>
-                      </div>
-                    </div>
-                  </div>
-                </motion.div>
+                  avatar={avatar}
+                  index={i}
+                  isSelected={isSelected}
+                  isMultiSelect={isMultiSelect}
+                  onToggleSelect={toggleSelect}
+                  onDragStart={handleDragStart}
+                  onDragOver={handleDragOver}
+                  onDrop={handleDrop}
+                  onDragEnd={handleDragEnd}
+                  isDragging={isDragging}
+                  dragOverIndex={dragOverIndex}
+                  showReorderButtons={sortBy === 'order_index'}
+                  onReorder={handleReorder}
+                  canMoveUp={i > 0}
+                  canMoveDown={i < avatars.length - 1}
+                />
               );
             })}
           </div>
@@ -639,6 +668,20 @@ export default function CollectionDetailPage() {
               rows={3}
               className="w-full px-4 py-3 bg-surface-100 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all resize-none"
             />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-white mb-2">
+              Tags
+            </label>
+            <CollectionTags
+              tags={editTags}
+              onTagsChange={setEditTags}
+              editable={true}
+            />
+            <p className="text-xs text-slate-400 mt-2">
+              Add tags to organize and categorize your collection
+            </p>
           </div>
 
           <div>
@@ -719,6 +762,62 @@ export default function CollectionDetailPage() {
               Delete Collection
             </Button>
           </div>
+        </div>
+      </Modal>
+
+      {/* Cover Selection Modal */}
+      <Modal
+        isOpen={showCoverSelectionModal}
+        onClose={() => setShowCoverSelectionModal(false)}
+        title="Select Cover Image"
+      >
+        <div className="p-6 space-y-4">
+          <p className="text-slate-300 text-sm mb-4">
+            Choose an avatar from this collection to use as the cover image.
+          </p>
+          <div className="grid grid-cols-3 gap-3 max-h-96 overflow-y-auto">
+            {avatars.map((avatar) => (
+              <button
+                key={avatar.id}
+                onClick={() => handleSetCover(avatar.id)}
+                className={`
+                  aspect-square rounded-lg overflow-hidden border-2 transition-all
+                  ${collection?.cover_avatar_id === avatar.id
+                    ? 'border-accent ring-2 ring-accent/30'
+                    : 'border-white/10 hover:border-white/30'
+                  }
+                `}
+              >
+                <img
+                  src={avatar.image_url}
+                  alt={avatar.prompt}
+                  className="w-full h-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+          {collection?.cover_avatar_id && (
+            <div className="pt-4 border-t border-white/10">
+              <button
+                onClick={async () => {
+                  try {
+                    await collectionStorageService.clearCollectionCover(collectionId);
+                    const updated = await collectionStorageService.getCollection(collectionId);
+                    if (updated) {
+                      setCollection(updated);
+                    }
+                    toast.success('Cover image cleared');
+                  } catch (error) {
+                    console.error('Failed to clear cover:', error);
+                    toast.error('Failed to clear cover image');
+                  }
+                }}
+                className="text-sm text-red-400 hover:text-red-300"
+              >
+                Clear cover image (use auto-generated)
+              </button>
+            </div>
+          )}
         </div>
       </Modal>
     </div>

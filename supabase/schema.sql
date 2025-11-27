@@ -62,9 +62,13 @@ CREATE TABLE collections (
   name TEXT NOT NULL,
   description TEXT,
   cover_url TEXT,
+  cover_avatar_id UUID REFERENCES avatars(id) ON DELETE SET NULL,
   is_public BOOLEAN DEFAULT TRUE,
   avatar_count INTEGER DEFAULT 0,
   order_index INTEGER DEFAULT 0,
+  tags TEXT[] DEFAULT '{}',
+  template_type TEXT, -- 'smart', 'template', null for regular
+  smart_criteria JSONB, -- For smart collections
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );

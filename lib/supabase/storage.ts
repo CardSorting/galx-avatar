@@ -934,12 +934,25 @@ class CollectionStorageService {
    * Update collection thumbnail
    * This will be called after avatars are added/removed
    * Deletes old thumbnail before uploading new one
+   * If cover_avatar_id is set, uses that avatar's image instead
    */
   async updateCollectionThumbnail(collectionId: string): Promise<void> {
     try {
-      // Get current collection to check for existing thumbnail
+      // Get current collection to check for existing thumbnail and cover_avatar_id
       const currentCollection = await this.getCollection(collectionId);
       const oldThumbnailUrl = currentCollection?.cover_url;
+
+      // If cover_avatar_id is set, use that avatar's image
+      if (currentCollection?.cover_avatar_id) {
+        const avatar = await avatarStorageService.getAvatar(currentCollection.cover_avatar_id);
+        if (avatar) {
+          await this.updateCollection(collectionId, {
+            cover_url: avatar.image_url,
+            updated_at: new Date().toISOString(),
+          });
+          return;
+        }
+      }
 
       // Generate and upload new thumbnail
       const thumbnailUrl = await this.generateCollectionThumbnail(collectionId);
@@ -970,6 +983,40 @@ class CollectionStorageService {
       console.error('Failed to update collection thumbnail:', error);
       // Don't throw - thumbnail update failure shouldn't break the operation
     }
+  }
+
+  /**
+   * Set collection cover image from a specific avatar
+   */
+  async setCollectionCover(collectionId: string, avatarId: string): Promise<void> {
+    const avatar = await avatarStorageService.getAvatar(avatarId);
+    if (!avatar) {
+      throw new Error('Avatar not found');
+    }
+
+    // Verify avatar is in collection
+    const isInCollection = await this.isAvatarInCollection(collectionId, avatarId);
+    if (!isInCollection) {
+      throw new Error('Avatar is not in this collection');
+    }
+
+    await this.updateCollection(collectionId, {
+      cover_avatar_id: avatarId,
+      cover_url: avatar.image_url,
+      updated_at: new Date().toISOString(),
+    });
+  }
+
+  /**
+   * Clear collection cover image (revert to auto-generated)
+   */
+  async clearCollectionCover(collectionId: string): Promise<void> {
+    await this.updateCollection(collectionId, {
+      cover_avatar_id: null,
+      updated_at: new Date().toISOString(),
+    });
+    // Regenerate thumbnail
+    await this.updateCollectionThumbnail(collectionId);
   }
 
   /**
@@ -1281,6 +1328,55 @@ class CollectionStorageService {
         this.reorderAvatarInCollection(collectionId, avatarId, index)
       )
     );
+  }
+
+  /**
+   * Move avatar to a new position in collection (for drag and drop)
+   */
+  async moveAvatarInCollection(
+    collectionId: string,
+    avatarId: string,
+    newIndex: number
+  ): Promise<void> {
+    // Get all avatars in current order
+    const avatarsData = await this.getCollectionAvatars(collectionId, {
+      sortBy: 'order_index',
+      sortOrder: 'asc',
+    });
+
+    const avatarIds = avatarsData.avatars.map(a => a.id);
+    const currentIndex = avatarIds.indexOf(avatarId);
+
+    if (currentIndex === -1) {
+      throw new Error('Avatar not found in collection');
+    }
+
+    // Remove from current position and insert at new position
+    avatarIds.splice(currentIndex, 1);
+    avatarIds.splice(newIndex, 0, avatarId);
+
+    // Reorder all avatars
+    await this.reorderAvatarsInCollection(collectionId, avatarIds);
+  }
+
+  /**
+   * Export collection as JSON
+   */
+  async exportCollection(collectionId: string): Promise<{
+    collection: Collection;
+    avatars: DBAvatar[];
+  }> {
+    const collection = await this.getCollection(collectionId);
+    if (!collection) {
+      throw new Error('Collection not found');
+    }
+
+    const avatarsData = await this.getCollectionAvatars(collectionId);
+    
+    return {
+      collection,
+      avatars: avatarsData.avatars,
+    };
   }
 }
 
