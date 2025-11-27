@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/lib/stores/ui-store';
 import { collectionStorageService, avatarStorageService } from '@/lib/supabase/storage';
+import { Pagination } from '@/components/ui/Pagination';
 import type { DBAvatar, Collection } from '@/types/database';
 
 export default function CollectionDetailPage() {
@@ -21,6 +22,7 @@ export default function CollectionDetailPage() {
   
   const [collection, setCollection] = useState<Collection | null>(null);
   const [avatars, setAvatars] = useState<DBAvatar[]>([]);
+  const [totalAvatars, setTotalAvatars] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isMultiSelect, setIsMultiSelect] = useState(false);
@@ -28,6 +30,16 @@ export default function CollectionDetailPage() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteAvatars, setDeleteAvatars] = useState(false);
+  const [isRemovingAvatars, setIsRemovingAvatars] = useState(false);
+  const [operationProgress, setOperationProgress] = useState({ current: 0, total: 0 });
+  
+  // Pagination and search state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize] = useState(20);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'added_at' | 'order_index' | 'created_at'>('order_index');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
   
   // Edit form state
   const [editName, setEditName] = useState('');
@@ -40,25 +52,25 @@ export default function CollectionDetailPage() {
       if (!profile || !collectionId) return;
 
       try {
-        const data = await collectionStorageService.getCollectionWithAvatars(collectionId);
-        if (!data) {
+        setIsLoading(true);
+        const collectionData = await collectionStorageService.getCollection(collectionId);
+        if (!collectionData) {
           toast.error('Collection not found');
           router.push('/vault');
           return;
         }
 
         // Check if user owns this collection
-        if (data.collection.user_id !== profile.id) {
+        if (collectionData.user_id !== profile.id) {
           toast.error('You do not have permission to view this collection');
           router.push('/vault');
           return;
         }
 
-        setCollection(data.collection);
-        setAvatars(data.avatars);
-        setEditName(data.collection.name);
-        setEditDescription(data.collection.description || '');
-        setEditIsPublic(data.collection.is_public);
+        setCollection(collectionData);
+        setEditName(collectionData.name);
+        setEditDescription(collectionData.description || '');
+        setEditIsPublic(collectionData.is_public);
       } catch (error) {
         console.error('Failed to load collection:', error);
         toast.error('Failed to load collection');
@@ -70,6 +82,35 @@ export default function CollectionDetailPage() {
 
     loadCollection();
   }, [profile, collectionId, router, toast]);
+
+  // Load avatars with pagination and search
+  useEffect(() => {
+    const loadAvatars = async () => {
+      if (!collectionId) return;
+
+      try {
+        setIsLoadingAvatars(true);
+        const offset = (currentPage - 1) * pageSize;
+        const result = await collectionStorageService.getCollectionAvatars(collectionId, {
+          search: searchQuery || undefined,
+          sortBy,
+          sortOrder,
+          limit: pageSize,
+          offset,
+        });
+
+        setAvatars(result.avatars);
+        setTotalAvatars(result.total);
+      } catch (error) {
+        console.error('Failed to load avatars:', error);
+        toast.error('Failed to load avatars');
+      } finally {
+        setIsLoadingAvatars(false);
+      }
+    };
+
+    loadAvatars();
+  }, [collectionId, currentPage, pageSize, searchQuery, sortBy, sortOrder, toast]);
 
   const handleEdit = async () => {
     if (!collection || !editName.trim()) return;
@@ -113,24 +154,100 @@ export default function CollectionDetailPage() {
   const handleRemoveAvatars = async () => {
     if (selectedIds.length === 0) return;
 
+    setIsRemovingAvatars(true);
+    setOperationProgress({ current: 0, total: selectedIds.length });
+
     try {
-      for (const avatarId of selectedIds) {
-        await collectionStorageService.removeAvatarFromCollection(collectionId, avatarId);
-      }
-      setAvatars(prev => prev.filter(a => !selectedIds.includes(a.id)));
+      await collectionStorageService.removeAvatarsFromCollection(collectionId, selectedIds);
+      setOperationProgress({ current: selectedIds.length, total: selectedIds.length });
+      
       setSelectedIds([]);
       setIsMultiSelect(false);
       toast.success(`Removed ${selectedIds.length} avatar(s) from collection`);
       
-      // Refresh collection to update count
-      const data = await collectionStorageService.getCollectionWithAvatars(collectionId);
-      if (data) {
-        setCollection(data.collection);
-        setAvatars(data.avatars);
+      // Refresh collection and avatars
+      const collectionData = await collectionStorageService.getCollection(collectionId);
+      if (collectionData) {
+        setCollection(collectionData);
       }
+      
+      // Reload current page
+      const offset = (currentPage - 1) * pageSize;
+      const result = await collectionStorageService.getCollectionAvatars(collectionId, {
+        search: searchQuery || undefined,
+        sortBy,
+        sortOrder,
+        limit: pageSize,
+        offset,
+      });
+      setAvatars(result.avatars);
+      setTotalAvatars(result.total);
     } catch (error) {
       console.error('Failed to remove avatars:', error);
       toast.error('Failed to remove avatars from collection');
+    } finally {
+      setIsRemovingAvatars(false);
+      setOperationProgress({ current: 0, total: 0 });
+    }
+  };
+
+  const totalPages = Math.ceil(totalAvatars / pageSize);
+
+  const handleMoveAvatar = async (avatarId: string, targetCollectionId: string) => {
+    try {
+      await collectionStorageService.moveAvatarToCollection(collectionId, targetCollectionId, avatarId);
+      toast.success('Avatar moved successfully');
+      
+      // Reload avatars
+      const offset = (currentPage - 1) * pageSize;
+      const result = await collectionStorageService.getCollectionAvatars(collectionId, {
+        search: searchQuery || undefined,
+        sortBy,
+        sortOrder,
+        limit: pageSize,
+        offset,
+      });
+      setAvatars(result.avatars);
+      setTotalAvatars(result.total);
+    } catch (error) {
+      console.error('Failed to move avatar:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to move avatar');
+    }
+  };
+
+  const handleReorder = async (avatarId: string, direction: 'up' | 'down') => {
+    if (!collection) return;
+
+    const currentIndex = avatars.findIndex(a => a.id === avatarId);
+    if (currentIndex === -1) return;
+
+    const newIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+    if (newIndex < 0 || newIndex >= avatars.length) return;
+
+    try {
+      // Get all avatar IDs in current order
+      const avatarIds = avatars.map(a => a.id);
+      
+      // Swap positions
+      [avatarIds[currentIndex], avatarIds[newIndex]] = [avatarIds[newIndex], avatarIds[currentIndex]];
+      
+      // Reorder all avatars
+      await collectionStorageService.reorderAvatarsInCollection(collectionId, avatarIds);
+      
+      // Reload to reflect new order
+      const offset = (currentPage - 1) * pageSize;
+      const result = await collectionStorageService.getCollectionAvatars(collectionId, {
+        search: searchQuery || undefined,
+        sortBy: 'order_index',
+        sortOrder: 'asc',
+        limit: pageSize,
+        offset,
+      });
+      setAvatars(result.avatars);
+      toast.success('Avatar reordered');
+    } catch (error) {
+      console.error('Failed to reorder avatar:', error);
+      toast.error('Failed to reorder avatar');
     }
   };
 
@@ -229,10 +346,85 @@ export default function CollectionDetailPage() {
         </div>
       </div>
 
+      {/* Search and Sort Bar */}
+      <div className="mb-4 p-4 bg-surface-50 border border-white/[0.06] rounded-xl">
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* Search */}
+          <div className="flex-1 min-w-[200px] relative">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1); // Reset to first page on search
+              }}
+              placeholder="Search avatars..."
+              className="w-full px-4 py-2 pl-10 bg-surface-100 border border-white/10 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all"
+            />
+            <svg
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+
+          {/* Sort */}
+          <div className="relative">
+            <select
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as any);
+                setCurrentPage(1);
+              }}
+              className="px-3 py-2 bg-surface-100 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent appearance-none pr-8"
+            >
+              <option value="order_index">Custom Order</option>
+              <option value="added_at">Date Added</option>
+              <option value="created_at">Date Created</option>
+            </select>
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
+              <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          </div>
+
+          {/* Sort Order */}
+          <button
+            onClick={() => {
+              setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+              setCurrentPage(1);
+            }}
+            className="p-2 bg-surface-100 hover:bg-surface-200 border border-white/10 rounded-lg text-slate-400 hover:text-white transition-colors"
+            title={sortOrder === 'asc' ? 'Ascending' : 'Descending'}
+          >
+            {sortOrder === 'asc' ? (
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+              </svg>
+            ) : (
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            )}
+          </button>
+        </div>
+      </div>
+
       {/* Toolbar */}
       <div className="flex items-center justify-between mb-6 p-4 bg-surface-50 border border-white/[0.06] rounded-xl">
         <div className="flex items-center gap-3">
-          <h2 className="text-lg font-semibold text-white">Avatars in Collection</h2>
+          <h2 className="text-lg font-semibold text-white">
+            Avatars in Collection
+            {totalAvatars > 0 && (
+              <span className="text-sm text-slate-400 ml-2">
+                ({totalAvatars} total)
+              </span>
+            )}
+          </h2>
           {selectedIds.length > 0 && (
             <span className="text-sm text-slate-400">
               {selectedIds.length} selected
@@ -255,82 +447,163 @@ export default function CollectionDetailPage() {
               onClick={handleRemoveAvatars}
               variant="danger"
               size="sm"
+              disabled={isRemovingAvatars}
+              isLoading={isRemovingAvatars}
             >
-              Remove ({selectedIds.length})
+              {isRemovingAvatars 
+                ? `Removing... (${operationProgress.current}/${operationProgress.total})`
+                : `Remove (${selectedIds.length})`
+              }
             </Button>
           )}
         </div>
       </div>
 
       {/* Avatars Grid */}
-      {avatars.length === 0 ? (
+      {isLoadingAvatars ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          {[...Array(pageSize)].map((_, i) => (
+            <div key={i} className="aspect-square bg-surface-100 rounded-xl animate-pulse" />
+          ))}
+        </div>
+      ) : avatars.length === 0 ? (
         <div className="text-center py-20 bg-surface-50 border border-dashed border-white/10 rounded-2xl">
           <div className="w-20 h-20 mx-auto mb-4 rounded-2xl bg-surface-100 flex items-center justify-center">
             <span className="text-4xl">🖼️</span>
           </div>
-          <h3 className="text-xl font-semibold text-white mb-2">No avatars in this collection</h3>
+          <h3 className="text-xl font-semibold text-white mb-2">
+            {searchQuery ? 'No avatars found' : 'No avatars in this collection'}
+          </h3>
           <p className="text-slate-500 mb-6">
-            Add avatars from your vault to get started.
+            {searchQuery 
+              ? 'Try adjusting your search query.'
+              : 'Add avatars from your vault to get started.'
+            }
           </p>
-          <Button onClick={() => router.push('/vault')}>
-            Go to Vault
-          </Button>
+          {!searchQuery && (
+            <Button onClick={() => router.push('/vault')}>
+              Go to Vault
+            </Button>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-          {avatars.map((avatar, i) => {
-            const isSelected = selectedIds.includes(avatar.id);
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {avatars.map((avatar, i) => {
+              const isSelected = selectedIds.includes(avatar.id);
 
-            return (
-              <motion.div
-                key={avatar.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.03 }}
-                onClick={() => toggleSelect(avatar.id)}
-                className={`
-                  relative aspect-square rounded-xl overflow-hidden bg-surface-100
-                  border cursor-pointer group transition-all duration-300
-                  ${isSelected
-                    ? 'border-accent ring-2 ring-accent/30'
-                    : 'border-white/[0.06] hover:border-white/[0.12]'
-                  }
-                `}
-              >
-                <img
-                  src={avatar.image_url}
-                  alt={avatar.prompt}
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                />
+              return (
+                <motion.div
+                  key={avatar.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.03 }}
+                  className="relative group"
+                >
+                  <div
+                    onClick={() => toggleSelect(avatar.id)}
+                    className={`
+                      relative aspect-square rounded-xl overflow-hidden bg-surface-100
+                      border cursor-pointer transition-all duration-300
+                      ${isSelected
+                        ? 'border-accent ring-2 ring-accent/30'
+                        : 'border-white/[0.06] hover:border-white/[0.12]'
+                      }
+                    `}
+                  >
+                    <img
+                      src={avatar.image_url}
+                      alt={avatar.prompt}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
 
-                {/* Selection checkbox */}
-                {isMultiSelect && (
-                  <div className={`
-                    absolute top-3 left-3 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all
-                    ${isSelected
-                      ? 'bg-accent border-accent'
-                      : 'bg-black/50 border-white/50'
-                    }
-                  `}>
-                    {isSelected && (
-                      <svg className="w-4 h-4 text-surface-DEFAULT" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
+                    {/* Selection checkbox */}
+                    {isMultiSelect && (
+                      <div className={`
+                        absolute top-3 left-3 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all z-10
+                        ${isSelected
+                          ? 'bg-accent border-accent'
+                          : 'bg-black/50 border-white/50'
+                        }
+                      `}>
+                        {isSelected && (
+                          <svg className="w-4 h-4 text-surface-DEFAULT" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                          </svg>
+                        )}
+                      </div>
                     )}
-                  </div>
-                )}
 
-                {/* Hover overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
-                  <div className="absolute bottom-3 inset-x-3">
-                    <p className="text-xs text-white line-clamp-2">{avatar.prompt}</p>
+                    {/* Reorder buttons (only in custom order mode) */}
+                    {sortBy === 'order_index' && !isMultiSelect && (
+                      <div className="absolute top-3 right-3 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleReorder(avatar.id, 'up');
+                          }}
+                          disabled={i === 0}
+                          className="p-1 bg-black/70 hover:bg-black/90 rounded text-white disabled:opacity-30 disabled:cursor-not-allowed"
+                          title="Move up"
+                        >
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                          </svg>
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleReorder(avatar.id, 'down');
+                          }}
+                          disabled={i === avatars.length - 1}
+                          className="p-1 bg-black/70 hover:bg-black/90 rounded text-white disabled:opacity-30 disabled:cursor-not-allowed"
+                          title="Move down"
+                        >
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                          </svg>
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Hover overlay */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="absolute bottom-3 inset-x-3">
+                        <p className="text-xs text-white line-clamp-2">{avatar.prompt}</p>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
+                </motion.div>
+              );
+            })}
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="mt-6 flex items-center justify-center gap-2">
+              <Button
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+                variant="secondary"
+                size="sm"
+              >
+                Previous
+              </Button>
+              <span className="text-sm text-slate-400 px-4">
+                Page {currentPage} of {totalPages}
+              </span>
+              <Button
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                disabled={currentPage === totalPages}
+                variant="secondary"
+                size="sm"
+              >
+                Next
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       {/* Edit Collection Modal */}

@@ -64,11 +64,14 @@ CREATE TABLE collections (
   cover_url TEXT,
   is_public BOOLEAN DEFAULT TRUE,
   avatar_count INTEGER DEFAULT 0,
+  order_index INTEGER DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 CREATE INDEX idx_collections_user_id ON collections(user_id);
+CREATE INDEX idx_collections_order_index ON collections(user_id, order_index);
+CREATE INDEX idx_collections_name_search ON collections USING gin(to_tsvector('english', name || ' ' || COALESCE(description, '')));
 
 -- ============================================
 -- COLLECTION_AVATARS JUNCTION TABLE
@@ -77,8 +80,11 @@ CREATE TABLE collection_avatars (
   collection_id UUID REFERENCES collections(id) ON DELETE CASCADE,
   avatar_id UUID REFERENCES avatars(id) ON DELETE CASCADE,
   added_at TIMESTAMPTZ DEFAULT NOW(),
+  order_index INTEGER DEFAULT 0,
   PRIMARY KEY (collection_id, avatar_id)
 );
+
+CREATE INDEX idx_collection_avatars_order ON collection_avatars(collection_id, order_index);
 
 -- ============================================
 -- LIKES TABLE

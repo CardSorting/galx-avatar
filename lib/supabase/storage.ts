@@ -1,7 +1,7 @@
 'use client';
 
 import { getSupabaseClient } from './client';
-import type { DBAvatar, DBAvatarInsert, AvatarWithCreator, Profile, Collection, CollectionInsert, CollectionUpdate } from '@/types/database';
+import type { DBAvatar, DBAvatarInsert, AvatarWithCreator, Profile, Collection, CollectionInsert, CollectionUpdate, CollectionQueryOptions, CollectionAvatarQueryOptions } from '@/types/database';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const AVATARS_PUBLIC_BUCKET = 'avatars-public';
@@ -529,14 +529,54 @@ class CollectionStorageService {
   }
 
   /**
-   * Get all collections for a user
+   * Get all collections for a user with optional filtering, sorting, and pagination
    */
-  async getUserCollections(userId: string): Promise<Collection[]> {
-    const { data, error } = await this.supabase
+  async getUserCollections(
+    userId: string,
+    options: CollectionQueryOptions = {}
+  ): Promise<Collection[]> {
+    const {
+      search,
+      filter,
+      sortBy = 'order_index',
+      sortOrder = 'asc',
+      limit,
+      offset = 0,
+    } = options;
+
+    let query = this.supabase
       .from('collections')
       .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
+      .eq('user_id', userId);
+
+    // Apply search filter
+    if (search && search.trim().length > 0) {
+      query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
+    }
+
+    // Apply filters
+    if (filter) {
+      if (filter.isPublic !== undefined) {
+        query = query.eq('is_public', filter.isPublic);
+      }
+      if (filter.minAvatarCount !== undefined) {
+        query = query.gte('avatar_count', filter.minAvatarCount);
+      }
+      if (filter.maxAvatarCount !== undefined) {
+        query = query.lte('avatar_count', filter.maxAvatarCount);
+      }
+    }
+
+    // Apply sorting
+    const ascending = sortOrder === 'asc';
+    query = query.order(sortBy, { ascending });
+
+    // Apply pagination
+    if (limit) {
+      query = query.range(offset, offset + limit - 1);
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       throw new Error(`Failed to fetch collections: ${error.message}`);
@@ -564,30 +604,75 @@ class CollectionStorageService {
   }
 
   /**
-   * Get collection with avatars
+   * Get collection with avatars (all avatars, no pagination)
+   * For paginated results, use getCollectionAvatars instead
    */
   async getCollectionWithAvatars(collectionId: string): Promise<{ collection: Collection; avatars: DBAvatar[] } | null> {
-    const { data, error } = await this.supabase
+    const collection = await this.getCollection(collectionId);
+    if (!collection) return null;
+
+    const avatarsData = await this.getCollectionAvatars(collectionId);
+    return { collection, avatars: avatarsData.avatars };
+  }
+
+  /**
+   * Get collection avatars with pagination, search, and sorting
+   * Optimized with single query using joins
+   */
+  async getCollectionAvatars(
+    collectionId: string,
+    options: CollectionAvatarQueryOptions = {}
+  ): Promise<{ avatars: DBAvatar[]; total: number }> {
+    const {
+      search,
+      sortBy = 'order_index',
+      sortOrder = 'asc',
+      limit,
+      offset = 0,
+    } = options;
+
+    // Build main query with join - optimized single query
+    let query = this.supabase
       .from('collection_avatars')
       .select(`
-        avatar:avatars (
+        avatar:avatars!inner (
           *
-        )
-      `)
-      .eq('collection_id', collectionId)
-      .order('added_at', { ascending: false });
+        ),
+        order_index,
+        added_at
+      `, { count: 'exact' })
+      .eq('collection_id', collectionId);
+
+    // Apply search filter
+    if (search && search.trim().length > 0) {
+      query = query.ilike('avatar.prompt', `%${search}%`);
+    }
+
+    // Apply sorting
+    const ascending = sortOrder === 'asc';
+    if (sortBy === 'added_at') {
+      query = query.order('added_at', { ascending });
+    } else if (sortBy === 'order_index') {
+      query = query.order('order_index', { ascending });
+    } else if (sortBy === 'created_at') {
+      query = query.order('avatar.created_at', { ascending });
+    }
+
+    // Apply pagination
+    if (limit) {
+      query = query.range(offset, offset + limit - 1);
+    }
+
+    const { data, error, count } = await query;
 
     if (error) {
       throw new Error(`Failed to fetch collection avatars: ${error.message}`);
     }
 
-    const collection = await this.getCollection(collectionId);
-    if (!collection) return null;
-
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const avatars = (data?.map((d: any) => d.avatar) || []) as DBAvatar[];
 
-    return { collection, avatars };
+    return { avatars, total: count || 0 };
   }
 
   /**
@@ -666,6 +751,7 @@ class CollectionStorageService {
   /**
    * Add avatar to collection
    * Validates that both collection and avatar exist
+   * Optimized to get max order_index in single query
    */
   async addAvatarToCollection(collectionId: string, avatarId: string): Promise<void> {
     // Validate inputs
@@ -673,16 +759,38 @@ class CollectionStorageService {
       throw new Error('Collection ID and Avatar ID are required');
     }
 
-    // Check if collection exists
-    const collection = await this.getCollection(collectionId);
-    if (!collection) {
+    // Check if collection exists and get max order_index in one query
+    const { data: collectionData, error: collectionError } = await this.supabase
+      .from('collections')
+      .select('id')
+      .eq('id', collectionId)
+      .single();
+
+    if (collectionError || !collectionData) {
       throw new Error('Collection not found');
     }
+
+    // Get max order_index for this collection
+    const { data: maxOrderData } = await this.supabase
+      .from('collection_avatars')
+      .select('order_index')
+      .eq('collection_id', collectionId)
+      .order('order_index', { ascending: false })
+      .limit(1)
+      .single();
+
+    const nextOrderIndex = maxOrderData?.order_index !== undefined
+      ? maxOrderData.order_index + 1
+      : 0;
 
     const insertResult = await this.retryOperation(async () => {
       return await this.supabase
         .from('collection_avatars')
-        .insert({ collection_id: collectionId, avatar_id: avatarId });
+        .insert({
+          collection_id: collectionId,
+          avatar_id: avatarId,
+          order_index: nextOrderIndex,
+        });
     });
 
     const { error } = insertResult;
@@ -894,32 +1002,45 @@ class CollectionStorageService {
   /**
    * Add multiple avatars to collection
    * Optimized to batch check existing avatars and insert only new ones
+   * Uses single transaction-like approach with proper order_index assignment
    */
   async addAvatarsToCollection(collectionId: string, avatarIds: string[]): Promise<void> {
     if (avatarIds.length === 0) return;
 
-    // Validate collection exists
-    const collection = await this.getCollection(collectionId);
-    if (!collection) {
+    // Validate collection exists and get max order_index in optimized query
+    const { data: collectionData, error: collectionError } = await this.supabase
+      .from('collections')
+      .select('id')
+      .eq('id', collectionId)
+      .single();
+
+    if (collectionError || !collectionData) {
       throw new Error('Collection not found');
     }
 
-    // Batch check which avatars are already in collection
-    const checkResult = await this.retryOperation(async () => {
-      const result = await this.supabase
+    // Batch check which avatars are already in collection and get max order_index
+    const [checkResult, maxOrderResult] = await Promise.all([
+      this.retryOperation(async () => {
+        return await this.supabase
+          .from('collection_avatars')
+          .select('avatar_id, order_index')
+          .eq('collection_id', collectionId)
+          .in('avatar_id', avatarIds);
+      }),
+      this.supabase
         .from('collection_avatars')
-        .select('avatar_id')
+        .select('order_index')
         .eq('collection_id', collectionId)
-        .in('avatar_id', avatarIds);
-      return result;
-    });
+        .order('order_index', { ascending: false })
+        .limit(1)
+        .single(),
+    ]);
 
     if (checkResult.error) {
       throw new Error(`Failed to check existing avatars: ${checkResult.error.message}`);
     }
 
     const existingData = checkResult.data;
-
     const existingIds = new Set(existingData?.map(item => item.avatar_id) || []);
     const newAvatarIds = avatarIds.filter(id => !existingIds.has(id));
 
@@ -927,14 +1048,20 @@ class CollectionStorageService {
       return; // All avatars already in collection
     }
 
-    // Batch insert new avatars
+    // Get starting order_index
+    const maxOrderIndex = maxOrderResult.data?.order_index !== undefined
+      ? maxOrderResult.data.order_index
+      : -1;
+
+    // Batch insert new avatars with proper order_index
     const insertResult = await this.retryOperation(async () => {
       return await this.supabase
         .from('collection_avatars')
         .insert(
-          newAvatarIds.map(avatarId => ({
+          newAvatarIds.map((avatarId, index) => ({
             collection_id: collectionId,
             avatar_id: avatarId,
+            order_index: maxOrderIndex + 1 + index,
           }))
         );
     });
@@ -954,6 +1081,206 @@ class CollectionStorageService {
     this.updateCollectionThumbnail(collectionId).catch(err => {
       console.warn('Background thumbnail update failed:', err);
     });
+  }
+
+  /**
+   * Search collections by name or description
+   */
+  async searchCollections(
+    userId: string,
+    searchQuery: string,
+    options: Omit<CollectionQueryOptions, 'search'> = {}
+  ): Promise<Collection[]> {
+    return this.getUserCollections(userId, { ...options, search: searchQuery });
+  }
+
+  /**
+   * Move avatar from one collection to another
+   */
+  async moveAvatarToCollection(
+    fromCollectionId: string,
+    toCollectionId: string,
+    avatarId: string
+  ): Promise<void> {
+    if (!fromCollectionId || !toCollectionId || !avatarId) {
+      throw new Error('Collection IDs and Avatar ID are required');
+    }
+
+    // Check if both collections exist
+    const [fromCollection, toCollection] = await Promise.all([
+      this.getCollection(fromCollectionId),
+      this.getCollection(toCollectionId),
+    ]);
+
+    if (!fromCollection || !toCollection) {
+      throw new Error('One or both collections not found');
+    }
+
+    // Check if avatar is already in target collection
+    const isInTarget = await this.isAvatarInCollection(toCollectionId, avatarId);
+    if (isInTarget) {
+      throw new Error('Avatar is already in the target collection');
+    }
+
+    // Get current order_index in target collection to place at end
+    const targetAvatars = await this.getCollectionAvatars(toCollectionId);
+    const maxOrderIndex = targetAvatars.avatars.length > 0
+      ? Math.max(...targetAvatars.avatars.map((_, idx) => idx))
+      : -1;
+
+    // Remove from source collection
+    await this.removeAvatarFromCollection(fromCollectionId, avatarId);
+
+    // Add to target collection with appropriate order_index
+    const insertResult = await this.retryOperation(async () => {
+      return await this.supabase
+        .from('collection_avatars')
+        .insert({
+          collection_id: toCollectionId,
+          avatar_id: avatarId,
+          order_index: maxOrderIndex + 1,
+        });
+    });
+
+    if (insertResult.error) {
+      throw new Error(`Failed to move avatar: ${insertResult.error.message}`);
+    }
+
+    // Update thumbnails asynchronously
+    this.updateCollectionThumbnail(fromCollectionId).catch(err => {
+      console.warn('Background thumbnail update failed:', err);
+    });
+    this.updateCollectionThumbnail(toCollectionId).catch(err => {
+      console.warn('Background thumbnail update failed:', err);
+    });
+  }
+
+  /**
+   * Duplicate a collection with or without avatars
+   */
+  async duplicateCollection(
+    collectionId: string,
+    newName: string,
+    includeAvatars: boolean = true
+  ): Promise<Collection> {
+    const originalCollection = await this.getCollection(collectionId);
+    if (!originalCollection) {
+      throw new Error('Collection not found');
+    }
+
+    // Create new collection
+    const newCollection = await this.createCollection({
+      user_id: originalCollection.user_id,
+      name: newName,
+      description: originalCollection.description,
+      is_public: originalCollection.is_public,
+      order_index: originalCollection.order_index,
+    });
+
+    if (includeAvatars) {
+      // Get all avatars from original collection
+      const avatarsData = await this.getCollectionAvatars(collectionId);
+      const avatarIds = avatarsData.avatars.map(a => a.id);
+
+      if (avatarIds.length > 0) {
+        // Add all avatars to new collection
+        await this.addAvatarsToCollection(newCollection.id, avatarIds);
+      }
+    }
+
+    return newCollection;
+  }
+
+  /**
+   * Reorder collections by updating order_index
+   */
+  async reorderCollections(
+    userId: string,
+    collectionIds: string[]
+  ): Promise<void> {
+    if (collectionIds.length === 0) return;
+
+    // Verify all collections belong to user
+    const collections = await this.getUserCollections(userId);
+    const collectionIdSet = new Set(collectionIds);
+    const userCollectionIds = new Set(collections.map(c => c.id));
+
+    for (const id of collectionIds) {
+      if (!userCollectionIds.has(id)) {
+        throw new Error(`Collection ${id} does not belong to user`);
+      }
+    }
+
+    // Update order_index for each collection
+    const updates = collectionIds.map((id, index) => ({
+      id,
+      order_index: index,
+    }));
+
+    // Batch update using Promise.all
+    await Promise.all(
+      updates.map(({ id, order_index }) =>
+        this.updateCollection(id, {
+          order_index,
+          updated_at: new Date().toISOString(),
+        })
+      )
+    );
+  }
+
+  /**
+   * Reorder avatar within a collection
+   */
+  async reorderAvatarInCollection(
+    collectionId: string,
+    avatarId: string,
+    newOrderIndex: number
+  ): Promise<void> {
+    if (!collectionId || !avatarId || newOrderIndex < 0) {
+      throw new Error('Invalid parameters for reordering');
+    }
+
+    // Verify collection exists
+    const collection = await this.getCollection(collectionId);
+    if (!collection) {
+      throw new Error('Collection not found');
+    }
+
+    // Update order_index
+    const updateResult = await this.retryOperation(async () => {
+      return await this.supabase
+        .from('collection_avatars')
+        .update({ order_index: newOrderIndex })
+        .eq('collection_id', collectionId)
+        .eq('avatar_id', avatarId);
+    });
+
+    if (updateResult.error) {
+      throw new Error(`Failed to reorder avatar: ${updateResult.error.message}`);
+    }
+  }
+
+  /**
+   * Reorder multiple avatars in a collection
+   */
+  async reorderAvatarsInCollection(
+    collectionId: string,
+    avatarIds: string[]
+  ): Promise<void> {
+    if (avatarIds.length === 0) return;
+
+    // Verify collection exists
+    const collection = await this.getCollection(collectionId);
+    if (!collection) {
+      throw new Error('Collection not found');
+    }
+
+    // Update order_index for each avatar
+    await Promise.all(
+      avatarIds.map((avatarId, index) =>
+        this.reorderAvatarInCollection(collectionId, avatarId, index)
+      )
+    );
   }
 }
 

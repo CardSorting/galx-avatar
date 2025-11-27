@@ -112,6 +112,7 @@ export interface Database {
           cover_url: string | null;
           is_public: boolean;
           avatar_count: number;
+          order_index: number;
           created_at: string;
           updated_at: string;
         };
@@ -123,6 +124,7 @@ export interface Database {
           cover_url?: string | null;
           is_public?: boolean;
           avatar_count?: number;
+          order_index?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -132,6 +134,7 @@ export interface Database {
           cover_url?: string | null;
           is_public?: boolean;
           avatar_count?: number;
+          order_index?: number;
           updated_at?: string;
         };
         Relationships: [];
@@ -141,13 +144,17 @@ export interface Database {
           collection_id: string;
           avatar_id: string;
           added_at: string;
+          order_index: number;
         };
         Insert: {
           collection_id: string;
           avatar_id: string;
           added_at?: string;
+          order_index?: number;
         };
-        Update: never;
+        Update: {
+          order_index?: number;
+        };
         Relationships: [];
       };
       likes: {
@@ -450,5 +457,28 @@ export interface ConversationWithParticipant extends Conversation {
 
 export interface NotificationWithActor extends Notification {
   actor?: Profile;
+}
+
+// Collection query options
+export interface CollectionQueryOptions {
+  search?: string;
+  filter?: {
+    isPublic?: boolean;
+    minAvatarCount?: number;
+    maxAvatarCount?: number;
+  };
+  sortBy?: 'name' | 'created_at' | 'updated_at' | 'avatar_count' | 'order_index';
+  sortOrder?: 'asc' | 'desc';
+  limit?: number;
+  offset?: number;
+}
+
+// Collection avatar query options
+export interface CollectionAvatarQueryOptions {
+  search?: string;
+  sortBy?: 'added_at' | 'order_index' | 'created_at';
+  sortOrder?: 'asc' | 'desc';
+  limit?: number;
+  offset?: number;
 }
 

@@ -30,6 +30,17 @@ export default function VaultPage() {
   const [newCollectionName, setNewCollectionName] = useState('');
   const [newCollectionDescription, setNewCollectionDescription] = useState('');
   const [showSaveToCollectionMenu, setShowSaveToCollectionMenu] = useState(false);
+  
+  // Search and filter state
+  const [collectionSearch, setCollectionSearch] = useState('');
+  const [collectionFilter, setCollectionFilter] = useState<'all' | 'public' | 'private'>('all');
+  const [collectionSortBy, setCollectionSortBy] = useState<'name' | 'created_at' | 'updated_at' | 'avatar_count' | 'order_index'>('order_index');
+  const [collectionSortOrder, setCollectionSortOrder] = useState<'asc' | 'desc'>('asc');
+  
+  // Bulk operations state
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isSavingToCollection, setIsSavingToCollection] = useState(false);
+  const [operationProgress, setOperationProgress] = useState({ current: 0, total: 0 });
 
   useEffect(() => {
     const loadAvatars = async () => {
@@ -53,7 +64,17 @@ export default function VaultPage() {
       if (!profile) return;
 
       try {
-        const data = await collectionStorageService.getUserCollections(profile.id);
+        setCollectionsLoading(true);
+        const filterOptions = collectionFilter === 'all' 
+          ? undefined 
+          : { isPublic: collectionFilter === 'public' };
+        
+        const data = await collectionStorageService.getUserCollections(profile.id, {
+          search: collectionSearch || undefined,
+          filter: filterOptions,
+          sortBy: collectionSortBy,
+          sortOrder: collectionSortOrder,
+        });
         setCollections(data);
         
         // Load avatars for each collection to generate thumbnails
@@ -83,7 +104,7 @@ export default function VaultPage() {
     if (viewMode === 'collections' || collections.length === 0) {
       loadCollections();
     }
-  }, [profile, viewMode]);
+  }, [profile, viewMode, collectionSearch, collectionFilter, collectionSortBy, collectionSortOrder]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -122,14 +143,26 @@ export default function VaultPage() {
       return;
     }
 
+    setIsDeleting(true);
+    setOperationProgress({ current: 0, total: selectedIds.length });
+
     try {
-      await avatarStorageService.deleteAvatars(selectedIds);
+      // Delete with progress tracking
+      for (let i = 0; i < selectedIds.length; i++) {
+        await avatarStorageService.deleteAvatar(selectedIds[i]);
+        setOperationProgress({ current: i + 1, total: selectedIds.length });
+      }
+      
       setAvatars(prev => prev.filter(a => !selectedIds.includes(a.id)));
       setSelectedIds([]);
+      setIsMultiSelect(false);
       toast.success(`Deleted ${selectedIds.length} avatar(s)`);
     } catch (error) {
       console.error('Failed to delete:', error);
       toast.error('Failed to delete avatars');
+    } finally {
+      setIsDeleting(false);
+      setOperationProgress({ current: 0, total: 0 });
     }
   };
 
@@ -164,7 +197,15 @@ export default function VaultPage() {
       }
 
       // Refresh collections to get updated thumbnail
-      const data = await collectionStorageService.getUserCollections(profile.id);
+      const filterOptions = collectionFilter === 'all' 
+        ? undefined 
+        : { isPublic: collectionFilter === 'public' };
+      const data = await collectionStorageService.getUserCollections(profile.id, {
+        search: collectionSearch || undefined,
+        filter: filterOptions,
+        sortBy: collectionSortBy,
+        sortOrder: collectionSortOrder,
+      });
       setCollections(data);
       setShowCreateCollectionModal(false);
       setNewCollectionName('');
@@ -181,18 +222,35 @@ export default function VaultPage() {
   const handleSaveToCollection = async (collectionId: string) => {
     if (selectedIds.length === 0) return;
 
+    setIsSavingToCollection(true);
+    setOperationProgress({ current: 0, total: selectedIds.length });
+
     try {
       await collectionStorageService.addAvatarsToCollection(collectionId, selectedIds);
+      setOperationProgress({ current: selectedIds.length, total: selectedIds.length });
+      
       setSelectedIds([]);
       setIsMultiSelect(false);
       setShowSaveToCollectionMenu(false);
+      
       // Refresh collections to update counts and thumbnails
-      const data = await collectionStorageService.getUserCollections(profile!.id);
+      const filterOptions = collectionFilter === 'all' 
+        ? undefined 
+        : { isPublic: collectionFilter === 'public' };
+      const data = await collectionStorageService.getUserCollections(profile!.id, {
+        search: collectionSearch || undefined,
+        filter: filterOptions,
+        sortBy: collectionSortBy,
+        sortOrder: collectionSortOrder,
+      });
       setCollections(data);
       toast.success(`Added ${selectedIds.length} avatar(s) to collection`);
     } catch (error) {
       console.error('Failed to add avatars to collection:', error);
-      toast.error('Failed to add avatars to collection');
+      toast.error(error instanceof Error ? error.message : 'Failed to add avatars to collection');
+    } finally {
+      setIsSavingToCollection(false);
+      setOperationProgress({ current: 0, total: 0 });
     }
   };
 
@@ -250,59 +308,143 @@ export default function VaultPage() {
       </div>
 
       {/* Toolbar */}
-      <div className="flex items-center justify-between mb-6 p-4 bg-surface-50 border border-white/[0.06] rounded-xl">
-        {/* View modes and filters */}
-        <div className="flex items-center gap-3">
-          {/* View toggles */}
-          <div className="flex items-center bg-surface-100 rounded-lg p-1">
+      <div className="flex flex-col gap-4 mb-6">
+        {/* Search and filters row */}
+        {viewMode === 'collections' && (
+          <div className="flex items-center gap-3 p-4 bg-surface-50 border border-white/[0.06] rounded-xl">
+            {/* Search bar */}
+            <div className="flex-1 relative">
+              <input
+                type="text"
+                value={collectionSearch}
+                onChange={(e) => setCollectionSearch(e.target.value)}
+                placeholder="Search collections..."
+                className="w-full px-4 py-2 pl-10 bg-surface-100 border border-white/10 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all"
+              />
+              <svg
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
+
+            {/* Collection privacy filter */}
+            <div className="flex items-center gap-1 border-l border-white/10 pl-3">
+              {(['all', 'public', 'private'] as const).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setCollectionFilter(f)}
+                  className={`
+                    px-3 py-1.5 rounded-lg text-sm font-medium transition-colors
+                    ${collectionFilter === f
+                      ? 'bg-accent text-surface-DEFAULT'
+                      : 'text-slate-400 hover:text-white hover:bg-white/5'
+                    }
+                  `}
+                >
+                  {f.charAt(0).toUpperCase() + f.slice(1)}
+                </button>
+              ))}
+            </div>
+
+            {/* Sort dropdown */}
+            <div className="relative">
+              <select
+                value={collectionSortBy}
+                onChange={(e) => setCollectionSortBy(e.target.value as any)}
+                className="px-3 py-2 bg-surface-100 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent appearance-none pr-8"
+              >
+                <option value="order_index">Custom Order</option>
+                <option value="name">Name</option>
+                <option value="created_at">Date Created</option>
+                <option value="updated_at">Recently Updated</option>
+                <option value="avatar_count">Avatar Count</option>
+              </select>
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
+                <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+            </div>
+
+            {/* Sort order toggle */}
             <button
-              onClick={() => setViewMode('grid')}
-              className={`
-                px-3 py-1.5 rounded-md text-sm font-medium transition-colors
-                ${viewMode === 'grid'
-                  ? 'bg-accent text-surface-DEFAULT'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
-                }
-              `}
+              onClick={() => setCollectionSortOrder(collectionSortOrder === 'asc' ? 'desc' : 'asc')}
+              className="p-2 bg-surface-100 hover:bg-surface-200 border border-white/10 rounded-lg text-slate-400 hover:text-white transition-colors"
+              title={collectionSortOrder === 'asc' ? 'Ascending' : 'Descending'}
             >
-              Grid
-            </button>
-            <button
-              onClick={() => setViewMode('collections')}
-              className={`
-                px-3 py-1.5 rounded-md text-sm font-medium transition-colors
-                ${viewMode === 'collections'
-                  ? 'bg-accent text-surface-DEFAULT'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
-                }
-              `}
-            >
-              Collections
+              {collectionSortOrder === 'asc' ? (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                </svg>
+              ) : (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              )}
             </button>
           </div>
+        )}
 
-          {/* Privacy filters */}
-          <div className="flex items-center gap-1 border-l border-white/10 pl-3">
-            {(['all', 'public', 'private'] as const).map((f) => (
+        {/* Main toolbar */}
+        <div className="flex items-center justify-between p-4 bg-surface-50 border border-white/[0.06] rounded-xl">
+          {/* View modes and filters */}
+          <div className="flex items-center gap-3">
+            {/* View toggles */}
+            <div className="flex items-center bg-surface-100 rounded-lg p-1">
               <button
-                key={f}
-                onClick={() => setFilter(f)}
+                onClick={() => setViewMode('grid')}
                 className={`
-                  px-3 py-1.5 rounded-lg text-sm font-medium transition-colors
-                  ${filter === f
+                  px-3 py-1.5 rounded-md text-sm font-medium transition-colors
+                  ${viewMode === 'grid'
                     ? 'bg-accent text-surface-DEFAULT'
                     : 'text-slate-400 hover:text-white hover:bg-white/5'
                   }
                 `}
               >
-                {f.charAt(0).toUpperCase() + f.slice(1)}
+                Grid
               </button>
-            ))}
-          </div>
-        </div>
+              <button
+                onClick={() => setViewMode('collections')}
+                className={`
+                  px-3 py-1.5 rounded-md text-sm font-medium transition-colors
+                  ${viewMode === 'collections'
+                    ? 'bg-accent text-surface-DEFAULT'
+                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  }
+                `}
+              >
+                Collections
+              </button>
+            </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-2">
+            {/* Privacy filters for grid view */}
+            {viewMode === 'grid' && (
+              <div className="flex items-center gap-1 border-l border-white/10 pl-3">
+                {(['all', 'public', 'private'] as const).map((f) => (
+                  <button
+                    key={f}
+                    onClick={() => setFilter(f)}
+                    className={`
+                      px-3 py-1.5 rounded-lg text-sm font-medium transition-colors
+                      ${filter === f
+                        ? 'bg-accent text-surface-DEFAULT'
+                        : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      }
+                    `}
+                  >
+                    {f.charAt(0).toUpperCase() + f.slice(1)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Actions */}
+          <div className="flex items-center gap-2">
           {viewMode === 'grid' && (
             <Button
               onClick={() => {
@@ -321,9 +463,13 @@ export default function VaultPage() {
               <div className="relative save-to-collection-menu">
                 <button
                   onClick={() => setShowSaveToCollectionMenu(!showSaveToCollectionMenu)}
-                  className="px-3 py-1.5 bg-surface-100 hover:bg-surface-200 border border-white/10 rounded-lg text-sm font-medium text-white transition-colors"
+                  disabled={isSavingToCollection}
+                  className="px-3 py-1.5 bg-surface-100 hover:bg-surface-200 border border-white/10 rounded-lg text-sm font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Save to Collection ({selectedIds.length})
+                  {isSavingToCollection 
+                    ? `Saving... (${operationProgress.current}/${operationProgress.total})`
+                    : `Save to Collection (${selectedIds.length})`
+                  }
                 </button>
                 {showSaveToCollectionMenu && (
                   <div className="absolute top-full mt-2 right-0 z-20 bg-surface-100 border border-white/10 rounded-lg shadow-xl min-w-48 max-h-64 overflow-y-auto">
@@ -361,8 +507,17 @@ export default function VaultPage() {
               <Button onClick={handleEdit} variant="secondary" size="sm" disabled={selectedIds.length !== 1}>
                 Edit
               </Button>
-              <Button onClick={handleDelete} variant="danger" size="sm">
-                Delete ({selectedIds.length})
+              <Button 
+                onClick={handleDelete} 
+                variant="danger" 
+                size="sm"
+                disabled={isDeleting}
+                isLoading={isDeleting}
+              >
+                {isDeleting 
+                  ? `Deleting... (${operationProgress.current}/${operationProgress.total})`
+                  : `Delete (${selectedIds.length})`
+                }
               </Button>
             </>
           )}
@@ -370,6 +525,7 @@ export default function VaultPage() {
           <Button onClick={() => setShowCreateCollectionModal(true)} variant="secondary" size="sm">
             + New Collection
           </Button>
+          </div>
         </div>
       </div>
 
