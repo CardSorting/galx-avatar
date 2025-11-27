@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/Button';
 import { ErrorToast } from '@/components/layout/ErrorToast';
 import { DEFAULT_AVATAR_PROMPT } from '@/lib/traits';
 import { avatarStorage } from '@/lib/storage';
-import type { Avatar, GenerateAvatarResponse, ApiError } from '@/types';
+import { apiClient } from '@/lib/api-client';
+import { createAvatar } from '@/lib/avatar-utils';
 
 export default function IdeationPage() {
   const router = useRouter();
@@ -22,32 +23,9 @@ export default function IdeationPage() {
     setError(null);
 
     try {
-      const response = await fetch('/api/gemini/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: prompt.trim() }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        const errorData = data as ApiError;
-        throw new Error(errorData.details || errorData.error || 'Generation failed');
-      }
-
-      const { imageData } = data as GenerateAvatarResponse;
-
-      // Create and save the new avatar
-      const newAvatar: Avatar = {
-        id: crypto.randomUUID(),
-        imageData,
-        prompt: prompt.trim(),
-        createdAt: Date.now(),
-      };
-
+      const { imageData } = await apiClient.generateAvatar(prompt);
+      const newAvatar = createAvatar(imageData, prompt);
       await avatarStorage.saveAvatar(newAvatar);
-
-      // Navigate to collection page with the new avatar selected
       router.push(`/collection?selected=${newAvatar.id}`);
     } catch (err) {
       console.error('Generation failed:', err);

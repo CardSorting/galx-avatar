@@ -1,10 +1,11 @@
 'use client';
 
 import type { Avatar } from '@/types';
+import { STORAGE } from './constants';
 
-const DB_NAME = 'NanoBananaDB';
-const STORE_NAME = 'avatars';
-const DB_VERSION = 1;
+const DB_NAME = STORAGE.DB_NAME;
+const STORE_NAME = STORAGE.STORE_NAME;
+const DB_VERSION = STORAGE.DB_VERSION;
 
 class AvatarStorageService {
   private db: IDBDatabase | null = null;

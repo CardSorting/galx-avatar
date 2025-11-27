@@ -171,6 +171,52 @@ Edit an existing avatar with instructions.
 - **API Routes:** Secure server-side Gemini API integration
 - **URL-based Routing:** Deep-linkable application states
 - **IndexedDB:** Persistent avatar storage without backend dependency
+- **Next.js 15 Best Practices:** Loading states, error boundaries, and Suspense patterns
+- **DRY Principles:** Shared utilities, components, and constants
+- **Type Safety:** Full TypeScript coverage with strict mode
+
+## Code Quality & Best Practices
+
+### Shared Components & Utilities
+
+The codebase follows DRY (Don't Repeat Yourself) principles with shared components:
+
+- **Loading States:** `LoadingSpinner`, `PageLoading`, `InlineSpinner` for consistent loading UI
+- **API Client:** Centralized `apiClient` with standardized error handling
+- **Avatar Utilities:** Common operations like `downloadAvatar`, `createAvatar` consolidated
+- **API Validation:** Shared validation helpers for route handlers
+- **Constants:** Centralized constants in `lib/constants.ts`
+
+### Next.js 15 Features
+
+- **Loading States:** Each route has dedicated `loading.tsx` files for automatic loading UI
+- **Error Boundaries:** Route-level `error.tsx` files for graceful error handling
+- **Suspense:** Optimized Suspense boundaries with shared fallback components
+- **Type Safety:** Strict TypeScript configuration with comprehensive type definitions
+
+### Code Organization
+
+```
+lib/
+├── api-client.ts          # Centralized API client
+├── api-validation.ts      # Shared validation utilities
+├── avatar-utils.ts        # Avatar helper functions
+├── constants.ts           # Application constants
+├── gemini.ts             # Gemini API integration
+├── storage.ts            # IndexedDB service
+└── traits.ts             # Trait definitions
+
+components/
+├── ui/
+│   ├── Button.tsx
+│   ├── InlineSpinner.tsx # Inline loading spinner
+│   ├── LoadingSpinner.tsx # Full-page loading component
+│   ├── PageSuspense.tsx  # Shared Suspense wrapper
+│   └── ...
+└── layout/
+    ├── PageWrapper.tsx   # Consistent page layout
+    └── ...
+```
 
 ## License
 

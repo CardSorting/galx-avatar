@@ -1,15 +1,19 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Stepper } from '@/components/ui/Stepper';
 import { Button } from '@/components/ui/Button';
 import { TraitSelector } from '@/components/avatar/TraitSelector';
 import { ErrorToast } from '@/components/layout/ErrorToast';
+import { PageSuspense } from '@/components/ui/PageSuspense';
+import { PageLoading } from '@/components/ui/LoadingSpinner';
 import { avatarStorage } from '@/lib/storage';
 import { TRAITS } from '@/lib/traits';
-import type { Avatar, Trait, EditAvatarResponse, ApiError } from '@/types';
+import { apiClient } from '@/lib/api-client';
+import { createAvatar, downloadAvatar } from '@/lib/avatar-utils';
+import type { Avatar, Trait } from '@/types';
 
 // Internal component for optimized image rendering with double-buffering
 const ImagePreview: React.FC<{ src: string; alt: string; isLoading: boolean }> = ({ src, alt, isLoading }) => {
@@ -116,36 +120,10 @@ function EditorContent() {
     setError(null);
 
     try {
-      const response = await fetch('/api/gemini/edit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageData: avatar.imageData,
-          instruction: instruction.trim(),
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        const errorData = data as ApiError;
-        throw new Error(errorData.details || errorData.error || 'Edit failed');
-      }
-
-      const { imageData } = data as EditAvatarResponse;
-
-      const newAvatar: Avatar = {
-        id: crypto.randomUUID(),
-        imageData,
-        prompt: instruction.trim(),
-        createdAt: Date.now(),
-        parentId: avatar.id,
-      };
-
+      const { imageData } = await apiClient.editAvatar(avatar.imageData, instruction);
+      const newAvatar = createAvatar(imageData, instruction, avatar.id);
       await avatarStorage.saveAvatar(newAvatar);
       setAvatar(newAvatar);
-      
-      // Update URL with new avatar ID
       router.replace(`/editor?id=${newAvatar.id}`);
     } catch (err) {
       console.error('Edit failed:', err);
@@ -181,29 +159,16 @@ function EditorContent() {
     setIsRandomizing(false);
   }, [isEditing, handleEdit]);
 
-  const downloadAvatar = useCallback(() => {
+  const handleDownload = useCallback(() => {
     if (!avatar) return;
-    const link = document.createElement('a');
-    link.href = avatar.imageData;
-    link.download = `nano-banana-${avatar.id.slice(0, 6)}.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadAvatar(avatar);
   }, [avatar]);
 
   if (isLoading) {
     return (
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col items-center">
         <Stepper />
-        <div className="w-full mt-8 flex items-center justify-center py-20">
-          <div className="flex flex-col items-center gap-4">
-            <svg className="animate-spin h-10 w-10 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            <p className="text-slate-400">Loading editor...</p>
-          </div>
-        </div>
+        <PageLoading message="Loading editor..." />
       </main>
     );
   }
@@ -246,7 +211,7 @@ function EditorContent() {
                 {/* Download Button */}
                 <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-30">
                   <button 
-                    onClick={downloadAvatar}
+                    onClick={handleDownload}
                     className="bg-black/50 hover:bg-black/70 text-white p-2 rounded-lg backdrop-blur border border-white/10 transition-colors shadow-lg"
                     title="Download"
                   >
@@ -331,21 +296,9 @@ function EditorContent() {
 
 export default function EditorPage() {
   return (
-    <Suspense fallback={
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col items-center">
-        <div className="w-full mt-8 flex items-center justify-center py-20">
-          <div className="flex flex-col items-center gap-4">
-            <svg className="animate-spin h-10 w-10 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            <p className="text-slate-400">Loading...</p>
-          </div>
-        </div>
-      </main>
-    }>
+    <PageSuspense fallbackMessage="Loading editor...">
       <EditorContent />
-    </Suspense>
+    </PageSuspense>
   );
 }
 

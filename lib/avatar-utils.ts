@@ -1,0 +1,44 @@
+import type { Avatar } from '@/types';
+
+/**
+ * Downloads an avatar image
+ */
+export function downloadAvatar(avatar: Avatar): void {
+  const link = document.createElement('a');
+  link.href = avatar.imageData;
+  link.download = `nano-banana-${avatar.id.slice(0, 6)}.png`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+import { DELAYS } from './constants';
+
+/**
+ * Downloads multiple avatars with a delay between each
+ */
+export function downloadAvatars(avatars: Avatar[], delayMs: number = DELAYS.BATCH_DOWNLOAD_MS): void {
+  avatars.forEach((avatar, index) => {
+    setTimeout(() => {
+      downloadAvatar(avatar);
+    }, index * delayMs);
+  });
+}
+
+/**
+ * Creates a new avatar object
+ */
+export function createAvatar(
+  imageData: string,
+  prompt: string,
+  parentId?: string
+): Avatar {
+  return {
+    id: crypto.randomUUID(),
+    imageData,
+    prompt: prompt.trim(),
+    createdAt: Date.now(),
+    ...(parentId && { parentId }),
+  };
+}
+

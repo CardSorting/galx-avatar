@@ -2,7 +2,9 @@
 
 import { useReducer, useCallback, useEffect, useMemo } from 'react';
 import { avatarStorage } from '@/lib/storage';
-import type { Avatar, AvatarState, AvatarAction, GenerateAvatarResponse, EditAvatarResponse, ApiError } from '@/types';
+import { apiClient } from '@/lib/api-client';
+import { createAvatar } from '@/lib/avatar-utils';
+import type { Avatar, AvatarState, AvatarAction } from '@/types';
 
 const initialState: AvatarState = {
   avatars: [],
@@ -100,31 +102,10 @@ export const useAvatarStudio = () => {
     dispatch({ type: 'GENERATE_START' });
     
     try {
-      const response = await fetch('/api/gemini/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: prompt.trim() }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        const errorData = data as ApiError;
-        throw new Error(errorData.details || errorData.error || 'Generation failed');
-      }
-
-      const { imageData } = data as GenerateAvatarResponse;
-      
-      const newAvatar: Avatar = {
-        id: crypto.randomUUID(),
-        imageData,
-        prompt: prompt.trim(),
-        createdAt: Date.now(),
-      };
-      
+      const { imageData } = await apiClient.generateAvatar(prompt);
+      const newAvatar = createAvatar(imageData, prompt);
       await avatarStorage.saveAvatar(newAvatar);
       dispatch({ type: 'GENERATE_SUCCESS', payload: newAvatar });
-      
       return newAvatar;
     } catch (error: unknown) {
       console.error("Generation workflow failed:", error);
@@ -139,35 +120,10 @@ export const useAvatarStudio = () => {
     dispatch({ type: 'EDIT_START' });
     
     try {
-      const response = await fetch('/api/gemini/edit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageData: selectedAvatar.imageData,
-          instruction: instruction.trim(),
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        const errorData = data as ApiError;
-        throw new Error(errorData.details || errorData.error || 'Edit failed');
-      }
-
-      const { imageData } = data as EditAvatarResponse;
-      
-      const newAvatar: Avatar = {
-        id: crypto.randomUUID(),
-        imageData,
-        prompt: instruction.trim(),
-        createdAt: Date.now(),
-        parentId: selectedAvatar.id,
-      };
-      
+      const { imageData } = await apiClient.editAvatar(selectedAvatar.imageData, instruction);
+      const newAvatar = createAvatar(imageData, instruction, selectedAvatar.id);
       await avatarStorage.saveAvatar(newAvatar);
       dispatch({ type: 'EDIT_SUCCESS', payload: newAvatar });
-      
       return newAvatar;
     } catch (error: unknown) {
       console.error("Edit workflow failed:", error);
