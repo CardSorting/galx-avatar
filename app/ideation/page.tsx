@@ -10,6 +10,10 @@ import { avatarStorage } from '@/lib/storage';
 import { apiClient } from '@/lib/api-client';
 import { createAvatar } from '@/lib/avatar-utils';
 
+/**
+ * Client Component - Ideation Page
+ * Requires client-side interactivity (state, API calls, routing)
+ */
 export default function IdeationPage() {
   const router = useRouter();
   const [prompt, setPrompt] = useState(DEFAULT_AVATAR_PROMPT);

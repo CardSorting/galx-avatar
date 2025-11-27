@@ -199,6 +199,10 @@ function CollectionContent() {
   );
 }
 
+/**
+ * Server Component - Collection Page Wrapper
+ * Uses Suspense for loading states and wraps client component for interactivity
+ */
 export default function CollectionPage() {
   return (
     <PageSuspense fallbackMessage="Loading your collection...">

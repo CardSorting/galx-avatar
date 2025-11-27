@@ -1,8 +1,10 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
 
+/**
+ * Server Component - Header with navigation
+ * No client-side interactivity needed, rendering server-side for better performance
+ */
 export const Header: React.FC = () => {
   return (
     <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-50">

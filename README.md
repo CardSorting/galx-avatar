@@ -166,14 +166,25 @@ Edit an existing avatar with instructions.
 
 ## Architecture Highlights
 
-- **Server Components:** Layout, Header, Footer for optimal performance
-- **Client Components:** Interactive elements with `'use client'` directive
+- **Server Components:** Maximized server components for optimal performance (Header, Footer, Loading states)
+- **Client Components:** Strategic use of client components only where needed (interactivity, hooks, browser APIs)
+- **Component Separation:** Clear server/client component architecture following Next.js 15 best practices
 - **API Routes:** Secure server-side Gemini API integration
 - **URL-based Routing:** Deep-linkable application states
 - **IndexedDB:** Persistent avatar storage without backend dependency
 - **Next.js 15 Best Practices:** Loading states, error boundaries, and Suspense patterns
 - **DRY Principles:** Shared utilities, components, and constants
 - **Type Safety:** Full TypeScript coverage with strict mode
+
+## Component Architecture
+
+The codebase follows Next.js 15 best practices for server/client component separation:
+
+- **Server Components (Default)**: Static content, layouts, loading states
+- **Client Components**: Interactive UI, state management, browser APIs
+- **Proper Composition**: Server components can render client components
+
+See [Component Architecture Guide](./docs/COMPONENT_ARCHITECTURE.md) for detailed documentation.
 
 ## Code Quality & Best Practices
 
@@ -208,13 +219,17 @@ lib/
 
 components/
 ├── ui/
-│   ├── Button.tsx
-│   ├── InlineSpinner.tsx # Inline loading spinner
-│   ├── LoadingSpinner.tsx # Full-page loading component
-│   ├── PageSuspense.tsx  # Shared Suspense wrapper
+│   ├── Button.tsx                    # Client: Interactive button
+│   ├── InlineSpinner.tsx             # Client: Inline loading spinner
+│   ├── LoadingSpinner.tsx            # Client: Loading components
+│   ├── ServerLoadingSpinner.tsx      # Server: Server-side loading
+│   ├── PageSuspense.tsx              # Client: Suspense wrapper
+│   ├── Stepper.tsx                   # Client: Navigation stepper
 │   └── ...
 └── layout/
-    ├── PageWrapper.tsx   # Consistent page layout
+    ├── Header.tsx                    # Server: Static navigation
+    ├── Footer.tsx                    # Server: Static footer
+    ├── ServerPageWrapper.tsx         # Server: Page layout wrapper
     └── ...
 ```
 

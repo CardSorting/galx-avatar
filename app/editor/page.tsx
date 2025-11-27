@@ -294,6 +294,10 @@ function EditorContent() {
   );
 }
 
+/**
+ * Server Component - Editor Page Wrapper
+ * Uses Suspense for loading states and wraps client component for interactivity
+ */
 export default function EditorPage() {
   return (
     <PageSuspense fallbackMessage="Loading editor...">
