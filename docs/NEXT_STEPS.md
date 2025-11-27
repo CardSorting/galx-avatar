@@ -72,7 +72,7 @@ Body: Keep default, update branding
 2. Create OAuth 2.0 Client ID (Web application)
 3. Authorized JavaScript origins: 
    - http://localhost:3000
-   - https://dreambeesart.xyz
+   - https://dreambeesart.com
 4. Authorized redirect URIs:
    - https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback
 5. Copy Client ID and Client Secret
@@ -188,7 +188,7 @@ Product 2:
 ```
 Stripe Dashboard → Developers → Webhooks → Add endpoint
 
-Endpoint URL: https://dreambeesart.xyz/api/webhooks/stripe
+Endpoint URL: https://dreambeesart.com/api/webhooks/stripe
 Events to send:
 ☑ checkout.session.completed
 ☑ customer.subscription.created
@@ -207,9 +207,9 @@ Stripe Dashboard → Settings → Billing → Customer portal
 
 Business information:
 - Business name: DreamBeesArt
-- Support email: support@dreambeesart.xyz
-- Privacy policy: https://dreambeesart.xyz/privacy
-- Terms of service: https://dreambeesart.xyz/terms
+- Support email: support@dreambeesart.com
+- Privacy policy: https://dreambeesart.com/privacy
+- Terms of service: https://dreambeesart.com/terms
 
 Features:
 ☑ Allow customers to update subscriptions
@@ -262,7 +262,7 @@ NEXT_PUBLIC_APP_URL="http://localhost:3000"
 | `STRIPE_PRO_PRICE_ID` | Production price ID | Production |
 | `STRIPE_STUDIO_PRICE_ID` | Production price ID | Production |
 | `GEMINI_API_KEY` | API key | Production |
-| `NEXT_PUBLIC_APP_URL` | `https://dreambeesart.xyz` | Production |
+| `NEXT_PUBLIC_APP_URL` | `https://dreambeesart.com` | Production |
 
 ---
 
@@ -290,7 +290,7 @@ vercel --prod
 
 | Check | How to Verify |
 |-------|---------------|
-| Landing page loads | Visit https://dreambeesart.xyz |
+| Landing page loads | Visit https://dreambeesart.com |
 | Auth works | Sign up with email, verify email received |
 | Google OAuth works | Click "Continue with Google" |
 | Avatar generation works | Create avatar, check it appears |

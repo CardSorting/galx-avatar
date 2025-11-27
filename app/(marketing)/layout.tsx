@@ -28,7 +28,7 @@ export default function MarketingLayout({
             <Link href="/pricing" className="text-sm text-slate-400 hover:text-white transition-colors">
               Pricing
             </Link>
-            <Link href="https://docs.dreambeesart.xyz" className="text-sm text-slate-400 hover:text-white transition-colors">
+            <Link href="https://docs.dreambeesart.com" className="text-sm text-slate-400 hover:text-white transition-colors">
               Docs
             </Link>
           </nav>

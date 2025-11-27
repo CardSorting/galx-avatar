@@ -55,7 +55,7 @@ Quick reference checklist for setting up Supabase for DreamBeesArt Avatar Forge.
 - [ ] Create OAuth 2.0 Client ID (Web application)
 - [ ] Add authorized JavaScript origins:
   - [ ] `http://localhost:3000`
-  - [ ] `https://dreambeesart.xyz` (or your production domain)
+  - [ ] `https://dreambeesart.com` (or your production domain)
 - [ ] Add authorized redirect URI:
   - [ ] `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`
 - [ ] Copy Client ID and Client Secret

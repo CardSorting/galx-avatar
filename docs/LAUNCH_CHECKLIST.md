@@ -36,7 +36,7 @@
 - [ ] Create OAuth 2.0 Client ID (Web application)
 - [ ] Add authorized JavaScript origins:
   - `http://localhost:3000`
-  - `https://dreambeesart.xyz` (your production domain)
+  - `https://dreambeesart.com` (your production domain)
 - [ ] Add authorized redirect URI:
   - `https://vpwlqxggimoddzkzucel.supabase.co/auth/v1/callback`
 - [ ] Copy Client ID and Client Secret
@@ -83,7 +83,7 @@
 
 ### Configure Webhook
 - [ ] Go to **Stripe Dashboard → Developers → Webhooks → Add endpoint**
-- [ ] Endpoint URL: `https://dreambeesart.xyz/api/webhooks/stripe`
+- [ ] Endpoint URL: `https://dreambeesart.com/api/webhooks/stripe`
 - [ ] Select events:
   - [x] `checkout.session.completed`
   - [x] `customer.subscription.created`
@@ -97,9 +97,9 @@
 - [ ] Go to **Stripe Dashboard → Settings → Billing → Customer portal**
 - [ ] Business information:
   - Business name: `DreamBeesArt`
-  - Support email: `support@dreambeesart.xyz`
-  - Privacy policy: `https://dreambeesart.xyz/privacy`
-  - Terms of service: `https://dreambeesart.xyz/terms`
+  - Support email: `support@dreambeesart.com`
+  - Privacy policy: `https://dreambeesart.com/privacy`
+  - Terms of service: `https://dreambeesart.com/terms`
 - [ ] Enable features:
   - [x] Allow customers to update subscriptions
   - [x] Allow customers to cancel subscriptions
