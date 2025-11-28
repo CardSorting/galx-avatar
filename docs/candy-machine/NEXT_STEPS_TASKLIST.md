@@ -133,11 +133,11 @@
 #### 1.3 Error Handling Improvements ✅ COMPLETED
 - [x] Add comprehensive error messages
 - [x] Add error recovery suggestions
-- [ ] Add error logging/tracking (Sentry integration pending)
+- [ ] Add basic error logging (optional)
 - [x] Add user-friendly error displays
 - [x] Handle edge cases (empty collections, etc.)
 
-**Status**: ✅ Completed (except Sentry integration)  
+**Status**: ✅ Completed  
 **Estimated Time**: 2-3 hours  
 **Actual Time**: ~2 hours
 
@@ -227,13 +227,14 @@
 
 ---
 
-#### 3.3 Drop Analytics
+#### 3.3 Drop Analytics (Optional - Future Enhancement)
 - [ ] Track minting activity
 - [ ] Display minting timeline
 - [ ] Show popular drops
 - [ ] Add analytics dashboard
 
-**Estimated Time**: 6-8 hours
+**Estimated Time**: 6-8 hours  
+**Priority**: 🟢 LOW - Can be added post-launch based on needs
 
 ---
 
@@ -313,12 +314,10 @@
   - [ ] Calculate actual minting cost per NFT
   - [ ] Verify fee calculations are accurate
   - [ ] Document cost breakdown for users
-  - [ ] Set up cost monitoring/alerts
 - [ ] **RPC Provider Setup**
   - [ ] Choose primary RPC provider
   - [ ] Set up backup RPC provider
   - [ ] Configure request rate limits
-  - [ ] Set up RPC health monitoring
   - [ ] Test RPC failover mechanism
 - [ ] **Configuration Validation**
   - [ ] Verify all network-specific configs
@@ -331,69 +330,16 @@
 
 ---
 
-#### 4.2 Monitoring & Analytics
-- [ ] **Error Tracking (Sentry)**
-  - [ ] Set up Sentry project for production
-  - [ ] Configure error tracking in client code
-  - [ ] Configure error tracking in server code
-  - [ ] Set up source maps for production
-  - [ ] Configure error filtering and grouping
-  - [ ] Set up error alerting rules
-  - [ ] Test error reporting
-  - [ ] Configure user context tracking
-  - [ ] Set up performance monitoring
-- [ ] **Analytics Events**
-  - [ ] Drop creation events
-    - [ ] Track drop creation start
-    - [ ] Track drop creation success
-    - [ ] Track drop creation failure
-    - [ ] Track creation time/duration
-  - [ ] Minting events
-    - [ ] Track mint button clicks
-    - [ ] Track wallet connection for minting
-    - [ ] Track mint transaction start
-    - [ ] Track mint success
-    - [ ] Track mint failure
-    - [ ] Track mint time/duration
-  - [ ] Error events
-    - [ ] Track error types
-    - [ ] Track error frequency
-    - [ ] Track error recovery actions
-  - [ ] User journey events
-    - [ ] Track drop page views
-    - [ ] Track mint page views
-    - [ ] Track wallet connections
-    - [ ] Track transaction preview views
-- [ ] **Conversion Metrics**
-  - [ ] Set up conversion funnels
-  - [ ] Track drop creation conversion rate
-  - [ ] Track minting conversion rate
-  - [ ] Track drop-to-mint conversion
-  - [ ] Track user drop-off points
-  - [ ] Set up conversion goal tracking
-- [ ] **Performance Metrics**
-  - [ ] Monitor transaction success rate
-  - [ ] Track average transaction time
-  - [ ] Monitor RPC response times
-  - [ ] Track asset upload times
-  - [ ] Monitor page load times
-  - [ ] Track API response times
-- [ ] **Alerting**
-  - [ ] Set up alerts for high error rates
-  - [ ] Set up alerts for transaction failures
-  - [ ] Set up alerts for RPC failures
-  - [ ] Set up alerts for low conversion rates
-  - [ ] Set up alerts for performance degradation
-  - [ ] Configure alert channels (email, Slack, etc.)
-  - [ ] Set up on-call rotation
-- [ ] **Dashboards**
-  - [ ] Create operations dashboard
-  - [ ] Create business metrics dashboard
-  - [ ] Create error monitoring dashboard
-  - [ ] Set up real-time monitoring views
+#### 4.2 Basic Monitoring (Optional - Future Enhancement)
+- [ ] **Basic Error Logging**
+  - [ ] Ensure console errors are logged
+  - [ ] Monitor browser console for errors
+  - [ ] Check server logs for errors
 
-**Estimated Time**: 6-8 hours  
-**Priority**: 🔴 CRITICAL - Essential for production
+**Estimated Time**: 1 hour (optional)  
+**Priority**: 🟢 LOW - Can be added later if needed
+
+**Note**: Complex monitoring and analytics can be added post-launch based on actual needs.
 
 ---
 
@@ -676,7 +622,6 @@
   - [ ] Set up file storage backups
   - [ ] Document backup schedule
   - [ ] Test backup restoration
-  - [ ] Set up backup monitoring
 - [ ] **Recovery Procedures**
   - [ ] Document recovery procedures
   - [ ] Test recovery scenarios
@@ -698,7 +643,6 @@
 - [ ] **Pre-Launch (24 hours before)**
   - [ ] Final code review
   - [ ] Final testing pass
-  - [ ] Verify all monitoring is active
   - [ ] Verify backups are working
   - [ ] Team briefing
   - [ ] Prepare rollback plan
@@ -817,7 +761,7 @@
 - [x] Phase 1.3: Error Handling ✅
 - [x] **Phase 4.0: IPFS/Storage Configuration** ✅ COMPLETED (Code done, testing pending)
 - [ ] Phase 4.1: Mainnet Configuration
-- [ ] Phase 4.2: Monitoring
+- [ ] Phase 4.2: Basic Monitoring (optional)
 - [ ] Phase 4.4: Security Review
 
 ### Important (Should Have)
@@ -832,7 +776,7 @@
 ### Nice to Have (Future)
 - [ ] Phase 2.3: Mobile Optimization
 - [ ] Phase 3.2: Blockchain Sync
-- [ ] Phase 3.3: Analytics
+- [ ] Phase 3.3: Drop Analytics (optional - future)
 - [ ] Phase 3.4: Advanced Guards
 - [ ] Phase 5: Monetization
 
@@ -1015,17 +959,16 @@
    - Test with small amounts
    - **Time**: 2-3 hours
 
-7. **Phase 4.2: Monitoring & Analytics**
-   - Set up Sentry
-   - Add analytics events
-   - **Time**: 3-4 hours
+7. **Phase 4.2: Basic Monitoring** (Optional)
+   - Basic error logging
+   - **Time**: 1 hour (optional)
 
 ---
 
-**Total Estimated Time to Production Ready**: 60-80 hours (comprehensive pre-launch)  
+**Total Estimated Time to Production Ready**: 54-72 hours (comprehensive pre-launch)  
 **Current Completion**: ~80% (up from 75%)  
 **Completed This Session**: ~11.5 hours (includes IPFS setup)  
-**Remaining Work**: ~48.5-68.5 hours
+**Remaining Work**: ~42.5-60.5 hours
 
 **Breakdown**:
 - **Phase 1 (Testing & Validation)**: 8-12 hours
@@ -1033,10 +976,10 @@
   - Bug Fixes: 4-6 hours
 - **Phase 2 (UX Enhancements)**: 1-2 hours remaining
   - Real-time supply updates: 1-2 hours
-- **Phase 4 (Production Readiness)**: 32-47 hours remaining
+- **Phase 4 (Production Readiness)**: 26-39 hours remaining
   - ✅ IPFS/Storage Configuration: ~4-6 hours completed (code done, testing pending)
   - Mainnet Configuration: 4-6 hours
-  - Monitoring & Analytics: 6-8 hours
+  - Basic Monitoring: 1 hour (optional)
   - Performance Optimization: 8-12 hours
   - Security Review: 8-12 hours
   - Documentation: 6-8 hours
@@ -1048,7 +991,7 @@
 
 **Recommended Timeline**:
 - **Week 1-2**: Phase 1 (Testing & Validation)
-- **Week 3**: Phase 4.1, 4.2 (Mainnet Config, Monitoring)
+- **Week 3**: Phase 4.1 (Mainnet Config)
 - **Week 4**: Phase 4.3, 4.4 (Performance, Security)
 - **Week 5**: Phase 4.5, 4.7, 4.8 (Docs, Load Testing, UAT)
 - **Week 6**: Phase 4.9, 4.6, 4.10 (Backup, Pre-Launch, Launch)
@@ -1153,11 +1096,8 @@ NEXT_PUBLIC_SOLANA_RPC_URL=https://api.devnet.solana.com
   - [ ] Test with small amounts
   - [ ] Verify costs
 
-- [ ] **4.2 Monitoring & Analytics** (6-8 hours)
-  - [ ] Set up Sentry
-  - [ ] Configure analytics events
-  - [ ] Set up dashboards
-  - [ ] Configure alerts
+- [ ] **4.2 Basic Monitoring** (1 hour, optional)
+  - [ ] Basic error logging
 
 ### Phase 3: Optimization & Security (Week 4)
 - [ ] **4.3 Performance Optimization** (8-12 hours)
@@ -1212,7 +1152,7 @@ NEXT_PUBLIC_SOLANA_RPC_URL=https://api.devnet.solana.com
 3. ⏳ Phase 1.1: Devnet Testing
 4. ⏳ Phase 1.2: Bug Fixes
 5. ⏳ Phase 4.1: Mainnet Configuration
-6. ⏳ Phase 4.2: Monitoring
+6. ⏳ Phase 4.2: Basic Monitoring (optional)
 7. ⏳ Phase 4.4: Security Review
 8. ⏳ Phase 4.6: Pre-Launch Checklist
 9. ⏳ Phase 4.10: Launch Day Procedures
@@ -1222,7 +1162,7 @@ NEXT_PUBLIC_SOLANA_RPC_URL=https://api.devnet.solana.com
 - [ ] Security review passed
 - [ ] Load testing passed
 - [ ] UAT sign-off received
-- [ ] Monitoring operational
+- [ ] Basic error logging in place (optional)
 - [ ] Documentation complete
 - [ ] Team trained
 - [ ] Launch plan ready
