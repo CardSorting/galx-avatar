@@ -54,6 +54,44 @@ export class AssetUploadService {
   }
 
   /**
+   * Verify that an uploaded file is accessible on Arweave
+   * Note: Arweave can be slow to propagate, so we log warnings but don't fail
+   */
+  private async verifyUpload(uri: string): Promise<void> {
+    try {
+      // Bundlr returns Arweave URIs (ar:// or https://arweave.net/)
+      // Convert to HTTP URL if needed
+      let httpUrl = uri;
+      
+      if (uri.startsWith('ar://')) {
+        // Convert Arweave URI to HTTP URL
+        const txId = uri.replace('ar://', '');
+        httpUrl = `https://arweave.net/${txId}`;
+      } else if (!uri.startsWith('http')) {
+        // Assume it's already an Arweave transaction ID
+        httpUrl = `https://arweave.net/${uri}`;
+      }
+      
+      // Verify upload is accessible
+      // Use HEAD request to check if file exists without downloading
+      const response = await fetch(httpUrl, { 
+        method: 'HEAD',
+        signal: AbortSignal.timeout(10000) // 10 second timeout (Arweave can be slow)
+      });
+      
+      if (!response.ok) {
+        // Log warning but don't throw - Arweave uploads are eventually consistent
+        console.warn(`Upload verification warning: ${httpUrl} returned ${response.status} ${response.statusText}`);
+      }
+    } catch (error) {
+      // Arweave can be slow to propagate, so we'll log but not fail
+      console.warn(`Upload verification warning (may be propagation delay):`, error);
+      // Don't throw - Arweave uploads are eventually consistent
+      // Files may take 1-5 minutes to be accessible
+    }
+  }
+
+  /**
    * Upload a single image to decentralized storage
    */
   async uploadImage(imageUrl: string): Promise<string> {
@@ -67,8 +105,11 @@ export class AssetUploadService {
       // Create a File object from the blob
       const imageFile = new File([imageBlob], fileName, { type: imageBlob.type || 'image/png' });
       
-      // Upload using Metaplex storage (handles IPFS/Arweave automatically)
+      // Upload using Metaplex storage (Bundlr/Arweave)
       const uri = await this.metaplex.storage().upload(imageFile);
+      
+      // Verify upload (non-blocking - Arweave can be slow)
+      await this.verifyUpload(uri);
       
       return uri;
     } catch (error) {
@@ -96,8 +137,11 @@ export class AssetUploadService {
         },
       };
 
-      // Upload metadata JSON using Metaplex storage
-      const uri = await this.metaplex.nfts().uploadMetadata(metadata);
+      // Upload metadata JSON using Metaplex storage (Bundlr/Arweave)
+      const { uri } = await this.metaplex.nfts().uploadMetadata(metadata);
+      
+      // Verify upload (non-blocking - Arweave can be slow)
+      await this.verifyUpload(uri);
       
       return uri;
     } catch (error) {
@@ -106,32 +150,55 @@ export class AssetUploadService {
   }
 
   /**
-   * Upload a single avatar asset (image + metadata)
+   * Upload a single avatar asset (image + metadata) with retry logic
    */
-  async uploadAsset(asset: AvatarAsset): Promise<UploadedAsset> {
-    try {
-      // Upload image first
-      const imageUri = await this.uploadImage(asset.imageUrl);
-      
-      // Create and upload metadata
-      const metadataUri = await this.uploadMetadata(
-        asset.name,
-        imageUri,
-        asset.description,
-        {
-          ...asset.properties,
-          avatarId: asset.id,
-        }
-      );
+  async uploadAsset(asset: AvatarAsset, retries = 3): Promise<UploadedAsset> {
+    let lastError: Error | null = null;
 
-      return {
-        imageUri,
-        metadataUri,
-        name: asset.name,
-      };
-    } catch (error) {
-      throw new Error(`Failed to upload asset ${asset.name}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        // Upload image first
+        const imageUri = await this.uploadImage(asset.imageUrl);
+        
+        // Create and upload metadata
+        const metadataUri = await this.uploadMetadata(
+          asset.name,
+          imageUri,
+          asset.description,
+          {
+            ...asset.properties,
+            avatarId: asset.id,
+          }
+        );
+
+        // Verify both uploads (non-blocking)
+        await Promise.all([
+          this.verifyUpload(imageUri),
+          this.verifyUpload(metadataUri)
+        ]);
+
+        return {
+          imageUri,
+          metadataUri,
+          name: asset.name,
+        };
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error('Unknown error');
+        
+        // If this was the last attempt, throw the error
+        if (attempt === retries) {
+          throw new Error(`Failed to upload asset ${asset.name} after ${retries} attempts: ${lastError.message}`);
+        }
+        
+        // Exponential backoff before retry
+        const delay = Math.pow(2, attempt) * 1000; // 2s, 4s, 8s...
+        console.warn(`Upload attempt ${attempt} failed for ${asset.name}, retrying in ${delay}ms...`, error);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
     }
+
+    // This should never be reached, but TypeScript needs it
+    throw lastError || new Error(`Failed to upload asset ${asset.name}`);
   }
 
   /**
@@ -205,6 +272,9 @@ export class AssetUploadService {
       };
 
       const { uri } = await this.metaplex.nfts().uploadMetadata(metadata);
+      
+      // Verify upload (non-blocking - Arweave can be slow)
+      await this.verifyUpload(uri);
       
       return uri;
     } catch (error) {

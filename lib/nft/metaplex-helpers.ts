@@ -4,7 +4,7 @@
  */
 
 import { Connection } from '@solana/web3.js';
-import { Metaplex } from '@metaplex-foundation/js';
+import { Metaplex, bundlrStorage } from '@metaplex-foundation/js';
 
 /**
  * Get Solana wallet from window
@@ -48,8 +48,22 @@ export async function initializeMetaplexWithWallet(
   // Create connection if not provided
   const conn = connection || createSolanaConnection();
 
-  // Initialize Metaplex
-  const metaplex = Metaplex.make(conn);
+  // Get network from environment
+  const network = process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet';
+  
+  // Configure Bundlr endpoint based on network
+  const bundlrAddress = network === 'mainnet-beta'
+    ? process.env.BUNDLR_PROVIDER_URL || 'https://node1.bundlr.network'
+    : 'https://devnet.bundlr.network';
+
+  // Initialize Metaplex with Bundlr storage
+  const metaplex = Metaplex.make(conn).use(
+    bundlrStorage({
+      address: bundlrAddress,
+      providerUrl: conn.rpcEndpoint,
+      timeout: 60000, // 60 second timeout
+    })
+  );
 
   // Create wallet identity driver
   const walletIdentity = {
