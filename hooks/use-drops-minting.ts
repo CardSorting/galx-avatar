@@ -55,17 +55,50 @@ export function useDropsMinting(): UseDropsMintingReturn {
           throw new Error('No Solana wallet found. Please connect your wallet.');
         }
 
-        // Step 4: Mint from Candy Machine
+        // Step 4: Get collection update authority
+        // Use stored authority if available, otherwise fetch from blockchain or use minter as fallback
+        let updateAuthority: typeof solana.publicKey;
+        
+        if (drop.collection_update_authority) {
+          // Use stored update authority
+          updateAuthority = new PublicKey(drop.collection_update_authority);
+        } else {
+          // Fallback: try to fetch from blockchain if collection address exists
+          if (drop.collection_address) {
+            try {
+              const { initializeMetaplexWithWallet } = await import('@/lib/candy-machine');
+              const { metaplex } = await initializeMetaplexWithWallet();
+              const collectionNft = await metaplex
+                .nfts()
+                .findByMint({ mintAddress: new PublicKey(drop.collection_address) });
+              updateAuthority = collectionNft.updateAuthorityAddress;
+              
+              // Update the drop record with the fetched authority for future use
+              await drops.updateDrop(dropId, {
+                collection_update_authority: updateAuthority.toString(),
+              });
+            } catch (fetchError) {
+              console.warn('Failed to fetch update authority from blockchain:', fetchError);
+              // Final fallback: use minter's wallet (assumes creator is authority)
+              updateAuthority = solana.publicKey;
+            }
+          } else {
+            // Final fallback: use minter's wallet (assumes creator is authority)
+            updateAuthority = solana.publicKey;
+          }
+        }
+
+        // Step 5: Mint from Candy Machine
         const mintResult = await blockchain.mintFromCandyMachine({
           candyMachineAddress: drop.candy_machine_address,
           minter: solana.publicKey,
-          collectionUpdateAuthority: solana.publicKey, // TODO: Store this in drop record
+          collectionUpdateAuthority: updateAuthority,
         });
 
-        // Step 5: Update database
+        // Step 6: Update database
         await drops.incrementMintedCount(dropId);
 
-        // Step 6: Update transaction status
+        // Step 7: Update transaction status
         drops.setTransactionStatus(blockchain.transactionStatus);
 
         return {

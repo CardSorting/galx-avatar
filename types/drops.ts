@@ -8,6 +8,8 @@ export interface NFTDrop {
   user_id: string;
   collection_id: string;
   candy_machine_address: string | null;
+  collection_address: string | null;
+  collection_update_authority: string | null;
   name: string;
   description: string | null;
   image_url: string | null;
@@ -27,6 +29,8 @@ export interface NFTDropInsert {
   user_id: string;
   collection_id: string;
   candy_machine_address?: string | null;
+  collection_address?: string | null;
+  collection_update_authority?: string | null;
   name: string;
   description?: string | null;
   image_url?: string | null;
@@ -53,6 +57,8 @@ export interface NFTDropUpdate {
   is_active?: boolean;
   metadata_uri?: string | null;
   candy_machine_address?: string | null;
+  collection_address?: string | null;
+  collection_update_authority?: string | null;
 }
 
 export type DropStatus = 'upcoming' | 'active' | 'ended' | 'sold_out';

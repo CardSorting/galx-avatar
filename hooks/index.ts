@@ -36,6 +36,8 @@ export type { UseDropsMintingReturn } from './use-drops-minting';
 // Candy Machine blockchain hook (blockchain operations only)
 export { useCandyMachineBlockchain } from './use-candy-machine-blockchain';
 export type { UseCandyMachineBlockchainReturn } from './use-candy-machine-blockchain';
+export { useCandyMachineState } from './use-candy-machine-state';
+export type { UseCandyMachineStateOptions, UseCandyMachineStateReturn } from './use-candy-machine-state';
 
 // Legacy/compatibility hook (wraps the above)
 export { useCandyMachine } from './use-candy-machine';

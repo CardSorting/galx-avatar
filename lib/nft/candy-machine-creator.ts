@@ -23,6 +23,7 @@ export interface CreateCandyMachineParams {
 export interface CandyMachineCreationResult {
   candyMachineAddress: string;
   collectionAddress: string;
+  collectionUpdateAuthority: string;
   signature: string;
 }
 
@@ -99,9 +100,14 @@ export async function createCandyMachineV3(
         },
       });
 
+    // Get the update authority from the collection NFT
+    // The update authority is the identity that created it (metaplex.identity())
+    const updateAuthority = metaplex.identity().publicKey;
+
     return {
       candyMachineAddress: candyMachine.address.toString(),
       collectionAddress: collectionNft.address.toString(),
+      collectionUpdateAuthority: updateAuthority.toString(),
       signature: response.signature,
     };
   } catch (error) {

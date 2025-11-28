@@ -11,7 +11,8 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { useDrops } from './use-drops';
 import { useCandyMachineBlockchain } from './use-candy-machine-blockchain';
 import { dropsService } from '@/lib/drops/drops-service';
-import type { CreateDropParams, NFTDrop, DropCreationProgress } from '@/types/drops';
+import type { CreateDropParams, NFTDrop } from '@/types/drops';
+import type { DropCreationProgress } from './use-drops';
 
 export interface UseDropsCreationReturn {
   isCreating: boolean;
@@ -163,6 +164,8 @@ export function useDropsCreation(): UseDropsCreationReturn {
           user_id: profile.id,
           collection_id: params.collectionId,
           candy_machine_address: candyMachineResult.candyMachineAddress,
+          collection_address: candyMachineResult.collectionAddress,
+          collection_update_authority: candyMachineResult.collectionUpdateAuthority,
           name: params.name,
           description: params.description,
           image_url: params.imageUrl || avatars[0]?.image_url,

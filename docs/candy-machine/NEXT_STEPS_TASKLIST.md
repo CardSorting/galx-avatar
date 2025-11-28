@@ -165,7 +165,7 @@
 
 ---
 
-#### 2.2 Transaction Experience ⚠️ PARTIALLY COMPLETED
+#### 2.2 Transaction Experience ✅ COMPLETED
 - [x] Add transaction preview modal
   - [x] Show cost breakdown
   - [x] Show what will be minted
@@ -174,23 +174,24 @@
   - [x] Confetti animation on successful mint
   - [x] Success message with NFT preview
   - [x] Link to view NFT in wallet
-- [ ] Add real-time supply updates
-  - [ ] Poll blockchain for minted count
-  - [ ] Update UI in real-time
-  - [ ] Show live minting activity
+- [x] Add real-time supply updates
+  - [x] Poll blockchain for minted count
+  - [x] Update UI in real-time
+  - [x] Show live minting activity
 
-**Status**: ⚠️ Partially Completed (2/3 features)  
+**Status**: ✅ Completed  
 **Estimated Time**: 3-4 hours  
-**Actual Time**: ~2.5 hours
+**Actual Time**: ~4.5 hours (including real-time updates)
 
 **Features Implemented**:
 - Transaction preview modal with cost breakdown and wallet info
 - Success celebration with confetti animation
 - Links to view transaction and NFT on Solscan
 - "Mint Another" button when supply available
-
-**Remaining**:
-- Real-time supply updates via blockchain polling (Phase 3.2)
+- Real-time supply updates via blockchain polling (every 10 seconds)
+- Live activity indicator when mint count changes
+- Blockchain state sync with UI updates
+- Fallback to database count if blockchain fetch fails
 
 ---
 
@@ -207,13 +208,22 @@
 
 ### Phase 3: Advanced Features (Priority: LOW)
 
-#### 3.1 Collection Update Authority
-- [ ] Store collection NFT address in drop record
-- [ ] Store collection update authority in drop record
-- [ ] Fetch update authority from blockchain when needed
-- [ ] Use stored authority for minting
+#### 3.1 Collection Update Authority ✅ COMPLETED
+- [x] Store collection NFT address in drop record
+- [x] Store collection update authority in drop record
+- [x] Fetch update authority from blockchain when needed (fallback)
+- [x] Use stored authority for minting
 
-**Estimated Time**: 2 hours
+**Status**: ✅ Completed  
+**Estimated Time**: 2 hours  
+**Actual Time**: ~2 hours
+
+**Changes Made**:
+- Added database migration to add `collection_address` and `collection_update_authority` fields
+- Updated types to include collection fields
+- Store collection address and update authority when creating drop
+- Use stored update authority when minting (with blockchain fetch fallback)
+- Backward compatible: falls back to blockchain fetch or minter wallet if not stored
 
 ---
 
@@ -726,13 +736,13 @@
 
 ### Short-term (Next 2 Weeks)
 1. **Phase 2.1**: Friction Reduction (3-4 hours) ✅ COMPLETED
-2. **Phase 2.2**: Transaction Experience (3-4 hours) ⚠️ PARTIALLY COMPLETED (2/3)
+2. **Phase 2.2**: Transaction Experience (3-4 hours) ✅ COMPLETED
 3. **Phase 4.1**: Mainnet Configuration (2-3 hours)
 4. **Phase 4.2**: Monitoring (3-4 hours)
 
 **Total**: 11-15 hours  
-**Completed**: 5.5-7 hours  
-**Remaining**: 5.5-8 hours
+**Completed**: 9.5-11 hours  
+**Remaining**: 1.5-4 hours
 
 ### Medium-term (Next Month)
 1. **Phase 2.3**: Mobile Optimization (2-3 hours)
@@ -766,7 +776,7 @@
 
 ### Important (Should Have)
 - [x] Phase 2.1: Friction Reduction ✅
-- [x] Phase 2.2: Transaction Experience ⚠️ (2/3 features)
+- [x] Phase 2.2: Transaction Experience ✅
 - [ ] Phase 4.3: Performance Optimization
 - [ ] Phase 4.5: Documentation
 - [ ] Phase 4.7: Load Testing
@@ -841,9 +851,9 @@
 ## 🚨 Known Issues to Address
 
 ### High Priority
-1. **Collection Update Authority**: Currently assumes creator is update authority
-   - Fix: Store in database when creating drop
-   - Estimated: 2 hours
+1. ~~**Collection Update Authority**: Currently assumes creator is update authority~~ ✅ FIXED
+   - ~~Fix: Store in database when creating drop~~
+   - ~~Estimated: 2 hours~~
 
 ### Medium Priority
 1. **No Real-time Supply Updates**: Count may be inaccurate if minted elsewhere
@@ -966,16 +976,18 @@
 ---
 
 **Total Estimated Time to Production Ready**: 54-72 hours (comprehensive pre-launch)  
-**Current Completion**: ~80% (up from 75%)  
-**Completed This Session**: ~11.5 hours (includes IPFS setup)  
-**Remaining Work**: ~42.5-60.5 hours
+**Current Completion**: ~82% (up from 80%)  
+**Completed This Session**: ~13.5 hours (includes IPFS setup, real-time updates, collection authority)  
+**Remaining Work**: ~40.5-58.5 hours
 
 **Breakdown**:
 - **Phase 1 (Testing & Validation)**: 8-12 hours
   - Devnet Testing: 4-6 hours
   - Bug Fixes: 4-6 hours
-- **Phase 2 (UX Enhancements)**: 1-2 hours remaining
-  - Real-time supply updates: 1-2 hours
+- **Phase 2 (UX Enhancements)**: ✅ Complete
+- **Phase 3 (Advanced Features)**: 2 hours remaining
+  - ✅ Collection Update Authority: 2 hours (complete)
+  - Blockchain State Sync: 4-6 hours (deferred - real-time polling implemented)
 - **Phase 4 (Production Readiness)**: 26-39 hours remaining
   - ✅ IPFS/Storage Configuration: ~4-6 hours completed (code done, testing pending)
   - Mainnet Configuration: 4-6 hours
@@ -999,7 +1011,7 @@
 **Recent Completions**:
 - ✅ Phase 1.3: Error Handling Improvements
 - ✅ Phase 2.1: Friction Reduction (complete)
-- ⚠️ Phase 2.2: Transaction Experience (2/3 features)
+- ✅ Phase 2.2: Transaction Experience (complete with real-time updates)
 - ✅ Phase 4.0: IPFS/Storage Configuration (code complete, testing pending)
 
 ---

@@ -29,6 +29,7 @@ export interface CreateCandyMachineRequest {
 export interface CreateCandyMachineResponse {
   candyMachineAddress: string;
   collectionAddress: string;
+  collectionUpdateAuthority: string;
   signature: string;
 }
 

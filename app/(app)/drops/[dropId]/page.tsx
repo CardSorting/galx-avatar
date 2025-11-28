@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useCandyMachine } from '@/hooks/use-candy-machine';
 import { useSolanaWallet } from '@/hooks/use-solana-wallet';
+import { useCandyMachineState } from '@/hooks/use-candy-machine-state';
 import { dropsService } from '@/lib/drops';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -31,6 +32,35 @@ export default function DropMintPage() {
   const [mintResult, setMintResult] = useState<{ mintAddress?: string; signature?: string } | null>(null);
   const [mintStage, setMintStage] = useState<'idle' | 'validating' | 'preparing' | 'signing' | 'submitting' | 'confirming'>('idle');
   const [balanceUpdated, setBalanceUpdated] = useState(false);
+  const [blockchainMintedCount, setBlockchainMintedCount] = useState<number | null>(null);
+  const [lastCountChange, setLastCountChange] = useState<Date | null>(null);
+
+  // Real-time Candy Machine state polling (only if CM address exists)
+  const {
+    state: cmState,
+    isLoading: isPollingState,
+    error: pollingError,
+    lastUpdated: stateLastUpdated,
+  } = useCandyMachineState({
+    candyMachineAddress: drop?.candy_machine_address || null,
+    enabled: !!drop?.candy_machine_address && status?.status === 'active',
+    pollingInterval: 10000, // Poll every 10 seconds
+    onStateChange: (newState) => {
+      // Update blockchain minted count
+      if (blockchainMintedCount !== null && newState.itemsMinted > blockchainMintedCount) {
+        // Count increased - show activity indicator
+        setLastCountChange(new Date());
+      }
+      setBlockchainMintedCount(newState.itemsMinted);
+      
+      // Optionally sync with database if there's a significant difference
+      if (drop && Math.abs(newState.itemsMinted - drop.minted_count) > 2) {
+        // If difference is more than 2, sync with database
+        // This can be done in the background
+        console.log(`Blockchain count (${newState.itemsMinted}) differs from DB (${drop.minted_count})`);
+      }
+    },
+  });
 
   useEffect(() => {
     const fetchDrop = async () => {
@@ -99,15 +129,27 @@ export default function DropMintPage() {
   const totalCost = price + estimatedFee;
   const hasEnoughBalance = balance !== null && balance >= totalCost;
 
+  // Use blockchain count if available, otherwise use database count
+  const displayedMintedCount = blockchainMintedCount !== null 
+    ? blockchainMintedCount 
+    : (drop?.minted_count || 0);
+  
+  const remainingSupply = drop ? drop.supply - displayedMintedCount : 0;
+  const progress = drop && drop.supply > 0 ? (displayedMintedCount / drop.supply) * 100 : 0;
+
+  // Show live activity indicator if count changed recently (within last 30 seconds)
+  const showLiveActivity = lastCountChange && 
+    (Date.now() - lastCountChange.getTime()) < 30000;
+
   // Pre-validation
   const canMint = useMemo(() => {
     if (!drop || !status) return false;
     if (!status.canMint) return false;
-    if (status.remainingSupply <= 0) return false;
+    if (remainingSupply <= 0) return false;
     if (isMinting) return false;
     if (isConnected && balance !== null && !hasEnoughBalance && price > 0) return false;
     return true;
-  }, [drop, status, isMinting, isConnected, balance, hasEnoughBalance, price]);
+  }, [drop, status, isMinting, isConnected, balance, hasEnoughBalance, price, remainingSupply]);
 
   // Auto-connect on mount if wallet was previously connected
   useEffect(() => {
@@ -298,8 +340,6 @@ export default function DropMintPage() {
     );
   }
 
-  const progress = drop.supply > 0 ? (drop.minted_count / drop.supply) * 100 : 0;
-
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       {/* Hero Section */}
@@ -333,16 +373,32 @@ export default function DropMintPage() {
             {drop.supply}
           </p>
         </div>
-        <div className="bg-slate-800/60 backdrop-blur-md border border-slate-700/60 rounded-xl p-4">
-          <p className="text-xs text-slate-400 mb-1">Minted</p>
+        <div className="bg-slate-800/60 backdrop-blur-md border border-slate-700/60 rounded-xl p-4 relative">
+          <div className="flex items-center justify-between mb-1">
+            <p className="text-xs text-slate-400">Minted</p>
+            {showLiveActivity && (
+              <span className="flex items-center gap-1 text-xs text-green-400 animate-pulse">
+                <span className="w-2 h-2 bg-green-400 rounded-full"></span>
+                Live
+              </span>
+            )}
+            {isPollingState && !showLiveActivity && (
+              <span className="w-2 h-2 bg-slate-500 rounded-full animate-pulse"></span>
+            )}
+          </div>
           <p className="text-2xl font-bold text-white">
-            {drop.minted_count}
+            {displayedMintedCount}
+            {blockchainMintedCount !== null && blockchainMintedCount !== drop.minted_count && (
+              <span className="text-sm text-slate-400 ml-2">
+                (DB: {drop.minted_count})
+              </span>
+            )}
           </p>
         </div>
         <div className="bg-slate-800/60 backdrop-blur-md border border-slate-700/60 rounded-xl p-4">
           <p className="text-xs text-slate-400 mb-1">Remaining</p>
           <p className="text-2xl font-bold text-white">
-            {status?.remainingSupply ?? drop.supply - drop.minted_count}
+            {Math.max(0, remainingSupply)}
           </p>
         </div>
         <div className="bg-slate-800/60 backdrop-blur-md border border-slate-700/60 rounded-xl p-4">
@@ -355,15 +411,29 @@ export default function DropMintPage() {
 
       {/* Progress Bar */}
       <div className="bg-slate-800/60 backdrop-blur-md border border-slate-700/60 rounded-xl p-6 mb-8">
-        <div className="flex justify-between text-sm text-slate-400 mb-2">
-          <span>Minting Progress</span>
-          <span>{Math.round(progress)}%</span>
+        <div className="flex justify-between items-center text-sm mb-2">
+          <span className="text-slate-400">Minting Progress</span>
+          <div className="flex items-center gap-2">
+            <span className="text-slate-400">{Math.round(progress)}%</span>
+            {showLiveActivity && (
+              <span className="flex items-center gap-1 text-xs text-green-400">
+                <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span>
+                Active
+              </span>
+            )}
+          </div>
         </div>
-        <div className="w-full h-3 bg-slate-700/50 rounded-full overflow-hidden">
+        <div className="w-full h-3 bg-slate-700/50 rounded-full overflow-hidden relative">
           <div
-            className="h-full bg-gradient-to-r from-[#9945FF] to-[#14F195] transition-all"
-            style={{ width: `${progress}%` }}
+            className={`h-full bg-gradient-to-r from-[#9945FF] to-[#14F195] transition-all duration-500 ${
+              showLiveActivity ? 'animate-pulse' : ''
+            }`}
+            style={{ width: `${Math.min(100, progress)}%` }}
           />
+        </div>
+        <div className="flex justify-between text-xs text-slate-500 mt-2">
+          <span>{displayedMintedCount} / {drop.supply} minted</span>
+          <span>{Math.max(0, remainingSupply)} remaining</span>
         </div>
       </div>
 
