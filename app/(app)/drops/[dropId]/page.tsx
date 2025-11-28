@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { useCandyMachine } from '@/hooks/use-candy-machine';
 import { useSolanaWallet } from '@/hooks/use-solana-wallet';
-import { candyMachineService } from '@/lib/nft/candy-machine-service';
+import { dropsService } from '@/lib/drops';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { TransactionStatusDisplay } from '@/components/drops/TransactionStatus';
@@ -29,7 +29,7 @@ export default function DropMintPage() {
       try {
         setIsLoading(true);
         setError(null);
-        const data = await candyMachineService.getDrop(dropId);
+        const data = await dropsService.getDrop(dropId);
         
         if (!data) {
           setError('Drop not found');
@@ -37,7 +37,7 @@ export default function DropMintPage() {
         }
 
         setDrop(data);
-        const dropStatus = candyMachineService.getDropStatus(data);
+        const dropStatus = dropsService.getDropStatus(data);
         setStatus(dropStatus);
       } catch (err) {
         console.error('Failed to fetch drop:', err);
@@ -64,7 +64,7 @@ export default function DropMintPage() {
         setCountdown(null);
         // Refresh status
         if (drop) {
-          const newStatus = candyMachineService.getDropStatus(drop);
+          const newStatus = dropsService.getDropStatus(drop);
           setStatus(newStatus);
         }
       }
@@ -103,10 +103,10 @@ export default function DropMintPage() {
       if (result.success) {
         toast.success('NFT minted successfully!');
         // Refresh drop status
-        const updatedDrop = await candyMachineService.getDrop(drop.id);
+        const updatedDrop = await dropsService.getDrop(drop.id);
         if (updatedDrop) {
           setDrop(updatedDrop);
-          setStatus(candyMachineService.getDropStatus(updatedDrop));
+          setStatus(dropsService.getDropStatus(updatedDrop));
         }
       } else {
         toast.error(result.error || 'Failed to mint NFT');

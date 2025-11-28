@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { candyMachineService } from '@/lib/nft/candy-machine-service';
+import { dropsService } from '@/lib/drops';
 import type { NFTDrop, DropStatus } from '@/types/drops';
 
 interface DropCardProps {
@@ -16,7 +16,7 @@ export const DropCard: React.FC<DropCardProps> = ({
   onDelete,
   showActions = false,
 }) => {
-  const status = candyMachineService.getDropStatus(drop);
+  const status = dropsService.getDropStatus(drop);
   const progress = drop.supply > 0 ? (drop.minted_count / drop.supply) * 100 : 0;
 
   const getStatusBadge = (status: DropStatus) => {

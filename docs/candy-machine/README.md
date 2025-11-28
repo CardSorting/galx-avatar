@@ -132,6 +132,7 @@ Complete go-to-market strategy for launching NFT drops feature. Includes:
 **See**: 
 - [IMPLEMENTATION_PROGRESS.md](./IMPLEMENTATION_PROGRESS.md) for detailed progress
 - [IMPLEMENTATION_COMPLETE.md](./IMPLEMENTATION_COMPLETE.md) for completion summary
+- **[NEXT_STEPS_TASKLIST.md](./NEXT_STEPS_TASKLIST.md)** ⭐ - Comprehensive task list for next steps
 
 ---
 

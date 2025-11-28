@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { DropCard } from './DropCard';
 import { CreateDropModal } from './CreateDropModal';
 import { Button } from '@/components/ui/Button';
-import { candyMachineService } from '@/lib/nft/candy-machine-service';
+import { dropsService } from '@/lib/drops';
 import { useToast } from '@/lib/stores/ui-store';
 import type { NFTDrop, DropStatus } from '@/types/drops';
 
@@ -30,7 +30,7 @@ export const DropList: React.FC<DropListProps> = ({
 
   const filteredDrops = drops.filter((drop) => {
     if (filter === 'all') return true;
-    const status = candyMachineService.getDropStatus(drop);
+    const status = dropsService.getDropStatus(drop);
     return status.status === filter;
   });
 
@@ -41,7 +41,7 @@ export const DropList: React.FC<DropListProps> = ({
 
     try {
       setDeletingId(dropId);
-      await candyMachineService.deleteDrop(dropId);
+      await dropsService.deleteDrop(dropId);
       toast.success('Drop deleted successfully');
       onRefresh?.();
     } catch (error) {
@@ -54,10 +54,10 @@ export const DropList: React.FC<DropListProps> = ({
 
   const statusCounts = {
     all: drops.length,
-    upcoming: drops.filter(d => candyMachineService.getDropStatus(d).status === 'upcoming').length,
-    active: drops.filter(d => candyMachineService.getDropStatus(d).status === 'active').length,
-    ended: drops.filter(d => candyMachineService.getDropStatus(d).status === 'ended').length,
-    sold_out: drops.filter(d => candyMachineService.getDropStatus(d).status === 'sold_out').length,
+    upcoming: drops.filter(d => dropsService.getDropStatus(d).status === 'upcoming').length,
+    active: drops.filter(d => dropsService.getDropStatus(d).status === 'active').length,
+    ended: drops.filter(d => dropsService.getDropStatus(d).status === 'ended').length,
+    sold_out: drops.filter(d => dropsService.getDropStatus(d).status === 'sold_out').length,
   };
 
   return (

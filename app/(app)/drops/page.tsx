@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { DropList } from '@/components/drops/DropList';
-import { candyMachineService } from '@/lib/nft/candy-machine-service';
+import { dropsService } from '@/lib/drops';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import type { NFTDrop } from '@/types/drops';
 
@@ -22,7 +22,7 @@ export default function DropsPage() {
     try {
       setIsLoading(true);
       setError(null);
-      const data = await candyMachineService.getUserDrops(profile.id);
+      const data = await dropsService.getUserDrops(profile.id);
       setDrops(data);
     } catch (err) {
       console.error('Failed to fetch drops:', err);

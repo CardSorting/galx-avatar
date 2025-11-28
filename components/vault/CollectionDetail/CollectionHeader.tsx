@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { CollectionTags } from '@/components/avatar/CollectionTags';
 import { CreateDropModal } from '@/components/drops/CreateDropModal';
-import { candyMachineService } from '@/lib/nft/candy-machine-service';
+import { dropsService } from '@/lib/drops';
 import type { Collection } from '@/types/database';
 import type { NFTDrop } from '@/types/drops';
 
@@ -39,7 +39,7 @@ const CollectionHeaderComponent: React.FC<CollectionHeaderProps> = ({
     const checkExistingDrop = async () => {
       try {
         setIsCheckingDrop(true);
-        const drops = await candyMachineService.getUserDrops(collection.user_id);
+        const drops = await dropsService.getUserDrops(collection.user_id);
         const drop = drops.find(d => d.collection_id === collection.id);
         setExistingDrop(drop || null);
       } catch (error) {
