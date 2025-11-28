@@ -1,14 +1,14 @@
 /**
- * Candy Machine Hook (Legacy/Convenience Wrapper)
+ * @deprecated This hook is deprecated and will be removed in a future version.
  * 
- * This hook maintains backward compatibility by wrapping the new separated hooks.
- * For new code, prefer using:
+ * All functionality has been migrated to modern separated hooks:
  * - useDrops() - for drop business logic
  * - useDropsCreation() - for creating drops
  * - useDropsMinting() - for minting from drops
  * - useCandyMachineBlockchain() - for blockchain operations only
  * 
- * @deprecated Consider migrating to the separated hooks for better separation of concerns
+ * Please migrate to the new hooks for better separation of concerns and clarity.
+ * This wrapper is maintained only for backward compatibility with legacy code.
  */
 
 'use client';
@@ -19,6 +19,9 @@ import { useDropsMinting } from './use-drops-minting';
 import type { CreateDropParams, MintResult, DropStatusInfo, NFTDrop } from '@/types/drops';
 import type { DropCreationProgress, TransactionStatus } from './use-drops';
 
+/**
+ * @deprecated Use useDropsCreation() and useDropsMinting() instead
+ */
 export interface UseCandyMachineReturn {
   isCreating: boolean;
   isMinting: boolean;
@@ -31,8 +34,10 @@ export interface UseCandyMachineReturn {
 }
 
 /**
- * @deprecated Use useDropsCreation() and useDropsMinting() instead
- * Legacy hook for backward compatibility
+ * @deprecated Legacy wrapper hook. Use useDropsCreation() and useDropsMinting() instead.
+ * 
+ * This hook is maintained for backward compatibility only.
+ * All new code should use the modern separated hooks for better clarity and maintainability.
  */
 export function useCandyMachine(): UseCandyMachineReturn {
   const drops = useDrops();
@@ -51,5 +56,5 @@ export function useCandyMachine(): UseCandyMachineReturn {
   };
 }
 
-// Re-export types for backward compatibility
+// Re-export types for backward compatibility only
 export type { DropCreationProgress, TransactionStatus } from './use-drops';

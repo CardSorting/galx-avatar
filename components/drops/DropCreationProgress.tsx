@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import type { DropCreationProgress } from '@/hooks/use-candy-machine';
+import type { DropCreationProgress } from '@/hooks/use-drops';
 
 interface DropCreationProgressProps {
   progress: DropCreationProgress;

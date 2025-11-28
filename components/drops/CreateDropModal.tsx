@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { useCandyMachine } from '@/hooks/use-candy-machine';
+import { useDropsCreation } from '@/hooks/use-drops-creation';
 import { useCollections } from '@/hooks/use-collections';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useToast } from '@/lib/stores/ui-store';
@@ -27,7 +27,7 @@ export const CreateDropModal: React.FC<CreateDropModalProps> = ({
 }) => {
   const { profile } = useAuth();
   const toast = useToast();
-  const { createDrop, isCreating, creationProgress, transactionStatus } = useCandyMachine();
+  const { createDrop, isCreating, creationProgress, transactionStatus } = useDropsCreation();
   const { collections } = useCollections({
     userId: profile?.id,
     enabled: !!profile?.id,

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import type { TransactionStatus } from '@/hooks/use-candy-machine';
+import type { TransactionStatus } from '@/hooks/use-drops';
 
 interface TransactionStatusProps {
   status: TransactionStatus;

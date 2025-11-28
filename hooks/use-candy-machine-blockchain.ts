@@ -21,6 +21,11 @@ import type {
   MintFromCandyMachineResponse,
 } from '@/lib/candy-machine/interfaces';
 import type { UploadedAsset } from '@/lib/nft/asset-upload-service';
+import {
+  retryWithBackoff,
+  checkWalletConnection,
+  isWalletDisconnected,
+} from '@/lib/shared/transaction-retry';
 
 export interface TransactionStatus {
   signature?: string;
@@ -114,6 +119,17 @@ export function useCandyMachineBlockchain(): UseCandyMachineBlockchainReturn {
         await connect();
       }
 
+      // Verify wallet is still connected
+      if (!checkWalletConnection()) {
+        const error = new Error('Wallet disconnected. Please reconnect your wallet.');
+        setError(error.message);
+        setTransactionStatus({
+          status: 'failed',
+          error: error.message,
+        });
+        throw error;
+      }
+
       setIsProcessing(true);
       setError(null);
       setTransactionStatus({ status: 'pending' });
@@ -127,13 +143,85 @@ export function useCandyMachineBlockchain(): UseCandyMachineBlockchainReturn {
 
         if (onProgress) onProgress(60, 'Creating Candy Machine on blockchain...');
 
-        // Create Candy Machine
-        const result = await createCM(metaplex, request);
+        // Create Candy Machine with retry logic
+        const createResult = await retryWithBackoff(
+          async () => {
+            // Check wallet connection before each attempt
+            if (!checkWalletConnection()) {
+              throw new Error('Wallet disconnected during operation. Please reconnect your wallet.');
+            }
+            return await createCM(metaplex, request);
+          },
+          {
+            maxRetries: 3,
+            initialDelay: 2000,
+            onRetry: (attempt, error) => {
+              if (onProgress) {
+                onProgress(60, `Retrying Candy Machine creation (attempt ${attempt}/3)...`);
+              }
+              console.warn(`Candy Machine creation attempt ${attempt} failed:`, error);
+            },
+          }
+        );
+
+        if (!createResult.success || !createResult.result) {
+          const error = createResult.error || new Error('Failed to create Candy Machine');
+          
+          // Check if wallet was disconnected
+          if (isWalletDisconnected(error)) {
+            setError('Wallet disconnected. Please reconnect and try again.');
+          } else {
+            setError(error.message);
+          }
+          
+          setTransactionStatus({
+            status: 'failed',
+            error: error.message,
+          });
+          throw error;
+        }
+
+        const result = createResult.result;
 
         if (onProgress) onProgress(70, 'Adding items to Candy Machine...');
 
-        // Add items
-        await addItems(metaplex, new PublicKey(result.candyMachineAddress), request.items);
+        // Add items with retry logic
+        const addItemsResult = await retryWithBackoff(
+          async () => {
+            // Check wallet connection before each attempt
+            if (!checkWalletConnection()) {
+              throw new Error('Wallet disconnected during operation. Please reconnect your wallet.');
+            }
+            return await addItems(metaplex, new PublicKey(result.candyMachineAddress), request.items);
+          },
+          {
+            maxRetries: 3,
+            initialDelay: 2000,
+            onRetry: (attempt, error) => {
+              if (onProgress) {
+                onProgress(70, `Retrying item addition (attempt ${attempt}/3)...`);
+              }
+              console.warn(`Item addition attempt ${attempt} failed:`, error);
+            },
+          }
+        );
+
+        if (!addItemsResult.success) {
+          const error = addItemsResult.error || new Error('Failed to add items to Candy Machine');
+          
+          // Check if wallet was disconnected
+          if (isWalletDisconnected(error)) {
+            setError('Wallet disconnected. Please reconnect and try again.');
+          } else {
+            setError(error.message);
+          }
+          
+          setTransactionStatus({
+            status: 'failed',
+            error: error.message,
+          });
+          throw error;
+        }
 
         setTransactionStatus({
           signature: result.signature,
@@ -142,13 +230,21 @@ export function useCandyMachineBlockchain(): UseCandyMachineBlockchainReturn {
 
         return result;
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to create Candy Machine';
-        setError(errorMessage);
+        const error = err instanceof Error ? err : new Error(String(err));
+        const errorMessage = error.message || 'Failed to create Candy Machine';
+        
+        // Check if wallet was disconnected
+        if (isWalletDisconnected(error)) {
+          setError('Wallet disconnected. Please reconnect and try again.');
+        } else {
+          setError(errorMessage);
+        }
+        
         setTransactionStatus({
           status: 'failed',
           error: errorMessage,
         });
-        throw err;
+        throw error;
       } finally {
         setIsProcessing(false);
       }
@@ -162,6 +258,17 @@ export function useCandyMachineBlockchain(): UseCandyMachineBlockchainReturn {
         await connect();
       }
 
+      // Verify wallet is still connected
+      if (!checkWalletConnection()) {
+        const error = new Error('Wallet disconnected. Please reconnect your wallet.');
+        setError(error.message);
+        setTransactionStatus({
+          status: 'failed',
+          error: error.message,
+        });
+        throw error;
+      }
+
       setIsProcessing(true);
       setError(null);
       setTransactionStatus({ status: 'pending' });
@@ -172,18 +279,98 @@ export function useCandyMachineBlockchain(): UseCandyMachineBlockchainReturn {
 
         const { metaplex } = await initializeMetaplexWithWallet();
 
-        // Fetch Candy Machine
-        const candyMachine = await metaplex
-          .candyMachines()
-          .findByAddress({ address: new PublicKey(request.candyMachineAddress) });
+        // Fetch Candy Machine with retry logic
+        const fetchResult = await retryWithBackoff(
+          async () => {
+            // Check wallet connection before each attempt
+            if (!checkWalletConnection()) {
+              throw new Error('Wallet disconnected during operation. Please reconnect your wallet.');
+            }
+            return await metaplex
+              .candyMachines()
+              .findByAddress({ address: new PublicKey(request.candyMachineAddress) });
+          },
+          {
+            maxRetries: 3,
+            initialDelay: 1000,
+            onRetry: (attempt, error) => {
+              console.warn(`Candy Machine fetch attempt ${attempt} failed:`, error);
+              setTransactionStatus({
+                status: 'pending',
+                error: `Retrying... (attempt ${attempt}/3)`,
+              });
+            },
+          }
+        );
 
-        // Mint NFT
-        const { nft, response } = await metaplex
-          .candyMachines()
-          .mint({
-            candyMachine,
-            collectionUpdateAuthority: request.collectionUpdateAuthority,
+        if (!fetchResult.success || !fetchResult.result) {
+          const error = fetchResult.error || new Error('Failed to fetch Candy Machine');
+          
+          // Check if wallet was disconnected
+          if (isWalletDisconnected(error)) {
+            setError('Wallet disconnected. Please reconnect and try again.');
+          } else {
+            setError(error.message);
+          }
+          
+          setTransactionStatus({
+            status: 'failed',
+            error: error.message,
           });
+          throw error;
+        }
+
+        const candyMachine = fetchResult.result;
+
+        // Mint NFT with retry logic
+        const mintResult = await retryWithBackoff(
+          async () => {
+            // Check wallet connection before each attempt
+            if (!checkWalletConnection()) {
+              throw new Error('Wallet disconnected during operation. Please reconnect your wallet.');
+            }
+            
+            const result = await metaplex
+              .candyMachines()
+              .mint({
+                candyMachine,
+                collectionUpdateAuthority: request.collectionUpdateAuthority,
+              });
+            
+            return result;
+          },
+          {
+            maxRetries: 3,
+            initialDelay: 2000,
+            maxDelay: 10000,
+            onRetry: (attempt, error) => {
+              console.warn(`Mint attempt ${attempt} failed:`, error);
+              setTransactionStatus({
+                status: 'pending',
+                error: `Retrying mint... (attempt ${attempt}/3)`,
+              });
+            },
+          }
+        );
+
+        if (!mintResult.success || !mintResult.result) {
+          const error = mintResult.error || new Error('Failed to mint NFT');
+          
+          // Check if wallet was disconnected
+          if (isWalletDisconnected(error)) {
+            setError('Wallet disconnected. Please reconnect and try again.');
+          } else {
+            setError(error.message);
+          }
+          
+          setTransactionStatus({
+            status: 'failed',
+            error: error.message,
+          });
+          throw error;
+        }
+
+        const { nft, response } = mintResult.result;
 
         setTransactionStatus({
           signature: response.signature,
@@ -196,13 +383,21 @@ export function useCandyMachineBlockchain(): UseCandyMachineBlockchainReturn {
           nftAddress: nft.address.toString(),
         };
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to mint NFT';
-        setError(errorMessage);
+        const error = err instanceof Error ? err : new Error(String(err));
+        const errorMessage = error.message || 'Failed to mint NFT';
+        
+        // Check if wallet was disconnected
+        if (isWalletDisconnected(error)) {
+          setError('Wallet disconnected. Please reconnect and try again.');
+        } else {
+          setError(errorMessage);
+        }
+        
         setTransactionStatus({
           status: 'failed',
           error: errorMessage,
         });
-        throw err;
+        throw error;
       } finally {
         setIsProcessing(false);
       }

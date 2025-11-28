@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
-import { useCandyMachine } from '@/hooks/use-candy-machine';
+import { useDropsMinting } from '@/hooks/use-drops-minting';
 import { useSolanaWallet } from '@/hooks/use-solana-wallet';
 import { useCandyMachineState } from '@/hooks/use-candy-machine-state';
 import { dropsService } from '@/lib/drops';
@@ -20,7 +20,7 @@ export default function DropMintPage() {
   const dropId = params.dropId as string;
   const toast = useToast();
   const { isConnected, connect, walletAddress, balance, isCheckingBalance, refreshBalance } = useSolanaWallet();
-  const { mintFromDrop, isMinting, transactionStatus, error: mintError } = useCandyMachine();
+  const { mintFromDrop, isMinting, transactionStatus, error: mintError } = useDropsMinting();
 
   const [drop, setDrop] = useState<NFTDrop | null>(null);
   const [status, setStatus] = useState<DropStatusInfo | null>(null);
