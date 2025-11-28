@@ -44,6 +44,7 @@ export async function updateSession(request: NextRequest) {
     '/profile',
     '/notifications',
     '/settings',
+    '/drops', // Drops management page is protected
   ];
 
   // Define auth routes (redirect if already logged in)
@@ -51,10 +52,19 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
+  // Special handling for drops routes:
+  // - /drops exactly = protected (management page)
+  // - /drops/[dropId] = public (minting page)
+  const isDropsManagementPage = pathname === '/drops';
+  const isDropsMintingPage = pathname.startsWith('/drops/') && pathname !== '/drops';
+
   // Check if current path is protected
-  const isProtectedRoute = protectedRoutes.some(route => 
-    pathname.startsWith(route)
-  );
+  const isProtectedRoute = protectedRoutes.some(route => {
+    if (route === '/drops') {
+      return isDropsManagementPage; // Only protect exact /drops, not /drops/*
+    }
+    return pathname.startsWith(route);
+  });
 
   // Check if current path is auth route
   const isAuthRoute = authRoutes.some(route => 

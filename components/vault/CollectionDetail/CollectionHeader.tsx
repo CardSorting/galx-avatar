@@ -1,10 +1,13 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { CollectionTags } from '@/components/avatar/CollectionTags';
+import { CreateDropModal } from '@/components/drops/CreateDropModal';
+import { candyMachineService } from '@/lib/nft/candy-machine-service';
 import type { Collection } from '@/types/database';
+import type { NFTDrop } from '@/types/drops';
 
 interface CollectionHeaderProps {
   collection: Collection;
@@ -22,10 +25,34 @@ const CollectionHeaderComponent: React.FC<CollectionHeaderProps> = ({
   onDeleteClick,
   onSetCoverClick,
 }) => {
+  const [existingDrop, setExistingDrop] = useState<NFTDrop | null>(null);
+  const [showCreateDropModal, setShowCreateDropModal] = useState(false);
+  const [isCheckingDrop, setIsCheckingDrop] = useState(true);
+
   const createdDate = useMemo(
     () => new Date(collection.created_at).toLocaleDateString(),
     [collection.created_at]
   );
+
+  // Check if collection already has a drop
+  useEffect(() => {
+    const checkExistingDrop = async () => {
+      try {
+        setIsCheckingDrop(true);
+        const drops = await candyMachineService.getUserDrops(collection.user_id);
+        const drop = drops.find(d => d.collection_id === collection.id);
+        setExistingDrop(drop || null);
+      } catch (error) {
+        console.error('Failed to check for existing drop:', error);
+      } finally {
+        setIsCheckingDrop(false);
+      }
+    };
+
+    if (collection.id && collection.user_id) {
+      checkExistingDrop();
+    }
+  }, [collection.id, collection.user_id]);
 
   return (
     <div className="mb-8">
@@ -72,6 +99,26 @@ const CollectionHeaderComponent: React.FC<CollectionHeaderProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {collection.avatar_count > 0 && (
+              <>
+                {existingDrop ? (
+                  <Link
+                    href={`/drops/${existingDrop.id}`}
+                    className="px-4 py-2 bg-gradient-to-r from-[#9945FF] to-[#14F195] text-white rounded-lg font-medium hover:from-[#7A35CC] hover:to-[#11C177] transition-all text-sm"
+                  >
+                    View Drop
+                  </Link>
+                ) : (
+                  <Button
+                    onClick={() => setShowCreateDropModal(true)}
+                    className="bg-gradient-to-r from-[#9945FF] to-[#14F195] hover:from-[#7A35CC] hover:to-[#11C177] text-sm"
+                    disabled={isCheckingDrop}
+                  >
+                    Create Drop
+                  </Button>
+                )}
+              </>
+            )}
             <Button
               onClick={onSetCoverClick}
               variant="secondary"
@@ -96,6 +143,18 @@ const CollectionHeaderComponent: React.FC<CollectionHeaderProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Create Drop Modal */}
+      <CreateDropModal
+        isOpen={showCreateDropModal}
+        onClose={() => setShowCreateDropModal(false)}
+        collectionId={collection.id}
+        onSuccess={() => {
+          setShowCreateDropModal(false);
+          // Refresh to show the new drop
+          window.location.reload();
+        }}
+      />
     </div>
   );
 };
