@@ -37,8 +37,32 @@ class AvatarStorageService {
     const base64Response = await fetch(base64Data);
     const blob = await base64Response.blob();
     
+    // Validate file type and size (client-side validation)
+    // Note: This is a client-side service, so we do basic validation
+    // Server-side validation should also be implemented for API routes
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    
+    if (!allowedTypes.includes(blob.type)) {
+      throw new Error(`Invalid file type. Allowed types: ${allowedTypes.join(', ')}`);
+    }
+    
+    if (blob.size > maxSize) {
+      throw new Error(`File size exceeds maximum of ${(maxSize / (1024 * 1024)).toFixed(2)}MB`);
+    }
+    
+    if (blob.size === 0) {
+      throw new Error('File cannot be empty');
+    }
+    
+    // Sanitize userId to prevent path traversal
+    const sanitizedUserId = userId.replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!sanitizedUserId || sanitizedUserId !== userId) {
+      throw new Error('Invalid user ID format');
+    }
+    
     // Generate unique filename
-    const fileName = `${userId}/${Date.now()}-${Math.random().toString(36).substring(2, 9)}.png`;
+    const fileName = `${sanitizedUserId}/${Date.now()}-${Math.random().toString(36).substring(2, 9)}.png`;
     const bucket = isPublic ? AVATARS_PUBLIC_BUCKET : AVATARS_PRIVATE_BUCKET;
 
     const { data, error } = await this.supabase.storage

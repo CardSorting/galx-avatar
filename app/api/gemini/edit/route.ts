@@ -1,18 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { editAvatarImage } from '@/lib/server/gemini';
-import { validateRequiredString, createErrorResponse, handleApiError } from '@/lib/server/api-validation';
+import { validateBase64Image, validatePrompt, createErrorResponse, handleApiError } from '@/lib/server/api-validation';
+import { createClient } from '@/lib/supabase/server';
 import type { EditAvatarRequest, EditAvatarResponse } from '@/types/api';
 
 export async function POST(request: NextRequest) {
   try {
+    // Authenticate user
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body: EditAvatarRequest = await request.json();
     
-    const imageDataError = validateRequiredString(body.imageData, 'Image data');
+    // Validate base64 image data (format, type, size)
+    const imageDataError = validateBase64Image(body.imageData, 'Image data');
     if (imageDataError) {
       return createErrorResponse('Invalid request', imageDataError, 400);
     }
 
-    const instructionError = validateRequiredString(body.instruction, 'Instruction');
+    // Validate instruction with length and content checks
+    const instructionError = validatePrompt(body.instruction, 'Instruction', 3, 2000);
     if (instructionError) {
       return createErrorResponse('Invalid request', instructionError, 400);
     }

@@ -99,8 +99,26 @@ export class AssetUploadService {
       // Fetch image from Supabase Storage
       const imageBlob = await this.fetchImageAsBlob(imageUrl);
       
+      // Validate file type and size
+      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+      const maxSize = 10 * 1024 * 1024; // 10MB
+      
+      if (!allowedTypes.includes(imageBlob.type)) {
+        throw new Error(`Invalid file type: ${imageBlob.type}. Allowed types: ${allowedTypes.join(', ')}`);
+      }
+      
+      if (imageBlob.size > maxSize) {
+        throw new Error(`File size (${(imageBlob.size / (1024 * 1024)).toFixed(2)}MB) exceeds maximum of ${(maxSize / (1024 * 1024)).toFixed(2)}MB`);
+      }
+      
+      if (imageBlob.size === 0) {
+        throw new Error('File cannot be empty');
+      }
+      
       // Extract file name from URL or generate one
-      const fileName = imageUrl.split('/').pop() || `image-${Date.now()}.png`;
+      // Sanitize filename to prevent path traversal
+      const rawFileName = imageUrl.split('/').pop() || `image-${Date.now()}.png`;
+      const fileName = rawFileName.replace(/[^a-zA-Z0-9._-]/g, '_') || `image-${Date.now()}.png`;
       
       // Create a File object from the blob
       const imageFile = new File([imageBlob], fileName, { type: imageBlob.type || 'image/png' });

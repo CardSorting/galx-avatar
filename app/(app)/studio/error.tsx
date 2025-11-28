@@ -2,6 +2,8 @@
 
 import { useEffect } from 'react';
 
+const isProduction = process.env.NODE_ENV === 'production';
+
 export default function StudioError({
   error,
   reset,
@@ -10,8 +12,14 @@ export default function StudioError({
   reset: () => void;
 }) {
   useEffect(() => {
+    // Always log full error details in console for debugging
     console.error('Studio error:', error);
   }, [error]);
+
+  // In production, don't expose error messages to users
+  const displayMessage = isProduction
+    ? 'An unexpected error occurred in the studio. Please try again.'
+    : (error.message || 'An unexpected error occurred in the studio.');
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8">
@@ -23,7 +31,7 @@ export default function StudioError({
         </div>
         <h2 className="text-xl font-display font-bold text-white mb-2">Something went wrong!</h2>
         <p className="text-slate-400 text-sm mb-6">
-          {error.message || 'An unexpected error occurred in the studio.'}
+          {displayMessage}
         </p>
         <button
           onClick={reset}
