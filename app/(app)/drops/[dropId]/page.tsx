@@ -34,6 +34,7 @@ export default function DropMintPage() {
   const [balanceUpdated, setBalanceUpdated] = useState(false);
   const [blockchainMintedCount, setBlockchainMintedCount] = useState<number | null>(null);
   const [lastCountChange, setLastCountChange] = useState<Date | null>(null);
+  const [optimisticMintedCount, setOptimisticMintedCount] = useState<number | null>(null); // For optimistic updates
 
   // Real-time Candy Machine state polling (only if CM address exists)
   const {
@@ -129,8 +130,10 @@ export default function DropMintPage() {
   const totalCost = price + estimatedFee;
   const hasEnoughBalance = balance !== null && balance >= totalCost;
 
-  // Use blockchain count if available, otherwise use database count
-  const displayedMintedCount = blockchainMintedCount !== null 
+  // Use optimistic count if minting, then blockchain count, then database count
+  const displayedMintedCount = optimisticMintedCount !== null
+    ? optimisticMintedCount
+    : blockchainMintedCount !== null 
     ? blockchainMintedCount 
     : (drop?.minted_count || 0);
   
@@ -254,6 +257,13 @@ export default function DropMintPage() {
   const executeMint = async () => {
     if (!drop) return;
 
+    // Optimistic update: increment count immediately
+    const currentCount = blockchainMintedCount !== null 
+      ? blockchainMintedCount 
+      : (drop.minted_count || 0);
+    const optimisticCount = currentCount + 1;
+    setOptimisticMintedCount(optimisticCount);
+
     try {
       setMintStage('preparing');
       setShowPreview(false);
@@ -268,21 +278,32 @@ export default function DropMintPage() {
           signature: transactionStatus?.signature,
         });
         
-        // Refresh drop status
+        // Refresh drop status (this will sync the optimistic update)
         const updatedDrop = await dropsService.getDrop(drop.id);
         if (updatedDrop) {
           setDrop(updatedDrop);
           setStatus(dropsService.getDropStatus(updatedDrop));
+          // Clear optimistic count as we now have the real value
+          setOptimisticMintedCount(null);
+          // Also update blockchain count if available
+          if (blockchainMintedCount !== null) {
+            setBlockchainMintedCount(updatedDrop.minted_count);
+            setLastCountChange(new Date());
+          }
         }
 
         // Show success celebration
         setShowSuccess(true);
         setMintStage('idle');
       } else {
+        // Rollback optimistic update on failure
+        setOptimisticMintedCount(null);
         toast.error(result.error || 'Failed to mint NFT');
         setMintStage('idle');
       }
     } catch (err) {
+      // Rollback optimistic update on error
+      setOptimisticMintedCount(null);
       console.error('Minting error:', err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to mint NFT';
       toast.error(errorMessage);
@@ -303,6 +324,7 @@ export default function DropMintPage() {
   };
 
   const getMintButtonText = () => {
+    // Show loading states with descriptive messages
     if (isMinting || mintStage !== 'idle') {
       switch (mintStage) {
         case 'validating':
@@ -310,16 +332,51 @@ export default function DropMintPage() {
         case 'preparing':
           return 'Preparing transaction...';
         case 'signing':
-          return 'Signing transaction...';
+          return 'Approve in wallet';
         case 'submitting':
-          return 'Submitting...';
+          return 'Submitting transaction...';
         case 'confirming':
-          return 'Confirming...';
+          return 'Confirming on blockchain...';
         default:
-          return 'Minting...';
+          return 'Processing...';
       }
     }
-    return `Mint NFT ${price === 0 ? '(Free)' : `(${price} SOL)`}`;
+    
+    // Show "Connect & Mint" when not connected
+    if (!isConnected) {
+      return 'Connect & Mint';
+    }
+    
+    // Show mint button with price
+    if (price === 0) {
+      return 'Mint NFT (Free)';
+    }
+    
+    // Show total cost if balance is known
+    if (balance !== null && totalCost > 0) {
+      return `Mint for ${totalCost.toFixed(6)} SOL`;
+    }
+    
+    return `Mint NFT (${price} SOL)`;
+  };
+
+  const getLoadingMessage = () => {
+    if (!isMinting && mintStage === 'idle') return null;
+    
+    switch (mintStage) {
+      case 'validating':
+        return 'Checking drop status and your wallet...';
+      case 'preparing':
+        return 'Preparing your transaction...';
+      case 'signing':
+        return 'Please approve the transaction in your wallet';
+      case 'submitting':
+        return 'Submitting transaction to the blockchain...';
+      case 'confirming':
+        return 'Waiting for blockchain confirmation (this may take a moment)...';
+      default:
+        return 'Processing your mint...';
+    }
   };
 
   if (isLoading) {
@@ -386,9 +443,14 @@ export default function DropMintPage() {
               <span className="w-2 h-2 bg-slate-500 rounded-full animate-pulse"></span>
             )}
           </div>
-          <p className="text-2xl font-bold text-white">
+          <p className="text-2xl font-bold text-white flex items-center gap-2">
             {displayedMintedCount}
-            {blockchainMintedCount !== null && blockchainMintedCount !== drop.minted_count && (
+            {optimisticMintedCount !== null && (
+              <span className="text-xs text-green-400 animate-pulse" title="Optimistic update - confirming...">
+                ⚡
+              </span>
+            )}
+            {blockchainMintedCount !== null && blockchainMintedCount !== drop.minted_count && optimisticMintedCount === null && (
               <span className="text-sm text-slate-400 ml-2">
                 (DB: {drop.minted_count})
               </span>
@@ -590,14 +652,30 @@ export default function DropMintPage() {
                       />
                     )}
 
-                    {/* Mint Button */}
-                    <Button
-                      onClick={handleMint}
-                      disabled={!canMint || mintStage !== 'idle'}
-                      className="w-full bg-gradient-to-r from-[#9945FF] to-[#14F195] hover:from-[#7A35CC] hover:to-[#11C177] px-8 py-3 text-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {getMintButtonText()}
-                    </Button>
+                    {/* Mint Button with Loading Indicator */}
+                    <div className="space-y-2">
+                      <Button
+                        onClick={handleMint}
+                        disabled={!canMint || mintStage !== 'idle'}
+                        className="w-full bg-gradient-to-r from-[#9945FF] to-[#14F195] hover:from-[#7A35CC] hover:to-[#11C177] px-8 py-3 text-lg disabled:opacity-50 disabled:cursor-not-allowed relative"
+                      >
+                        {isMinting || mintStage !== 'idle' ? (
+                          <div className="flex items-center justify-center gap-2">
+                            <LoadingSpinner size="sm" />
+                            <span>{getMintButtonText()}</span>
+                          </div>
+                        ) : (
+                          getMintButtonText()
+                        )}
+                      </Button>
+                      
+                      {/* Loading Stage Indicator */}
+                      {getLoadingMessage() && (
+                        <div className="text-xs text-slate-400 text-center space-y-1">
+                          <p className="text-slate-500">{getLoadingMessage()}</p>
+                        </div>
+                      )}
+                    </div>
 
                     {/* Disabled Reason Tooltip */}
                     {!canMint && !isMinting && mintStage === 'idle' && (
