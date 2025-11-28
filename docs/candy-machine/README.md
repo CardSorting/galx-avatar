@@ -108,24 +108,37 @@ Complete go-to-market strategy for launching NFT drops feature. Includes:
 - Pages (management and minting)
 - Vault integration
 - Routing and middleware
+- **Asset upload service** ✅
+- **Metaplex helper utilities** ✅
+- **Candy Machine creation** ✅ (NEW - Complete!)
+- **Candy Machine minting** ✅ (NEW - Complete!)
+- **Item addition to Candy Machine** ✅ (NEW - Complete!)
 
-### ⚠️ Partially Complete (15%)
-- Candy Machine creation (placeholder)
-- Minting from drops (placeholder)
+### 🎉 Core Functionality: COMPLETE
+- **Asset uploads**: Fully implemented ✅
+- **Candy Machine creation**: Fully implemented with SDK ✅
+- **Minting from drops**: Fully implemented with SDK ✅
 
 ### 📋 Next Steps
-1. Research Candy Machine V3 SDK
-2. Implement asset uploads
-3. Implement Candy Machine creation
-4. Implement actual minting
-5. Add friction reduction features
-6. Testing and optimization
+1. ~~Research Candy Machine V3 SDK~~ ✅ (Complete)
+2. ~~Implement asset uploads~~ ✅ (Complete)
+3. ~~Implement Candy Machine creation~~ ✅ (Complete)
+4. ~~Implement actual minting~~ ✅ (Complete)
+5. Testing and optimization on devnet
+6. Add friction reduction features (optional)
 
-**Estimated Time to Complete**: 22-34 hours
+**Status**: ✅ **Core implementation complete!** Ready for devnet testing.
+
+**See**: 
+- [IMPLEMENTATION_PROGRESS.md](./IMPLEMENTATION_PROGRESS.md) for detailed progress
+- [IMPLEMENTATION_COMPLETE.md](./IMPLEMENTATION_COMPLETE.md) for completion summary
 
 ---
 
 ## Related Documentation
+
+### Architecture & Organization
+- **[SEPARATION_OF_CONCERNS.md](./SEPARATION_OF_CONCERNS.md)** ⭐ - Complete guide to the separated architecture
 
 ### In Main Docs Directory
 - `SOLANA_NFT_METAPLEX_GUIDE.md` - General Metaplex integration guide
@@ -133,10 +146,24 @@ Complete go-to-market strategy for launching NFT drops feature. Includes:
 - `SOLANA_NFT_IMPORTANT_NOTE.md` - Important notes about Solana NFTs
 
 ### Implementation Files
-- `hooks/use-candy-machine.ts` - Main hook for Candy Machine operations
-- `lib/nft/candy-machine-service.ts` - Database service layer
+
+#### Drops Module (Business Logic)
+- `lib/drops/drops-service.ts` - Drop database operations
+- `hooks/use-drops.ts` - Drop business logic hook
+- `hooks/use-drops-creation.ts` - Drop creation hook (combines drops + blockchain)
+- `hooks/use-drops-minting.ts` - Drop minting hook (combines drops + blockchain)
+
+#### Candy Machine Module (Blockchain Operations)
+- `lib/candy-machine/` - Blockchain operations module
+- `hooks/use-candy-machine-blockchain.ts` - Blockchain operations hook
+
+#### Legacy/Compatibility
+- `hooks/use-candy-machine.ts` - Legacy wrapper (backward compatible)
+- `lib/nft/candy-machine-service.ts` - @deprecated (use `lib/drops/drops-service.ts`)
+
+#### UI & Routes
 - `components/drops/` - UI components
-- `app/(app)/drops/` - Pages
+- `app/(app)/drops/` - Pages (management & minting)
 - `types/drops.ts` - TypeScript types
 - `supabase/migrations/add_nft_drops_table.sql` - Database migration
 

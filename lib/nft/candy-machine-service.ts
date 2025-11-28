@@ -1,5 +1,9 @@
 /**
  * Candy Machine Service
+ * 
+ * @deprecated Use `lib/drops/drops-service.ts` instead for better separation of concerns
+ * This file is kept for backward compatibility but will be removed in a future version.
+ * 
  * Handles database operations for NFT drops
  * Note: Blockchain operations are handled in the use-candy-machine hook
  */

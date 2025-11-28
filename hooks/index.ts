@@ -21,6 +21,23 @@ export { useSolanaWallet } from './use-solana-wallet';
 export type { UseSolanaWalletReturn } from './use-solana-wallet';
 export { useSolanaNFT } from './use-solana-nft';
 export type { UseSolanaNFTReturn } from './use-solana-nft';
+// Drops hooks (business logic)
+export { useDrops } from './use-drops';
+export type { UseDropsReturn, DropCreationProgress, TransactionStatus } from './use-drops';
+
+// Drops creation hook (combines business logic + blockchain)
+export { useDropsCreation } from './use-drops-creation';
+export type { UseDropsCreationReturn } from './use-drops-creation';
+
+// Drops minting hook (combines business logic + blockchain)
+export { useDropsMinting } from './use-drops-minting';
+export type { UseDropsMintingReturn } from './use-drops-minting';
+
+// Candy Machine blockchain hook (blockchain operations only)
+export { useCandyMachineBlockchain } from './use-candy-machine-blockchain';
+export type { UseCandyMachineBlockchainReturn } from './use-candy-machine-blockchain';
+
+// Legacy/compatibility hook (wraps the above)
 export { useCandyMachine } from './use-candy-machine';
 export type { UseCandyMachineReturn } from './use-candy-machine';
 

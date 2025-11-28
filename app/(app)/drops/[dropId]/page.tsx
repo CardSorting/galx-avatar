@@ -7,6 +7,7 @@ import { useSolanaWallet } from '@/hooks/use-solana-wallet';
 import { candyMachineService } from '@/lib/nft/candy-machine-service';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { TransactionStatusDisplay } from '@/components/drops/TransactionStatus';
 import { useToast } from '@/lib/stores/ui-store';
 import type { NFTDrop, DropStatusInfo } from '@/types/drops';
 
@@ -15,7 +16,7 @@ export default function DropMintPage() {
   const dropId = params.dropId as string;
   const toast = useToast();
   const { isConnected, connect, walletAddress } = useSolanaWallet();
-  const { mintFromDrop, isMinting } = useCandyMachine();
+  const { mintFromDrop, isMinting, transactionStatus } = useCandyMachine();
 
   const [drop, setDrop] = useState<NFTDrop | null>(null);
   const [status, setStatus] = useState<DropStatusInfo | null>(null);
@@ -218,6 +219,16 @@ export default function DropMintPage() {
 
             {status.status === 'active' && status.canMint ? (
               <>
+                {/* Transaction Status */}
+                {transactionStatus && (
+                  <div className="mb-6">
+                    <TransactionStatusDisplay
+                      status={transactionStatus}
+                      network={(process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet') as 'devnet' | 'mainnet-beta'}
+                    />
+                  </div>
+                )}
+
                 {!isConnected ? (
                   <div>
                     <p className="text-slate-400 mb-4">

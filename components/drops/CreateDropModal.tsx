@@ -7,6 +7,8 @@ import { useCandyMachine } from '@/hooks/use-candy-machine';
 import { useCollections } from '@/hooks/use-collections';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useToast } from '@/lib/stores/ui-store';
+import { DropCreationProgress } from './DropCreationProgress';
+import { TransactionStatusDisplay } from './TransactionStatus';
 import type { Collection } from '@/types/database';
 import type { CreateDropParams } from '@/types/drops';
 
@@ -25,7 +27,7 @@ export const CreateDropModal: React.FC<CreateDropModalProps> = ({
 }) => {
   const { profile } = useAuth();
   const toast = useToast();
-  const { createDrop, isCreating } = useCandyMachine();
+  const { createDrop, isCreating, creationProgress, transactionStatus } = useCandyMachine();
   const { collections } = useCollections({
     userId: profile?.id,
     enabled: !!profile?.id,
@@ -106,9 +108,12 @@ export const CreateDropModal: React.FC<CreateDropModalProps> = ({
       const result = await createDrop(params);
 
       if (result.success) {
-        toast.success('Drop created successfully!');
-        onSuccess?.();
-        onClose();
+        // Wait a moment to show the completion state
+        setTimeout(() => {
+          toast.success('Drop created successfully!');
+          onSuccess?.();
+          onClose();
+        }, 1500);
       } else {
         toast.error(result.error || 'Failed to create drop');
       }
@@ -127,6 +132,19 @@ export const CreateDropModal: React.FC<CreateDropModalProps> = ({
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title="Create NFT Drop">
       <div className="p-6 space-y-6">
+        {/* Progress Display */}
+        {creationProgress && (
+          <DropCreationProgress progress={creationProgress} />
+        )}
+
+        {/* Transaction Status */}
+        {transactionStatus && (
+          <TransactionStatusDisplay
+            status={transactionStatus}
+            network={(process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet') as 'devnet' | 'mainnet-beta'}
+          />
+        )}
+
         {/* Collection Selection */}
         <div>
           <label htmlFor="collection" className="block text-sm font-medium text-white mb-2">
