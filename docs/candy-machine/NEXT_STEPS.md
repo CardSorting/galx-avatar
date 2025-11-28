@@ -195,7 +195,44 @@ This document outlines the immediate next steps to complete the Candy Machine V3
 
 ---
 
-## Phase 7: Production Readiness (2-4 hours)
+## Phase 7: Monetization Implementation (4-6 hours)
+
+### 7.1 Fee Calculation Logic
+- [ ] Implement creation fee calculation
+- [ ] Implement mint fee calculation
+- [ ] Add subscription tier detection
+- [ ] Create fee utility functions
+
+**Reference**: See [04-COST_ANALYSIS_AND_MONETIZATION.md](./04-COST_ANALYSIS_AND_MONETIZATION.md) for pricing models
+
+### 7.2 Payment Integration
+- [ ] Integrate Stripe for creation fees
+- [ ] Add payment confirmation flow
+- [ ] Implement refund logic (if needed)
+- [ ] Add payment history tracking
+
+### 7.3 Database Updates
+- [ ] Add fee columns to `nft_drops` table
+- [ ] Create `drop_transactions` table for fee tracking
+- [ ] Add subscription tier to user profiles
+- [ ] Create fee calculation functions
+
+### 7.4 UI Updates
+- [ ] Show creation fee in drop creation modal
+- [ ] Display mint fee in minting page
+- [ ] Add subscription upgrade prompts
+- [ ] Create pricing/billing page
+- [ ] Add fee breakdown in drop details
+
+**Files to create/modify**:
+- `lib/nft/fee-calculator.ts` - Fee calculation logic
+- `app/api/drops/[dropId]/payment/route.ts` - Payment processing
+- `components/drops/FeeDisplay.tsx` - Fee UI component
+- `app/(app)/drops/pricing/page.tsx` - Pricing page
+
+---
+
+## Phase 8: Production Readiness (2-4 hours)
 
 ### 7.1 Mainnet Configuration
 - [ ] Update environment variables
@@ -295,6 +332,12 @@ This document outlines the immediate next steps to complete the Candy Machine V3
 - ✅ Performance acceptable
 
 ### Phase 7 Complete When:
+- ✅ Fee calculation working
+- ✅ Payment integration complete
+- ✅ UI shows fees correctly
+- ✅ Subscription tiers implemented
+
+### Phase 8 Complete When:
 - ✅ Ready for mainnet
 - ✅ Monitoring in place
 - ✅ Documentation complete
@@ -311,8 +354,9 @@ This document outlines the immediate next steps to complete the Candy Machine V3
 | Phase 4: Minting | 4-6 hours | Critical |
 | Phase 5: Friction Reduction | 4-6 hours | High |
 | Phase 6: Testing | 4-6 hours | High |
-| Phase 7: Production | 2-4 hours | Medium |
-| **Total** | **26-40 hours** | |
+| Phase 7: Monetization | 4-6 hours | High |
+| Phase 8: Production | 2-4 hours | Medium |
+| **Total** | **30-46 hours** | |
 
 ---
 
@@ -322,6 +366,7 @@ This document outlines the immediate next steps to complete the Candy Machine V3
 - Review [02-IMPLEMENTATION_STATUS.md](./02-IMPLEMENTATION_STATUS.md) for current state
 - Check [03-DROP_LIFECYCLE.md](./03-DROP_LIFECYCLE.md) for UX patterns
 - See [01-IMPLEMENTATION_TASKS.md](./01-IMPLEMENTATION_TASKS.md) for completed work
+- Review [04-COST_ANALYSIS_AND_MONETIZATION.md](./04-COST_ANALYSIS_AND_MONETIZATION.md) for pricing and monetization strategy
 
 ### External Resources
 - [Metaplex Discord](https://discord.gg/metaplex)

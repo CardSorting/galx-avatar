@@ -44,6 +44,36 @@ Complete user guide explaining the NFT drop lifecycle and user experience. Inclu
 
 ---
 
+### 💰 [04-COST_ANALYSIS_AND_MONETIZATION.md](./04-COST_ANALYSIS_AND_MONETIZATION.md)
+Comprehensive cost analysis and monetization strategy for NFT drops. Includes:
+- Detailed cost breakdown (blockchain, storage, infrastructure)
+- Multiple monetization models (platform fees, subscriptions, revenue sharing)
+- Pricing strategies and recommendations
+- Cost offset strategies
+- Revenue projections
+- Implementation checklist
+
+**Use this for**: Understanding costs, planning monetization, and implementing pricing
+
+---
+
+### 🚀 [05-GTM_STRATEGY.md](./05-GTM_STRATEGY.md)
+Complete go-to-market strategy for launching NFT drops feature. Includes:
+- Market positioning and competitive analysis
+- Target customer segments and personas
+- Value proposition and messaging framework
+- Launch strategy (pre-launch, soft launch, public launch)
+- Marketing channels and tactics
+- Customer acquisition funnel
+- Growth tactics and viral mechanisms
+- Success metrics and KPIs
+- Timeline and milestones
+- Risk mitigation strategies
+
+**Use this for**: Planning launch, marketing, customer acquisition, and growth
+
+---
+
 ## Quick Navigation
 
 ### For Developers
@@ -54,10 +84,17 @@ Complete user guide explaining the NFT drop lifecycle and user experience. Inclu
 ### For Product/Design
 - **Understanding User Flow?** → Read [03-DROP_LIFECYCLE.md](./03-DROP_LIFECYCLE.md) lifecycle section
 - **Planning Features?** → Review [02-IMPLEMENTATION_STATUS.md](./02-IMPLEMENTATION_STATUS.md) roadmap
+- **Monetization Strategy?** → See [04-COST_ANALYSIS_AND_MONETIZATION.md](./04-COST_ANALYSIS_AND_MONETIZATION.md)
+- **Launch Planning?** → Review [05-GTM_STRATEGY.md](./05-GTM_STRATEGY.md) go-to-market strategy
 
 ### For Testing
 - **Test Checklist?** → See [01-IMPLEMENTATION_TASKS.md](./01-IMPLEMENTATION_TASKS.md) testing section
 - **User Scenarios?** → Check [03-DROP_LIFECYCLE.md](./03-DROP_LIFECYCLE.md) user experience section
+
+### For Marketing/Business
+- **Launch Strategy?** → Read [05-GTM_STRATEGY.md](./05-GTM_STRATEGY.md) complete GTM plan
+- **Pricing & Revenue?** → Review [04-COST_ANALYSIS_AND_MONETIZATION.md](./04-COST_ANALYSIS_AND_MONETIZATION.md) monetization models
+- **Target Customers?** → See [05-GTM_STRATEGY.md](./05-GTM_STRATEGY.md) customer segments
 
 ---
 
@@ -110,8 +147,10 @@ Complete user guide explaining the NFT drop lifecycle and user experience. Inclu
 1. **Read Status Report**: Start with [02-IMPLEMENTATION_STATUS.md](./02-IMPLEMENTATION_STATUS.md) to understand current state
 2. **Review Tasks**: Check [01-IMPLEMENTATION_TASKS.md](./01-IMPLEMENTATION_TASKS.md) for completed work
 3. **Understand UX**: Read [03-DROP_LIFECYCLE.md](./03-DROP_LIFECYCLE.md) for user experience details
-4. **Plan Implementation**: Use the roadmap in status report to plan next steps
-5. **Implement**: Follow the code fixes and patterns in the lifecycle document
+4. **Plan Monetization**: Review [04-COST_ANALYSIS_AND_MONETIZATION.md](./04-COST_ANALYSIS_AND_MONETIZATION.md) for pricing strategy
+5. **Plan Launch**: Review [05-GTM_STRATEGY.md](./05-GTM_STRATEGY.md) for go-to-market strategy
+6. **Plan Implementation**: Use the roadmap in status report to plan next steps
+7. **Implement**: Follow the code fixes and patterns in the lifecycle document
 
 ---
 
