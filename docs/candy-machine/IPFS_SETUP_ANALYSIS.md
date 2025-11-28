@@ -2,29 +2,29 @@
 
 **Last Updated**: Current Session  
 **Status**: Analysis Complete - Pre-Launch Configuration Required  
-**Selected Provider**: ✅ **NFT.Storage**
+**Selected Provider**: ✅ **Bundlr (Arweave via Irys)**
 
 ---
 
-## 🚀 Quick Start (NFT.Storage)
+## 🚀 Quick Start (Bundlr)
 
 ### Immediate Steps
-1. **Get API Key**: Sign up at https://nft.storage and generate API key
-2. **Install Package**: `npm install nft.storage`
-3. **Set Environment Variable**: `NEXT_PUBLIC_NFT_STORAGE_API_KEY=your_key`
-4. **Implement Driver**: Create NFT.Storage driver (see Step 2.1)
-5. **Configure Metaplex**: Update `metaplex-helpers.ts` to use NFT.Storage
+1. **No API Key Required**: Bundlr works with wallet connection
+2. **Ensure SOL Balance**: Need SOL in wallet for uploads
+3. **Configure Bundlr**: Use Metaplex's built-in `bundlrStorage()` plugin
+4. **Update Metaplex Helpers**: Add Bundlr configuration
+5. **Test Upload**: Verify uploads work correctly
 
-### Key Files to Create/Update
-- ✅ `lib/nft/nft-storage-driver.ts` (NEW - custom driver)
-- ✅ `lib/nft/storage-config.ts` (NEW - configuration)
-- ✅ `lib/nft/metaplex-helpers.ts` (UPDATE - add driver)
+### Key Files to Update
+- ✅ `lib/nft/metaplex-helpers.ts` (UPDATE - add Bundlr storage)
 - ✅ `lib/nft/asset-upload-service.ts` (UPDATE - add verification)
+- ✅ No new files needed - uses Metaplex's built-in support!
 
 ### Environment Variables Required
 ```env
-NEXT_PUBLIC_NFT_STORAGE_API_KEY=your_api_key_here
-NEXT_PUBLIC_IPFS_GATEWAY=https://nftstorage.link/ipfs/  # Optional
+# Optional: Custom Bundlr endpoint (defaults work fine)
+BUNDLR_NETWORK=mainnet-beta  # or devnet
+BUNDLR_PROVIDER_URL=https://node1.bundlr.network  # Optional, has defaults
 ```
 
 ---
@@ -39,26 +39,27 @@ NEXT_PUBLIC_IPFS_GATEWAY=https://nftstorage.link/ipfs/  # Optional
 - ⚠️ **No upload verification or monitoring**
 - ⚠️ **No fallback mechanisms**
 
-### Selected Provider: NFT.Storage ✅
-**Decision**: NFT.Storage has been selected as the primary storage provider.
+### Selected Provider: Bundlr (Arweave via Irys) ✅
+**Decision**: Bundlr has been selected as the primary storage provider.
 
 **Rationale**:
-- ✅ Free tier suitable for development and initial production
-- ✅ IPFS-based decentralized storage
-- ✅ Simple API integration
-- ✅ Good for NFT metadata storage
-- ✅ No upfront costs
+- ✅ **Native Metaplex support**: Built-in `bundlrStorage()` plugin - no custom driver needed
+- ✅ **Permanent storage**: Arweave-based (truly permanent, one-time payment)
+- ✅ **Pay with SOL**: No separate payment system needed
+- ✅ **Production-ready**: Used by major Solana NFT projects
+- ✅ **Simple setup**: Just configure the plugin, no API keys required
+- ✅ **Reliable**: Well-tested and maintained by Metaplex team
 
 ### Critical Pre-Launch Requirements
-1. ✅ **Storage provider selected**: NFT.Storage
-2. **Set up NFT.Storage account and API key**
-3. **Implement NFT.Storage driver for Metaplex**
+1. ✅ **Storage provider selected**: Bundlr
+2. **Configure Bundlr storage in Metaplex helpers**
+3. **Ensure wallet has SOL for uploads**
 4. **Implement upload verification**
 5. **Add monitoring and error tracking**
 6. **Test upload reliability and performance**
-7. **Set up IPFS pinning strategy** (for long-term persistence)
+7. **Calculate and monitor upload costs**
 
-**Estimated Time**: 6-10 hours (reduced from 8-12 with provider decision)  
+**Estimated Time**: 4-6 hours (reduced significantly with native support)  
 **Priority**: 🔴 CRITICAL - Must complete before launch
 
 ---
@@ -79,11 +80,13 @@ const { uri } = await this.metaplex.nfts().uploadMetadata(metadata);
 
 **What This Means**:
 - Metaplex uses its **default storage driver**
-- Default driver typically uses **Bundlr** (Arweave-based)
-- No explicit configuration = **unpredictable behavior**
-- No control over storage provider
-- No way to verify uploads
-- No cost control
+- Default driver uses **Bundlr** (Arweave-based) - this is good!
+- No explicit configuration = **works but not optimal**
+- Need to explicitly configure Bundlr for:
+  - Network selection (devnet/mainnet)
+  - Cost control
+  - Upload verification
+  - Monitoring
 
 #### File: `lib/nft/metaplex-helpers.ts`
 **Status**: ✅ Basic implementation, missing storage configuration
@@ -135,14 +138,15 @@ Store in Database
 }
 ```
 
-**Required Dependencies** (for NFT.Storage):
-- ❌ `nft.storage` - **REQUIRED** - Install with: `npm install nft.storage`
+**Required Dependencies** (for Bundlr):
+- ✅ **Already included**: Bundlr support is built into `@metaplex-foundation/js`
+- ✅ **No additional packages needed**: Uses `bundlrStorage()` plugin from Metaplex
 
 **Optional Dependencies** (for future fallback):
 - ⚠️ `@pinata/sdk` (for Pinata fallback - optional)
-- ⚠️ `ipfs-http-client` (for direct IPFS - optional)
+- ⚠️ `nft.storage` (for NFT.Storage fallback - optional)
 
-**Note**: Metaplex doesn't include NFT.Storage driver by default, so we need to create a custom storage driver.
+**Note**: Bundlr is Metaplex's recommended and default storage solution. No custom driver needed!
 
 ---
 
@@ -220,44 +224,46 @@ Store in Database
 
 ## 🎯 Storage Provider Analysis
 
-### ✅ Selected: NFT.Storage (IPFS)
+### ✅ Selected: Bundlr (Arweave via Irys)
 
-**Why NFT.Storage?**
-- ✅ **Free tier**: 5GB storage, 5GB bandwidth per month (perfect for MVP)
-- ✅ **IPFS-based**: Truly decentralized storage
-- ✅ **Simple API**: Easy integration
-- ✅ **NFT-optimized**: Built specifically for NFT metadata
-- ✅ **No upfront costs**: Pay-as-you-scale model
-- ✅ **Reliable**: Backed by Protocol Labs
+**Why Bundlr?**
+- ✅ **Native Metaplex Integration**: Built-in `bundlrStorage()` plugin - zero custom code needed
+- ✅ **Permanent Storage**: Arweave-based (truly permanent, one-time payment)
+- ✅ **Pay with SOL**: No separate payment system, uses wallet SOL
+- ✅ **Production-Ready**: Used by major Solana NFT projects
+- ✅ **Simple Setup**: Just configure the plugin, no API keys
+- ✅ **Reliable**: Well-tested and maintained by Metaplex team
+- ✅ **Fast Uploads**: Optimized for Solana ecosystem
+- ✅ **No Rate Limits**: Pay per upload, no monthly limits
 
 **Limitations to Consider**:
-- ⚠️ Free tier limits: 5GB storage/month
-- ⚠️ Requires API key (free to get)
-- ⚠️ IPFS pinning: Files need to be pinned for long-term persistence
-- ⚠️ Custom driver needed: Metaplex doesn't include NFT.Storage driver
-- ⚠️ Gateway dependency: Relies on IPFS gateways for retrieval
+- ⚠️ Costs SOL per upload (~$0.0001-0.001 per upload)
+- ⚠️ Requires SOL balance in wallet
+- ⚠️ Arweave network dependency
+- ⚠️ Need to fund wallet for uploads
 
 **Setup Requirements**:
-- ✅ NFT.Storage account (free signup at https://nft.storage)
-- ✅ API key (generated from account dashboard)
-- ✅ Custom Metaplex storage driver implementation
-- ✅ IPFS gateway configuration (for verification)
+- ✅ SOL balance in wallet (for upload payments)
+- ✅ Configure `bundlrStorage()` plugin in Metaplex
+- ✅ Select network (devnet/mainnet)
+- ✅ Optional: Custom Bundlr endpoint
 
 **Cost**: 
-- **Free**: Up to 5GB storage, 5GB bandwidth/month
-- **Paid**: $0.15/GB storage, $0.10/GB bandwidth (after free tier)
+- **Per Upload**: ~$0.0001-0.001 (varies with file size)
+- **Example**: 1000 NFTs = ~$0.10-1.00 total
+- **Permanent**: One-time payment, files stored forever
 
 **Best For**: 
-- ✅ Development and testing
-- ✅ MVP and initial production
-- ✅ Cost-effective NFT storage
-- ✅ Decentralized IPFS storage
+- ✅ Production-ready NFT storage
+- ✅ Permanent decentralized storage
+- ✅ Solana-native projects
+- ✅ Projects using Metaplex
 
-**Migration Path**:
-- Start with NFT.Storage free tier
-- Monitor usage and costs
-- Consider Pinata or Bundlr when scaling beyond free tier
-- Can migrate to paid NFT.Storage plan if needed
+**Why Not NFT.Storage?**
+- ❌ Requires custom driver implementation
+- ❌ No native Metaplex support
+- ❌ More complex integration
+- ❌ IPFS pinning concerns for permanence
 
 ---
 
@@ -286,7 +292,7 @@ Store in Database
 
 ---
 
-### Option 2: Bundlr (Arweave) - Future Alternative
+### Option 2: NFT.Storage (IPFS) - Not Recommended (Requires Custom Driver)
 
 **Pros**:
 - ✅ Permanent storage
@@ -315,8 +321,8 @@ Store in Database
 
 **Strategy**: Use multiple providers with fallback
 
-1. **Primary**: NFT.Storage (current selection)
-2. **Fallback**: Pinata or Bundlr (for redundancy - future)
+1. **Primary**: Bundlr (current selection)
+2. **Fallback**: Pinata or NFT.Storage (for redundancy - future)
 3. **Verification**: Check uploads on both
 
 **Benefits**:
@@ -325,7 +331,7 @@ Store in Database
 - ✅ Cost optimization
 - ✅ Provider independence
 
-**Current Plan**: Start with NFT.Storage only, add fallback later if metrics indicate need
+**Current Plan**: Start with Bundlr only, add fallback later if metrics indicate need
 
 ---
 
@@ -334,25 +340,24 @@ Store in Database
 ### Phase 1: Provider Selection & Setup (2-3 hours)
 
 #### 1.1 Provider Selection ✅ COMPLETE
-- [x] **Selected**: NFT.Storage
-- [x] **Rationale**: Free tier, IPFS-based, NFT-optimized, simple integration
+- [x] **Selected**: Bundlr (Arweave via Irys)
+- [x] **Rationale**: Native Metaplex support, permanent storage, pay with SOL, production-ready
 - [x] **Decision documented**: See Executive Summary
 
-#### 1.2 Set Up NFT.Storage Account
-- [ ] Create NFT.Storage account at https://nft.storage
-- [ ] Verify email address
-- [ ] Navigate to account dashboard
-- [ ] Generate API key
-  - [ ] Go to "API Keys" section
-  - [ ] Click "Create API Key"
-  - [ ] Name the key (e.g., "Production" or "Devnet")
-  - [ ] Copy the API key (shown only once!)
-- [ ] Understand free tier limits:
-  - [ ] 5GB storage per month
-  - [ ] 5GB bandwidth per month
-  - [ ] Monitor usage in dashboard
-- [ ] Review pricing for scaling (if needed)
-- [ ] Set up account notifications (optional)
+#### 1.2 Set Up Bundlr (No Account Needed!)
+- [ ] **No account required**: Bundlr works with wallet connection
+- [ ] Ensure wallet has SOL balance:
+  - [ ] Devnet: Get free SOL from faucet
+  - [ ] Mainnet: Fund wallet with SOL
+  - [ ] Recommended: 0.1-0.5 SOL for testing
+- [ ] Understand Bundlr costs:
+  - [ ] ~$0.0001-0.001 per upload
+  - [ ] One-time payment (permanent storage)
+  - [ ] No monthly fees
+- [ ] Choose Bundlr endpoint:
+  - [ ] Devnet: `https://devnet.bundlr.network`
+  - [ ] Mainnet: `https://node1.bundlr.network` (default)
+  - [ ] Can use public endpoints (no API key needed)
 
 #### 1.3 Configure Environment Variables
 - [ ] Add storage provider API keys to `.env.local`
@@ -360,132 +365,102 @@ Store in Database
 - [ ] Document all required variables
 - [ ] Set up secrets management
 
-**Required Environment Variables** (NFT.Storage):
+**Required Environment Variables** (Bundlr):
 ```env
-# NFT.Storage Configuration
-NFT_STORAGE_API_KEY=your_nft_storage_api_key_here
+# Bundlr Configuration (Optional - has sensible defaults)
+BUNDLR_NETWORK=mainnet-beta  # or devnet
+BUNDLR_PROVIDER_URL=https://node1.bundlr.network  # Optional, defaults work fine
 
-# Optional: IPFS Gateway for verification
-IPFS_GATEWAY=https://nftstorage.link/ipfs/
-# Alternative gateways:
-# - https://ipfs.io/ipfs/
-# - https://gateway.pinata.cloud/ipfs/
-# - https://cloudflare-ipfs.com/ipfs/
+# Devnet example:
+# BUNDLR_NETWORK=devnet
+# BUNDLR_PROVIDER_URL=https://devnet.bundlr.network
 ```
 
 **Environment Variable Setup**:
-1. Add to `.env.local` for development
-2. Add to production environment (Vercel, etc.)
-3. Never commit API keys to git
-4. Use secrets management in production
+1. Add to `.env.local` for development (optional)
+2. Add to production environment (Vercel, etc.) - optional
+3. **Note**: Bundlr works without these - they're for customization only
+4. Defaults work fine for most use cases
 
 ---
 
 ### Phase 2: Code Implementation (4-6 hours)
 
-#### 2.1 Create NFT.Storage Driver for Metaplex
-
-**File**: `lib/nft/nft-storage-driver.ts` (NEW FILE)
-
-```typescript
-import { NFTStorage, File as NFTFile } from 'nft.storage';
-import type { StorageDriver, MetaplexFile } from '@metaplex-foundation/js';
-
-/**
- * Custom storage driver for Metaplex using NFT.Storage
- */
-export class NFTStorageDriver implements StorageDriver {
-  private client: NFTStorage;
-
-  constructor(apiKey: string) {
-    if (!apiKey) {
-      throw new Error('NFT_STORAGE_API_KEY is required');
-    }
-    this.client = new NFTStorage({ token: apiKey });
-  }
-
-  /**
-   * Upload a file to NFT.Storage (IPFS)
-   */
-  async upload(file: MetaplexFile): Promise<string> {
-    try {
-      // Convert MetaplexFile to NFT.Storage File format
-      const nftFile = new NFTFile(
-        [file.buffer],
-        file.fileName || 'file',
-        { type: file.contentType || 'application/octet-stream' }
-      );
-
-      // Upload to NFT.Storage
-      const cid = await this.client.storeBlob(nftFile);
-
-      // Return IPFS URI
-      return `ipfs://${cid}`;
-    } catch (error) {
-      throw new Error(
-        `Failed to upload to NFT.Storage: ${error instanceof Error ? error.message : 'Unknown error'}`
-      );
-    }
-  }
-
-  /**
-   * Upload multiple files (for batch operations)
-   */
-  async uploadAll(files: MetaplexFile[]): Promise<string[]> {
-    try {
-      const nftFiles = files.map(
-        (file) =>
-          new NFTFile(
-            [file.buffer],
-            file.fileName || 'file',
-            { type: file.contentType || 'application/octet-stream' }
-          )
-      );
-
-      const cid = await this.client.storeDirectory(nftFiles);
-
-      // Return array of IPFS URIs
-      return files.map((_, index) => `ipfs://${cid}/${files[index].fileName || `file-${index}`}`);
-    } catch (error) {
-      throw new Error(
-        `Failed to upload batch to NFT.Storage: ${error instanceof Error ? error.message : 'Unknown error'}`
-      );
-    }
-  }
-
-  /**
-   * Get upload price (always free for NFT.Storage free tier)
-   */
-  async getUploadPrice(_files: MetaplexFile[]): Promise<number> {
-    return 0; // Free tier
-  }
-}
-```
+#### 2.1 Configure Bundlr Storage in Metaplex
 
 **File**: `lib/nft/metaplex-helpers.ts` (UPDATE)
 
 ```typescript
-import { NFTStorageDriver } from './nft-storage-driver';
+import { Metaplex, bundlrStorage } from '@metaplex-foundation/js';
 
 export async function initializeMetaplexWithWallet(
   connection?: Connection
 ): Promise<{ metaplex: Metaplex; publicKey: any }> {
-  // ... existing wallet setup ...
-  
-  const metaplex = Metaplex.make(conn);
-  
-  // Configure NFT.Storage driver
-  const apiKey = process.env.NEXT_PUBLIC_NFT_STORAGE_API_KEY;
-  if (!apiKey) {
-    throw new Error('NEXT_PUBLIC_NFT_STORAGE_API_KEY environment variable is required');
+  // Get Solana wallet
+  const solana = getSolanaWallet();
+
+  if (!solana || !solana.publicKey) {
+    throw new Error('No Solana wallet found. Please install a Solana wallet extension.');
   }
+
+  // Ensure wallet is connected
+  if (!solana.isConnected) {
+    await solana.connect();
+  }
+
+  // Create connection if not provided
+  const conn = connection || createSolanaConnection();
+
+  // Get network from environment
+  const network = process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet';
   
-  const nftStorageDriver = new NFTStorageDriver(apiKey);
-  metaplex.storage().setDriver(nftStorageDriver);
-  
-  // ... rest of setup ...
+  // Configure Bundlr endpoint based on network
+  const bundlrAddress = network === 'mainnet-beta'
+    ? process.env.BUNDLR_PROVIDER_URL || 'https://node1.bundlr.network'
+    : 'https://devnet.bundlr.network';
+
+  // Initialize Metaplex with Bundlr storage
+  const metaplex = Metaplex.make(conn).use(
+    bundlrStorage({
+      address: bundlrAddress,
+      providerUrl: conn.rpcEndpoint,
+      timeout: 60000, // 60 second timeout
+    })
+  );
+
+  // Create wallet identity driver
+  const walletIdentity = {
+    publicKey: solana.publicKey,
+    signMessage: async (message: Uint8Array) => {
+      const signed = await solana.signMessage(message, 'utf8');
+      return signed.signature;
+    },
+    signTransaction: async (transaction: any) => {
+      const signed = await solana.signTransaction(transaction);
+      return signed;
+    },
+    signAllTransactions: async (transactions: any[]) => {
+      const signed = await solana.signAllTransactions(transactions);
+      return signed;
+    },
+  };
+
+  // Set the identity
+  metaplex.identity().setDriver(walletIdentity as any);
+
+  return {
+    metaplex,
+    publicKey: solana.publicKey,
+  };
 }
 ```
+
+**Key Points**:
+- ✅ Uses Metaplex's built-in `bundlrStorage()` plugin
+- ✅ No custom driver needed
+- ✅ Automatically handles Arweave uploads
+- ✅ Pays with SOL from connected wallet
+- ✅ Returns Arweave URIs (permanent storage)
 
 #### 2.2 Add Upload Verification
 
@@ -508,54 +483,33 @@ async uploadImage(imageUrl: string): Promise<string> {
 
 private async verifyUpload(uri: string): Promise<void> {
   try {
-    // Convert IPFS URI to HTTP gateway URL
-    const gatewayUrl = this.ipfsUriToGateway(uri);
+    // Bundlr returns Arweave URIs (ar:// or https://arweave.net/)
+    // Convert to HTTP URL if needed
+    let httpUrl = uri;
     
-    // Try multiple gateways for reliability
-    const gateways = [
-      process.env.NEXT_PUBLIC_IPFS_GATEWAY || 'https://nftstorage.link/ipfs/',
-      'https://ipfs.io/ipfs/',
-      'https://gateway.pinata.cloud/ipfs/',
-      'https://cloudflare-ipfs.com/ipfs/',
-    ];
-    
-    let verified = false;
-    for (const gateway of gateways) {
-      try {
-        const gatewayUrl = uri.replace('ipfs://', gateway);
-        const response = await fetch(gatewayUrl, { 
-          method: 'HEAD',
-          signal: AbortSignal.timeout(5000) // 5 second timeout
-        });
-        
-        if (response.ok) {
-          verified = true;
-          break;
-        }
-      } catch (err) {
-        // Try next gateway
-        continue;
-      }
+    if (uri.startsWith('ar://')) {
+      // Convert Arweave URI to HTTP URL
+      const txId = uri.replace('ar://', '');
+      httpUrl = `https://arweave.net/${txId}`;
+    } else if (!uri.startsWith('http')) {
+      // Assume it's already an Arweave transaction ID
+      httpUrl = `https://arweave.net/${uri}`;
     }
     
-    if (!verified) {
-      throw new Error(`Upload verification failed: Could not access file on any IPFS gateway`);
+    // Verify upload is accessible
+    const response = await fetch(httpUrl, { 
+      method: 'HEAD',
+      signal: AbortSignal.timeout(10000) // 10 second timeout (Arweave can be slow)
+    });
+    
+    if (!response.ok) {
+      throw new Error(`Upload verification failed: ${response.statusText}`);
     }
   } catch (error) {
-    throw new Error(`Failed to verify upload: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    // Arweave can be slow to propagate, so we'll log but not fail
+    console.warn(`Upload verification warning (may be propagation delay):`, error);
+    // Don't throw - Arweave uploads are eventually consistent
   }
-}
-
-/**
- * Convert IPFS URI to HTTP gateway URL
- */
-private ipfsUriToGateway(uri: string): string {
-  if (uri.startsWith('ipfs://')) {
-    const cid = uri.replace('ipfs://', '');
-    const gateway = process.env.NEXT_PUBLIC_IPFS_GATEWAY || 'https://nftstorage.link/ipfs/';
-    return `${gateway}${cid}`;
-  }
-  return uri;
 }
 ```
 
@@ -589,13 +543,13 @@ async uploadAsset(asset: AvatarAsset, retries = 3): Promise<UploadedAsset> {
 
 #### 2.4 Add Fallback Mechanism (Optional - Future Enhancement)
 
-**Note**: For MVP, NFT.Storage alone is sufficient. Fallback can be added later if needed.
+**Note**: For MVP, Bundlr alone is sufficient. Fallback can be added later if needed.
 
 ```typescript
-// Future enhancement: Add Pinata as fallback
+// Future enhancement: Add Pinata or NFT.Storage as fallback
 async uploadWithFallback(asset: AvatarAsset): Promise<UploadedAsset> {
   const providers = [
-    () => this.uploadWithNFTStorage(asset), // Primary
+    () => this.uploadWithBundlr(asset),      // Primary
     () => this.uploadWithPinata(asset),     // Fallback (future)
   ];
   
@@ -613,7 +567,7 @@ async uploadWithFallback(asset: AvatarAsset): Promise<UploadedAsset> {
 ```
 
 **Current Strategy**: 
-- Use NFT.Storage as primary
+- Use Bundlr as primary (native Metaplex support)
 - Implement robust retry logic
 - Monitor upload success rates
 - Add fallback only if needed based on metrics
@@ -698,131 +652,133 @@ private async trackUpload(metrics: UploadMetrics): Promise<void> {
 
 ## 🚀 Implementation Steps
 
-### Step 1: Install NFT.Storage Dependency
+### Step 1: Verify Bundlr Support (Already Included!)
 
 ```bash
-# Install NFT.Storage SDK
-npm install nft.storage
-
-# Verify installation
-npm list nft.storage
+# Bundlr is included in @metaplex-foundation/js
+# No additional packages needed!
+npm list @metaplex-foundation/js
 ```
 
 **Package Details**:
-- Package: `nft.storage`
-- Version: Latest stable (check npm for current version)
-- TypeScript: Includes type definitions
+- ✅ `bundlrStorage` is included in `@metaplex-foundation/js`
+- ✅ No additional packages needed
+- ✅ Import directly: `import { bundlrStorage } from '@metaplex-foundation/js'`
+- ✅ TypeScript: Includes type definitions
 
 ### Step 2: Update Environment Configuration
 
 Create `.env.example`:
 ```env
-# NFT.Storage Configuration
-NEXT_PUBLIC_NFT_STORAGE_API_KEY=your_nft_storage_api_key_here
+# Bundlr Configuration (Optional - has sensible defaults)
+BUNDLR_NETWORK=mainnet-beta  # or devnet
+BUNDLR_PROVIDER_URL=https://node1.bundlr.network  # Optional
 
-# Optional: IPFS Gateway for verification
-# Default: https://nftstorage.link/ipfs/
-NEXT_PUBLIC_IPFS_GATEWAY=https://nftstorage.link/ipfs/
+# For devnet:
+# BUNDLR_NETWORK=devnet
+# BUNDLR_PROVIDER_URL=https://devnet.bundlr.network
 ```
 
 **Important Notes**:
-- Use `NEXT_PUBLIC_` prefix for client-side access
-- Never commit `.env.local` to git
-- Add `.env.local` to `.gitignore`
-- Store production keys in deployment platform (Vercel, etc.)
+- These are **optional** - Bundlr has sensible defaults
+- No API keys needed - uses wallet connection
+- Network should match `NEXT_PUBLIC_SOLANA_NETWORK`
+- Default endpoints work fine for most use cases
 
-### Step 3: Create Storage Configuration Module
+### Step 3: Create Storage Configuration Module (Optional)
 
-**File**: `lib/nft/storage-config.ts` (NEW FILE)
+**File**: `lib/nft/storage-config.ts` (NEW FILE - Optional)
 
 ```typescript
 /**
- * Storage configuration for NFT.Storage
+ * Storage configuration for Bundlr
  */
 
-export interface StorageConfig {
-  apiKey: string;
-  gateway: string;
+export interface BundlrConfig {
+  network: 'devnet' | 'mainnet-beta';
+  providerUrl: string;
+  address: string;
 }
 
 /**
- * Get NFT.Storage configuration from environment variables
+ * Get Bundlr configuration from environment variables
  */
-export function getStorageConfig(): StorageConfig {
-  const apiKey = process.env.NEXT_PUBLIC_NFT_STORAGE_API_KEY;
+export function getBundlrConfig(): BundlrConfig {
+  const network = (process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet') as 'devnet' | 'mainnet-beta';
   
-  if (!apiKey) {
-    throw new Error(
-      'NEXT_PUBLIC_NFT_STORAGE_API_KEY environment variable is required. ' +
-      'Get your API key from https://nft.storage'
-    );
-  }
+  const address = network === 'mainnet-beta'
+    ? process.env.BUNDLR_PROVIDER_URL || 'https://node1.bundlr.network'
+    : 'https://devnet.bundlr.network';
 
   return {
-    apiKey,
-    gateway: process.env.NEXT_PUBLIC_IPFS_GATEWAY || 'https://nftstorage.link/ipfs/',
+    network,
+    providerUrl: process.env.NEXT_PUBLIC_SOLANA_RPC_URL || 
+                 (network === 'mainnet-beta' 
+                   ? 'https://api.mainnet-beta.solana.com'
+                   : 'https://api.devnet.solana.com'),
+    address,
   };
 }
-
-/**
- * Validate storage configuration
- */
-export function validateStorageConfig(): void {
-  try {
-    getStorageConfig();
-  } catch (error) {
-    console.error('Storage configuration error:', error);
-    throw error;
-  }
-}
 ```
+
+**Note**: This is optional - you can configure Bundlr directly in `metaplex-helpers.ts` without this module.
 
 ### Step 4: Update Metaplex Helpers
 
 **File**: `lib/nft/metaplex-helpers.ts`
 
-Update the `initializeMetaplexWithWallet` function to use NFT.Storage:
+Update the `initializeMetaplexWithWallet` function to use Bundlr:
 
 ```typescript
-import { NFTStorageDriver } from './nft-storage-driver';
-import { getStorageConfig } from './storage-config';
+import { Metaplex, bundlrStorage } from '@metaplex-foundation/js';
 
 export async function initializeMetaplexWithWallet(
   connection?: Connection
 ): Promise<{ metaplex: Metaplex; publicKey: any }> {
   // ... existing wallet setup code ...
   
-  const metaplex = Metaplex.make(conn);
+  const conn = connection || createSolanaConnection();
+  const network = process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet';
   
-  // Configure NFT.Storage driver
-  try {
-    const storageConfig = getStorageConfig();
-    const nftStorageDriver = new NFTStorageDriver(storageConfig.apiKey);
-    metaplex.storage().setDriver(nftStorageDriver);
-  } catch (error) {
-    console.error('Failed to configure NFT.Storage:', error);
-    throw new Error('NFT.Storage configuration failed. Please check your API key.');
-  }
+  // Configure Bundlr endpoint
+  const bundlrAddress = network === 'mainnet-beta'
+    ? process.env.BUNDLR_PROVIDER_URL || 'https://node1.bundlr.network'
+    : 'https://devnet.bundlr.network';
   
-  // ... rest of setup ...
+  // Initialize Metaplex with Bundlr storage
+  const metaplex = Metaplex.make(conn).use(
+    bundlrStorage({
+      address: bundlrAddress,
+      providerUrl: conn.rpcEndpoint,
+      timeout: 60000,
+    })
+  );
+  
+  // ... rest of setup (wallet identity, etc.) ...
 }
 ```
+
+**Key Points**:
+- ✅ `bundlrStorage` is imported directly from `@metaplex-foundation/js`
+- ✅ No separate plugin package needed
+- ✅ Simple `.use()` method to configure
+- ✅ Automatically handles Arweave uploads
 
 ### Step 5: Update Asset Upload Service
 
 **File**: `lib/nft/asset-upload-service.ts`
 
 Update the service to include:
-- IPFS URI to gateway conversion
-- Upload verification using IPFS gateways
+- Arweave URI verification
+- Upload verification using Arweave gateway
 - Enhanced error handling with retry logic
 - Monitoring and metrics
 
 **Key Updates**:
-1. Add `ipfsUriToGateway()` helper method
-2. Update `verifyUpload()` to use IPFS gateways
-3. Enhance `uploadAsset()` with retry logic
-4. Add upload metrics tracking
+1. Update `verifyUpload()` to handle Arweave URIs (`ar://` or `https://arweave.net/`)
+2. Enhance `uploadAsset()` with retry logic
+3. Add upload metrics tracking
+4. Handle Arweave propagation delays (can be slow)
 
 ### Step 6: Add Upload Verification Endpoint (Optional)
 
@@ -832,72 +788,79 @@ Create API endpoint to verify uploads server-side.
 
 ---
 
-## 📊 Cost Analysis - NFT.Storage
+## 📊 Cost Analysis - Bundlr (Arweave)
 
-### Free Tier (Current Plan)
-- **Storage**: 5GB per month
-- **Bandwidth**: 5GB per month
-- **Cost**: $0 (completely free)
-- **Example**: 
-  - 1000 NFTs with ~500KB each = ~500MB total
-  - Well within free tier limits
-  - **Cost: $0**
+### Cost Model
+- **Payment**: One-time payment per upload (permanent storage)
+- **Currency**: SOL (from connected wallet)
+- **Cost per Upload**: ~$0.0001-0.001 (varies with file size)
+- **No Monthly Fees**: Pay once, store forever
 
 ### Usage Estimates
+
 **Small Drop (100 NFTs)**:
 - Images: ~50MB
 - Metadata: ~1MB
-- **Total: ~51MB** ✅ Free tier
+- **Cost**: ~$0.01-0.10 total (one-time)
+- **Permanent**: ✅ Forever
 
 **Medium Drop (500 NFTs)**:
 - Images: ~250MB
 - Metadata: ~5MB
-- **Total: ~255MB** ✅ Free tier
+- **Cost**: ~$0.05-0.50 total (one-time)
+- **Permanent**: ✅ Forever
 
 **Large Drop (1000 NFTs)**:
 - Images: ~500MB
 - Metadata: ~10MB
-- **Total: ~510MB** ✅ Free tier
+- **Cost**: ~$0.10-1.00 total (one-time)
+- **Permanent**: ✅ Forever
 
 **Very Large Drop (5000 NFTs)**:
 - Images: ~2.5GB
 - Metadata: ~50MB
-- **Total: ~2.55GB** ✅ Free tier
-
-### Paid Tier (When Scaling)
-- **Storage**: $0.15 per GB/month
-- **Bandwidth**: $0.10 per GB
-- **Example**: 10,000 NFTs (~5GB) = ~$0.75/month storage
+- **Cost**: ~$0.50-5.00 total (one-time)
+- **Permanent**: ✅ Forever
 
 ### Cost Comparison
-| Provider | Free Tier | 1000 NFTs | 10,000 NFTs |
-|----------|-----------|-----------|-------------|
-| **NFT.Storage** | 5GB free | $0 | ~$0.75/mo |
-| Bundlr | None | ~$0.50-5.00 | ~$5-50 |
-| Pinata | Limited | $20/mo | $50-100/mo |
+| Provider | Free Tier | 1000 NFTs | 10,000 NFTs | Permanence |
+|----------|-----------|-----------|-------------|------------|
+| **Bundlr** | None | ~$0.10-1.00 | ~$1-10 | ✅ Permanent |
+| NFT.Storage | 5GB free | $0 (free tier) | ~$0.75/mo | ⚠️ Requires pinning |
+| Pinata | Limited | $20/mo | $50-100/mo | ✅ With paid plan |
+
+### Cost Advantages
+- ✅ **One-time payment**: No recurring fees
+- ✅ **Permanent storage**: Files stored forever on Arweave
+- ✅ **Pay with SOL**: No separate payment system
+- ✅ **Predictable costs**: Based on file size, not time
+
+### Cost Considerations
+- ⚠️ **Upfront cost**: Need SOL in wallet before uploads
+- ⚠️ **Per-upload payment**: Each upload costs SOL
+- ⚠️ **Wallet funding**: Must ensure sufficient balance
 
 ### Recommendation
-- ✅ **Start with NFT.Storage free tier** (perfect for MVP)
-- ✅ **Monitor usage** in NFT.Storage dashboard
-- ⚠️ **Upgrade to paid** when approaching 5GB limit
-- 🔄 **Consider alternatives** only if hitting significant limits
+- ✅ **Use Bundlr for production** (permanent, reliable, native support)
+- ✅ **Fund wallet appropriately** (0.1-0.5 SOL for testing, more for production)
+- ✅ **Monitor costs** per drop creation
+- ✅ **Calculate costs** before large batch uploads
 
 ---
 
 ## ✅ Pre-Launch Checklist
 
 ### Critical (Must Complete)
-- [x] Choose storage provider ✅ (NFT.Storage selected)
-- [ ] Set up NFT.Storage account
-- [ ] Generate and configure API key
-- [ ] Install `nft.storage` package
-- [ ] Create NFT.Storage driver for Metaplex
-- [ ] Update Metaplex helpers to use NFT.Storage
-- [ ] Add IPFS gateway verification
+- [x] Choose storage provider ✅ (Bundlr selected)
+- [ ] Ensure wallet has SOL balance (for upload payments)
+- [ ] Configure Bundlr in Metaplex helpers
+- [ ] Add Arweave URI verification
 - [ ] Test end-to-end upload flow
 - [ ] Test error scenarios and retries
 - [ ] Set up upload monitoring
-- [ ] Verify uploads are accessible via IPFS gateways
+- [ ] Verify uploads are accessible on Arweave
+- [ ] Calculate and document upload costs
+- [ ] Test with different file sizes
 
 ### Important (Should Complete)
 - [ ] Implement fallback mechanism
@@ -918,19 +881,21 @@ Create API endpoint to verify uploads server-side.
 
 ### Issue: Uploads Failing
 **Possible Causes**:
-- Invalid or missing API key
+- Insufficient SOL balance in wallet
 - Network issues
-- NFT.Storage rate limits (free tier)
+- Bundlr endpoint unavailable
 - File size too large
-- API key not exposed to client
+- Wallet not connected
+- Transaction rejection by user
 
 **Solutions**:
-- Verify `NEXT_PUBLIC_NFT_STORAGE_API_KEY` is set
-- Check API key is valid in NFT.Storage dashboard
+- Verify wallet has sufficient SOL (check balance)
 - Check network connectivity
+- Verify Bundlr endpoint is accessible
 - Verify file sizes are reasonable (< 100MB per file)
-- Check browser console for CORS errors
-- Ensure API key has `NEXT_PUBLIC_` prefix for client-side access
+- Ensure wallet is connected and unlocked
+- Check if user rejected transaction in wallet
+- Try different Bundlr endpoint if one is down
 
 ### Issue: Slow Uploads
 **Possible Causes**:
@@ -946,18 +911,18 @@ Create API endpoint to verify uploads server-side.
 
 ### Issue: Upload Verification Failing
 **Possible Causes**:
-- IPFS gateway timeout
-- CID not yet propagated
-- Wrong gateway URL
-- Gateway is down
+- Arweave propagation delay (can take minutes)
+- Wrong Arweave transaction ID format
+- Arweave gateway timeout
+- Transaction not yet confirmed on Arweave
 
 **Solutions**:
-- Try multiple IPFS gateways (nftstorage.link, ipfs.io, pinata.cloud)
-- Add retry logic with exponential backoff
-- Increase verification timeout (IPFS can be slow)
-- Check CID format (should be `ipfs://Qm...`)
-- Verify file is accessible via NFT.Storage dashboard
-- Wait a few seconds after upload before verification (propagation delay)
+- Arweave can be slow - wait 1-5 minutes after upload
+- Use Arweave gateway: `https://arweave.net/{txId}`
+- Check transaction on Arweave explorer: https://viewblock.io/arweave
+- Increase verification timeout (Arweave can be slow)
+- Don't fail verification immediately - Arweave is eventually consistent
+- Log warnings instead of throwing errors for verification failures
 
 ---
 
@@ -976,75 +941,87 @@ Create API endpoint to verify uploads server-side.
 
 ---
 
-## 🎯 Next Steps Priority (NFT.Storage Specific)
+## 🎯 Next Steps Priority (Bundlr Specific)
 
 1. **Immediate** (This Week):
-   - ✅ Storage provider selected (NFT.Storage)
-   - [ ] Set up NFT.Storage account at https://nft.storage
-   - [ ] Generate API key
-   - [ ] Install `nft.storage` package
-   - [ ] Create NFT.Storage driver implementation
-   - [ ] Configure Metaplex to use NFT.Storage
+   - ✅ Storage provider selected (Bundlr)
+   - [ ] Fund wallet with SOL (devnet: faucet, mainnet: purchase)
+   - [ ] Configure `bundlrStorage()` in Metaplex helpers
+   - [ ] Test upload with small file
+   - [ ] Verify Arweave URI is returned
+   - [ ] Test upload verification
 
 2. **Short-term** (Next Week):
-   - [ ] Add IPFS gateway verification
+   - [ ] Add Arweave URI verification
    - [ ] Enhance error handling with retries
    - [ ] Test upload flow end-to-end
    - [ ] Test with various file sizes
-   - [ ] Verify IPFS accessibility
+   - [ ] Calculate upload costs for different scenarios
+   - [ ] Test with insufficient balance scenario
 
 3. **Before Launch**:
    - [ ] Set up upload monitoring
-   - [ ] Monitor NFT.Storage usage dashboard
+   - [ ] Monitor upload costs per drop
    - [ ] Performance testing (batch uploads)
    - [ ] Load testing (concurrent uploads)
-   - [ ] Document IPFS gateway configuration
-   - [ ] Set up alerts for usage limits
+   - [ ] Document Bundlr configuration
+   - [ ] Set up cost alerts
+   - [ ] Test Arweave accessibility
 
 ---
 
 **Status**: ⚠️ Configuration Required Before Launch  
-**Provider Selected**: ✅ NFT.Storage  
-**Estimated Time to Complete**: 6-10 hours (reduced with provider decision)  
+**Provider Selected**: ✅ Bundlr (Arweave via Irys)  
+**Estimated Time to Complete**: 4-6 hours (reduced significantly with native support)  
 **Priority**: 🔴 CRITICAL
 
 ---
 
-## 📝 NFT.Storage Implementation Notes
+## 📝 Bundlr Implementation Notes
 
 ### Key Considerations
 
-1. **IPFS Pinning**: NFT.Storage automatically pins files, but for long-term persistence, consider:
-   - Monitoring pin status
-   - Setting up backup pinning (optional)
-   - Understanding IPFS permanence
+1. **SOL Balance**: Ensure wallet has sufficient SOL:
+   - Devnet: Use faucet for free SOL
+   - Mainnet: Purchase SOL and fund wallet
+   - Recommended: 0.1-0.5 SOL for testing, more for production
+   - Monitor balance during batch uploads
 
-2. **Gateway Reliability**: IPFS gateways can be slow or unavailable:
-   - Use multiple gateways for verification
-   - Implement gateway fallback
-   - Cache gateway responses when possible
+2. **Arweave Propagation**: Arweave can be slow:
+   - Files may take 1-5 minutes to be accessible
+   - Don't fail verification immediately
+   - Use eventually-consistent verification
+   - Log warnings instead of errors for slow propagation
 
-3. **Rate Limits**: Free tier has limits:
-   - Monitor usage in dashboard
-   - Implement rate limiting on client side
-   - Consider batching uploads
+3. **Cost Management**:
+   - Calculate costs before large uploads
+   - Monitor SOL balance
+   - Set up alerts for low balance
+   - Document cost per drop size
 
 4. **File Size**: 
    - Individual files should be < 100MB
    - Large batches may need chunking
-   - Monitor total storage usage
+   - Monitor upload costs
 
-5. **CID Format**:
-   - NFT.Storage returns IPFS CIDs
-   - Format: `ipfs://Qm...` or `ipfs://bafy...`
+5. **Arweave URI Format**:
+   - Bundlr returns Arweave transaction IDs
+   - Format: `ar://{txId}` or `https://arweave.net/{txId}`
    - Store full URI in database
+   - Verify on Arweave explorer: https://viewblock.io/arweave
+
+6. **Network Selection**:
+   - Devnet: `https://devnet.bundlr.network`
+   - Mainnet: `https://node1.bundlr.network` (default)
+   - Match network to Solana network
 
 ### Success Metrics
 
 Track these metrics:
 - Upload success rate (target: > 99%)
 - Average upload time
-- Gateway accessibility rate
-- Storage usage vs. free tier limit
+- Arweave accessibility rate
+- Cost per upload
+- SOL balance usage
 - Error types and frequency
 
