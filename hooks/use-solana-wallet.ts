@@ -27,11 +27,14 @@ export interface UseSolanaWalletReturn {
   isWalletInstalled: boolean;
   isConnected: boolean;
   walletAddress: string | null;
+  balance: number | null; // Balance in SOL
   isLoading: boolean;
+  isCheckingBalance: boolean;
   error: string | null;
   connect: () => Promise<void>;
   disconnect: () => Promise<void>;
   signIn: () => Promise<{ success: boolean; error?: string }>;
+  refreshBalance: () => Promise<void>;
 }
 
 /**
@@ -42,7 +45,9 @@ export function useSolanaWallet(): UseSolanaWalletReturn {
   const [isWalletInstalled, setIsWalletInstalled] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
+  const [balance, setBalance] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isCheckingBalance, setIsCheckingBalance] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Detect wallet on mount
@@ -102,7 +107,12 @@ export function useSolanaWallet(): UseSolanaWalletReturn {
 
       const response = await solana.connect();
       setIsConnected(true);
-      setWalletAddress(response.publicKey.toString());
+      const address = response.publicKey.toString();
+      setWalletAddress(address);
+      
+      // Store connected wallet for auto-connect
+      localStorage.setItem('lastConnectedWallet', address);
+      localStorage.setItem('walletAutoConnect', 'true');
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to connect wallet';
       setError(errorMessage);
@@ -123,6 +133,9 @@ export function useSolanaWallet(): UseSolanaWalletReturn {
         await solana.disconnect();
         setIsConnected(false);
         setWalletAddress(null);
+        // Clear stored wallet info on explicit disconnect
+        localStorage.removeItem('lastConnectedWallet');
+        localStorage.setItem('walletAutoConnect', 'false');
       }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to disconnect wallet';
@@ -170,15 +183,64 @@ export function useSolanaWallet(): UseSolanaWalletReturn {
     }
   }, [connect]);
 
+  // Fetch wallet balance
+  const refreshBalance = useCallback(async () => {
+    if (!isConnected || !walletAddress) {
+      setBalance(null);
+      return;
+    }
+
+    try {
+      setIsCheckingBalance(true);
+      const { Connection, PublicKey } = await import('@solana/web3.js');
+      const network = process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet';
+      const rpcUrl = network === 'mainnet-beta' 
+        ? process.env.NEXT_PUBLIC_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com'
+        : 'https://api.devnet.solana.com';
+      
+      const connection = new Connection(rpcUrl, 'confirmed');
+      const balanceLamports = await connection.getBalance(new PublicKey(walletAddress));
+      setBalance(balanceLamports / 1e9); // Convert lamports to SOL
+    } catch (err) {
+      console.error('Failed to fetch balance:', err);
+      setBalance(null);
+    } finally {
+      setIsCheckingBalance(false);
+    }
+  }, [isConnected, walletAddress]);
+
+  // Auto-fetch balance when wallet connects
+  useEffect(() => {
+    if (isConnected && walletAddress) {
+      // Initial balance fetch
+      refreshBalance();
+      
+      // Refresh balance every 10 seconds
+      const interval = setInterval(() => {
+        refreshBalance().catch(err => {
+          // Silent fail for background refresh
+          console.debug('Background balance refresh failed:', err);
+        });
+      }, 10000);
+      
+      return () => clearInterval(interval);
+    } else {
+      setBalance(null);
+    }
+  }, [isConnected, walletAddress, refreshBalance]);
+
   return {
     isWalletInstalled,
     isConnected,
     walletAddress,
+    balance,
     isLoading,
+    isCheckingBalance,
     error,
     connect,
     disconnect,
     signIn,
+    refreshBalance,
   };
 }
 

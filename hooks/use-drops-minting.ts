@@ -74,7 +74,49 @@ export function useDropsMinting(): UseDropsMintingReturn {
           signature: mintResult.signature,
         };
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to mint NFT';
+        // Enhanced error handling with user-friendly messages
+        let errorMessage = 'Failed to mint NFT';
+        let recoverySuggestion = '';
+
+        if (err instanceof Error) {
+          const errorStr = err.message.toLowerCase();
+          
+          // Network errors
+          if (errorStr.includes('network') || errorStr.includes('connection') || errorStr.includes('fetch')) {
+            errorMessage = 'Network error. Please check your internet connection and try again.';
+            recoverySuggestion = 'Make sure you have a stable internet connection.';
+          }
+          // Insufficient funds
+          else if (errorStr.includes('insufficient') || errorStr.includes('balance') || errorStr.includes('funds')) {
+            errorMessage = 'Insufficient SOL balance. You need more SOL to complete this transaction.';
+            recoverySuggestion = 'Please add more SOL to your wallet and try again.';
+          }
+          // User rejection
+          else if (errorStr.includes('reject') || errorStr.includes('denied') || errorStr.includes('user')) {
+            errorMessage = 'Transaction was cancelled.';
+            recoverySuggestion = 'Please approve the transaction in your wallet to continue.';
+          }
+          // Wallet errors
+          else if (errorStr.includes('wallet') || errorStr.includes('connect')) {
+            errorMessage = 'Wallet connection issue. Please reconnect your wallet.';
+            recoverySuggestion = 'Try disconnecting and reconnecting your wallet.';
+          }
+          // Transaction errors
+          else if (errorStr.includes('transaction') || errorStr.includes('signature')) {
+            errorMessage = 'Transaction failed. Please try again.';
+            recoverySuggestion = 'The transaction may have timed out. Please try again.';
+          }
+          // Drop status errors
+          else if (errorStr.includes('cannot mint') || errorStr.includes('not available') || errorStr.includes('sold out')) {
+            errorMessage = err.message;
+            recoverySuggestion = 'This drop may have ended or sold out.';
+          }
+          // Default to original message
+          else {
+            errorMessage = err.message;
+          }
+        }
+
         drops.setTransactionStatus({
           status: 'failed',
           error: errorMessage,

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useCandyMachine } from '@/hooks/use-candy-machine';
 import { useSolanaWallet } from '@/hooks/use-solana-wallet';
@@ -8,6 +8,9 @@ import { dropsService } from '@/lib/drops';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { TransactionStatusDisplay } from '@/components/drops/TransactionStatus';
+import { TransactionPreviewModal } from '@/components/drops/TransactionPreviewModal';
+import { MintSuccessCelebration } from '@/components/drops/MintSuccessCelebration';
+import { ErrorRecovery } from '@/components/drops/ErrorRecovery';
 import { useToast } from '@/lib/stores/ui-store';
 import type { NFTDrop, DropStatusInfo } from '@/types/drops';
 
@@ -15,14 +18,19 @@ export default function DropMintPage() {
   const params = useParams();
   const dropId = params.dropId as string;
   const toast = useToast();
-  const { isConnected, connect, walletAddress } = useSolanaWallet();
-  const { mintFromDrop, isMinting, transactionStatus } = useCandyMachine();
+  const { isConnected, connect, walletAddress, balance, isCheckingBalance, refreshBalance } = useSolanaWallet();
+  const { mintFromDrop, isMinting, transactionStatus, error: mintError } = useCandyMachine();
 
   const [drop, setDrop] = useState<NFTDrop | null>(null);
   const [status, setStatus] = useState<DropStatusInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [mintResult, setMintResult] = useState<{ mintAddress?: string; signature?: string } | null>(null);
+  const [mintStage, setMintStage] = useState<'idle' | 'validating' | 'preparing' | 'signing' | 'submitting' | 'confirming'>('idle');
+  const [balanceUpdated, setBalanceUpdated] = useState(false);
 
   useEffect(() => {
     const fetchDrop = async () => {
@@ -85,36 +93,191 @@ export default function DropMintPage() {
     return `${secs}s`;
   };
 
+  // Calculate costs and validation
+  const price = drop?.price_sol || 0;
+  const estimatedFee = 0.000005;
+  const totalCost = price + estimatedFee;
+  const hasEnoughBalance = balance !== null && balance >= totalCost;
+
+  // Pre-validation
+  const canMint = useMemo(() => {
+    if (!drop || !status) return false;
+    if (!status.canMint) return false;
+    if (status.remainingSupply <= 0) return false;
+    if (isMinting) return false;
+    if (isConnected && balance !== null && !hasEnoughBalance && price > 0) return false;
+    return true;
+  }, [drop, status, isMinting, isConnected, balance, hasEnoughBalance, price]);
+
+  // Auto-connect on mount if wallet was previously connected
+  useEffect(() => {
+    const autoConnect = async () => {
+      // Check if wallet extension is available and was previously connected
+      const solana = (window as any).solana || (window as any).phantom?.solana || (window as any).braveSolana;
+      
+      if (solana) {
+        // If wallet is already connected (detected by extension), no need to reconnect
+        if (solana.isConnected && solana.publicKey) {
+          return; // Already connected
+        }
+        
+        // Try to auto-connect if user previously connected
+        const lastWallet = localStorage.getItem('lastConnectedWallet');
+        if (lastWallet && !isConnected) {
+          try {
+            // Only auto-connect if wallet extension supports it and user hasn't explicitly disconnected
+            const autoConnectEnabled = localStorage.getItem('walletAutoConnect') !== 'false';
+            if (autoConnectEnabled) {
+              await connect();
+            }
+          } catch (err) {
+            // Silent fail for auto-connect - user can manually connect
+            console.debug('Auto-connect failed (expected if user rejected):', err);
+          }
+        }
+      }
+    };
+
+    // Small delay to ensure wallet extension is loaded
+    const timer = setTimeout(autoConnect, 100);
+    return () => clearTimeout(timer);
+  }, [isConnected, connect]);
+
+  // Store wallet address when connected
+  useEffect(() => {
+    if (isConnected && walletAddress) {
+      localStorage.setItem('lastConnectedWallet', walletAddress);
+    }
+  }, [isConnected, walletAddress]);
+
+  // Visual feedback when balance updates
+  useEffect(() => {
+    if (balance !== null && !isCheckingBalance) {
+      setBalanceUpdated(true);
+      const timer = setTimeout(() => setBalanceUpdated(false), 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [balance, isCheckingBalance]);
+
+  // Handle manual balance refresh with visual feedback
+  const handleRefreshBalance = async () => {
+    try {
+      await refreshBalance();
+      toast.success('Balance updated');
+    } catch (err) {
+      toast.error('Failed to refresh balance');
+    }
+  };
+
   const handleMint = async () => {
+    if (!drop) return;
+
+    setError(null);
+
+    // Auto-connect if needed, then continue
     if (!isConnected) {
       try {
+        setMintStage('validating');
         await connect();
+        // Continue to mint automatically after connection
       } catch (err) {
-        toast.error('Failed to connect wallet');
+        toast.error('Failed to connect wallet. Please try again.');
+        setMintStage('idle');
+        return;
       }
+    }
+
+    // Pre-validation
+    if (!canMint) {
+      if (balance !== null && !hasEnoughBalance && price > 0) {
+        toast.error(`Insufficient balance. You need ${totalCost.toFixed(6)} SOL but only have ${balance.toFixed(4)} SOL.`);
+      } else if (!status?.canMint) {
+        toast.error(status?.reason || 'Cannot mint from this drop');
+      }
+      setMintStage('idle');
       return;
     }
 
+    // Show preview modal for paid drops
+    if (price > 0) {
+      setShowPreview(true);
+      setMintStage('idle');
+      return;
+    }
+
+    // For free drops, proceed directly
+    await executeMint();
+  };
+
+  const executeMint = async () => {
     if (!drop) return;
 
     try {
+      setMintStage('preparing');
+      setShowPreview(false);
+
+      setMintStage('signing');
       const result = await mintFromDrop(drop.id);
 
       if (result.success) {
-        toast.success('NFT minted successfully!');
+        setMintStage('confirming');
+        setMintResult({
+          mintAddress: result.mintAddress,
+          signature: transactionStatus?.signature,
+        });
+        
         // Refresh drop status
         const updatedDrop = await dropsService.getDrop(drop.id);
         if (updatedDrop) {
           setDrop(updatedDrop);
           setStatus(dropsService.getDropStatus(updatedDrop));
         }
+
+        // Show success celebration
+        setShowSuccess(true);
+        setMintStage('idle');
       } else {
         toast.error(result.error || 'Failed to mint NFT');
+        setMintStage('idle');
       }
     } catch (err) {
       console.error('Minting error:', err);
-      toast.error(err instanceof Error ? err.message : 'Failed to mint NFT');
+      const errorMessage = err instanceof Error ? err.message : 'Failed to mint NFT';
+      toast.error(errorMessage);
+      setMintStage('idle');
     }
+  };
+
+  const handleConfirmMint = () => {
+    executeMint();
+  };
+
+  const handleMintAnother = () => {
+    setShowSuccess(false);
+    setMintResult(null);
+    if (drop && status?.canMint && status.remainingSupply > 0) {
+      handleMint();
+    }
+  };
+
+  const getMintButtonText = () => {
+    if (isMinting || mintStage !== 'idle') {
+      switch (mintStage) {
+        case 'validating':
+          return 'Validating...';
+        case 'preparing':
+          return 'Preparing transaction...';
+        case 'signing':
+          return 'Signing transaction...';
+        case 'submitting':
+          return 'Submitting...';
+        case 'confirming':
+          return 'Confirming...';
+        default:
+          return 'Minting...';
+      }
+    }
+    return `Mint NFT ${price === 0 ? '(Free)' : `(${price} SOL)`}`;
   };
 
   if (isLoading) {
@@ -220,7 +383,7 @@ export default function DropMintPage() {
             {status.status === 'active' && status.canMint ? (
               <>
                 {/* Transaction Status */}
-                {transactionStatus && (
+                {transactionStatus && transactionStatus.status !== 'confirmed' && (
                   <div className="mb-6">
                     <TransactionStatusDisplay
                       status={transactionStatus}
@@ -229,30 +392,153 @@ export default function DropMintPage() {
                   </div>
                 )}
 
+                {/* Wallet Connection & Balance */}
                 {!isConnected ? (
                   <div>
                     <p className="text-slate-400 mb-4">
                       Connect your Solana wallet to mint
                     </p>
                     <Button
-                      onClick={connect}
+                      onClick={handleMint}
                       className="bg-gradient-to-r from-[#9945FF] to-[#14F195] hover:from-[#7A35CC] hover:to-[#11C177] px-8 py-3 text-lg"
                     >
-                      Connect Wallet
+                      Connect Wallet & Mint
                     </Button>
                   </div>
                 ) : (
-                  <div>
-                    <p className="text-slate-400 mb-2">
-                      Connected: {walletAddress?.slice(0, 4)}...{walletAddress?.slice(-4)}
-                    </p>
+                  <div className="space-y-4">
+                    {/* Wallet Info */}
+                    <div className="bg-slate-700/30 rounded-lg p-4">
+                      <div className="flex justify-between items-center mb-2">
+                        <span className="text-sm text-slate-400">Wallet</span>
+                        <span className="text-sm text-white font-mono">
+                          {walletAddress?.slice(0, 4)}...{walletAddress?.slice(-4)}
+                        </span>
+                      </div>
+                      {balance !== null && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm text-slate-400">Balance</span>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-sm font-semibold ${
+                              hasEnoughBalance || price === 0 ? 'text-green-400' : 'text-red-400'
+                            }`}>
+                              {isCheckingBalance ? (
+                                <span className="flex items-center gap-2">
+                                  <LoadingSpinner size="sm" />
+                                  Checking...
+                                </span>
+                              ) : (
+                                `${balance.toFixed(4)} SOL`
+                              )}
+                            </span>
+                            {!isCheckingBalance && (
+                              <button
+                                onClick={handleRefreshBalance}
+                                className={`text-xs transition-all ${
+                                  balanceUpdated 
+                                    ? 'text-green-400 scale-110' 
+                                    : 'text-slate-500 hover:text-slate-400'
+                                }`}
+                                title="Refresh balance"
+                              >
+                                <svg 
+                                  className={`w-4 h-4 transition-transform ${
+                                    balanceUpdated ? 'rotate-180' : ''
+                                  }`}
+                                  fill="none" 
+                                  stroke="currentColor" 
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                </svg>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                      {price > 0 && balance !== null && (
+                        <div className="mt-2 pt-2 border-t border-slate-600">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-slate-400">Total Cost</span>
+                            <span className={`text-sm font-bold ${
+                              hasEnoughBalance ? 'text-white' : 'text-red-400'
+                            }`}>
+                              {totalCost.toFixed(6)} SOL
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Insufficient Balance Warning */}
+                    {price > 0 && balance !== null && !hasEnoughBalance && (
+                      <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3">
+                        <div className="flex items-start gap-3">
+                          <svg className="w-5 h-5 text-yellow-400 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                          </svg>
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-yellow-400 mb-1">
+                              Insufficient Balance
+                            </p>
+                            <p className="text-xs text-yellow-300/80 mb-2">
+                              You need {totalCost.toFixed(6)} SOL but only have {balance.toFixed(4)} SOL.
+                            </p>
+                            <div className="flex gap-2">
+                              <button
+                                onClick={handleRefreshBalance}
+                                className="text-xs text-yellow-300 hover:text-yellow-200 underline"
+                              >
+                                Refresh Balance
+                              </button>
+                              {(process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet') === 'devnet' && (
+                                <a
+                                  href="https://faucet.solana.com"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-xs text-yellow-300 hover:text-yellow-200 underline"
+                                >
+                                  Get Test SOL
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Error Recovery */}
+                    {mintError && (
+                      <ErrorRecovery
+                        error={mintError}
+                        onRetry={handleMint}
+                        onRefreshBalance={handleRefreshBalance}
+                        onConnectWallet={connect}
+                        showRetry={true}
+                        showRefreshBalance={isConnected}
+                        showConnectWallet={!isConnected}
+                      />
+                    )}
+
+                    {/* Mint Button */}
                     <Button
                       onClick={handleMint}
-                      disabled={isMinting || status.remainingSupply <= 0}
-                      className="bg-gradient-to-r from-[#9945FF] to-[#14F195] hover:from-[#7A35CC] hover:to-[#11C177] px-8 py-3 text-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                      disabled={!canMint || mintStage !== 'idle'}
+                      className="w-full bg-gradient-to-r from-[#9945FF] to-[#14F195] hover:from-[#7A35CC] hover:to-[#11C177] px-8 py-3 text-lg disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {isMinting ? 'Minting...' : `Mint NFT (${drop.price_sol === 0 ? 'Free' : `${drop.price_sol} SOL`})`}
+                      {getMintButtonText()}
                     </Button>
+
+                    {/* Disabled Reason Tooltip */}
+                    {!canMint && !isMinting && mintStage === 'idle' && (
+                      <p className="text-xs text-slate-500 text-center">
+                        {status.remainingSupply <= 0
+                          ? 'All NFTs have been minted'
+                          : balance !== null && !hasEnoughBalance && price > 0
+                          ? 'Insufficient balance'
+                          : status.reason || 'Cannot mint at this time'}
+                      </p>
+                    )}
                   </div>
                 )}
               </>
@@ -287,6 +573,42 @@ export default function DropMintPage() {
           </div>
         )}
       </div>
+
+      {/* Transaction Preview Modal */}
+      {drop && (
+        <TransactionPreviewModal
+          isOpen={showPreview}
+          onClose={() => {
+            setShowPreview(false);
+            setMintStage('idle');
+          }}
+          onConfirm={handleConfirmMint}
+          drop={drop}
+          walletAddress={walletAddress}
+          balance={balance}
+          isConfirming={mintStage !== 'idle'}
+        />
+      )}
+
+      {/* Success Celebration */}
+      {drop && (
+        <MintSuccessCelebration
+          isOpen={showSuccess}
+          onClose={() => {
+            setShowSuccess(false);
+            setMintResult(null);
+          }}
+          dropName={drop.name}
+          dropImage={drop.image_url}
+          mintAddress={mintResult?.mintAddress}
+          signature={mintResult?.signature}
+          onMintAnother={
+            status?.canMint && status.remainingSupply > 0
+              ? handleMintAnother
+              : undefined
+          }
+        />
+      )}
     </div>
   );
 }
