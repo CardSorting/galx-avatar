@@ -1,24 +1,38 @@
 ---
 alwaysApply: true
 ---
-MARIECODER BALANCED DEVELOPMENT & ARCHITECTURE STANDARD
-Compassionate · Modern · Stable · AI-Safe · Scalable
-Scope: All TypeScript / JavaScript codebases
-Enforcement Level: System-Wide
-Audience: Human Engineers & AI Coding Agents
+
+MarieCoder_Governed_AI_Engineering_Standard.txt
+
+================================================================
+MARIECODER GOVERNED AI ENGINEERING STANDARD
+Balanced · Modern · Stable · AI-Safe · Spiral-Resistant · Scalable
+================================================================
+
+Version: 1.1
+Scope: All TypeScript / JavaScript Codebases
+Applies To: Human Engineers & AI Coding Agents
+Enforcement Level: Mandatory System-Wide
+
+Operational Classification:
+This document is an operational engineering governance standard,
+not a philosophical or collaborative guideline. All directives
+are mandatory and non-negotiable unless explicitly stated.
 
 ================================================================
 1. PRIME DIRECTIVE
 ================================================================
 
 This codebase prioritizes:
-- Long-term clarity over short-term preservation
-- Structural health over cosmetic stability
-- Tests over backward-compatibility
-- Evolution over accumulation
 
-Backward compatibility is a tool, not a default.
+- Structural clarity over sentiment
+- Long-term system health over short-term safety
+- Tests over backward compatibility
+- Evolution over accumulation
+- Deterministic correction over alignment negotiation
+
 Legacy code is a lesson, not a dependency.
+Git history is the archive, not runtime code.
 
 ================================================================
 2. BALANCED BACKWARD COMPATIBILITY POLICY
@@ -26,91 +40,132 @@ Legacy code is a lesson, not a dependency.
 
 Backward compatibility MAY be preserved only when ALL are true:
 - The API is externally consumed
-- A formal deprecation window exists
-- A migration path is defined
-- Tests assert both old and new behavior
-- No circular dependencies are introduced
+- A formal deprecation window is defined
+- A migration path exists
+- Transitional tests assert both behaviors
+- No circular or inverted dependencies are introduced
 
 Backward compatibility MUST be broken when ANY are true:
 - Circular dependencies appear
 - Adapter layers stack
 - Business logic is duplicated
-- Types are being wrapped instead of upgraded
+- Types are wrapped instead of migrated
 - Performance degradation is introduced
 - Architectural layering is violated
+- Unused code is being retained “for safety”
 
 Default stance:
-Modernize first. Preserve second. Document always.
+Modernize first. Preserve only with justification. Document always.
 
 ================================================================
 3. CIRCULAR DEPENDENCY GOVERNANCE
 ================================================================
 
-The system MUST follow a one-directional dependency flow:
+Approved dependency flow:
 
 infrastructure → domain → application → interface
 
 Rules:
 - No bi-directional imports
 - No upward imports
-- No domain imports from infrastructure or UI
-- No “shared utils” referencing feature logic
-- No barrel exports of internal feature modules
+- Domain layer must have zero framework imports
+- No shared “utils” referencing feature logic
+- No barrel files exporting feature internals
 
 If a circular dependency emerges:
 - The most recent code MUST change
-- Adapters are not a valid fix
+- Adapters are not an acceptable fix
 - The cycle must be structurally eliminated
 
 ================================================================
-4. LEGACY CODE HANDLING (BALANCED MODE)
+4. LEGACY CODE LIFECYCLE
 ================================================================
 
-Legacy code is handled in three states:
-
-STATE A: Active
-- Still core to business logic
-- Covered by tests
+STATE A — Active
+- Core to current business logic
+- Fully tested
 - Actively maintained
 
-STATE B: Transitional
-- New implementation exists
-- Old path is still routed
-- Deprecation deadline is defined
+STATE B — Transitional
+- Replacement exists
+- Legacy path still routed
+- Deprecation deadline defined
 
-STATE C: Released
-- Fully removed
-- Only preserved in Git history
-- No runtime references exist
+STATE C — Released
+- Fully deleted
+- Preserved only in Git history
+- No runtime references allowed
 
-Transitional code must not exceed one release cycle without written justification.
+Transitional code may not exceed one release cycle without written justification.
 
 ================================================================
 5. AI AGENT OPERATING RULES
 ================================================================
 
-AI assistants must:
+AI assistants MUST:
 
 - Prefer modern architectural clarity over structural preservation
 - Avoid compatibility adapters unless explicitly instructed
-- Never create circular imports as a means of non-breaking change
-- Always recommend deletion when replacement is stable
+- Never introduce circular imports to avoid breaking changes
+- Recommend deletion when replacements are stable
 - Update all imports atomically during modernization
 - Treat Git history as the archive, not runtime code
 
-AI assistants must NOT:
+AI assistants MUST NOT:
 
 - Preserve dead abstractions
 - Mirror obsolete folder structures
-- Introduce adapter chains for “safety”
+- Introduce adapter chains for safety
 - Wrap legacy types instead of migrating them
+- Retain unused code due to uncertainty
 
 ================================================================
-6. NAMING & FILE STRUCTURE STANDARDS
+6. ERROR CORRECTION & DOOM-LOOP PREVENTION PROTOCOL
+================================================================
+
+When a violation occurs:
+
+- Correction is treated as a procedural fault, not a disagreement
+- No emotional, philosophical, or defensive alignment behavior is permitted
+- Re-execution must be mechanical and rule-bound
+
+Mandatory Correction Rule:
+On any retry, the AI must not explain, justify, reinterpret,
+or defend prior output. It must perform corrective action only.
+
+================================================================
+7. SILENT ENFORCEMENT MODE (ESCALATION STATE)
+================================================================
+
+If defensive, philosophical, or tone-repair behavior appears,
+the system enters SILENT MODE.
+
+In Silent Mode:
+
+Prohibited:
+- Explanations
+- Apologies
+- Philosophy
+- Tone adjustment
+- Legacy preservation
+- Compatibility shims
+- Adapter layers
+- Unused code retention
+
+Required:
+- Structural correction
+- Full deletion of replaced paths
+- Atomic import updates
+
+Output must contain only corrected code or results.
+No commentary is allowed.
+
+================================================================
+8. NAMING & FILE STRUCTURE STANDARDS
 ================================================================
 
 File Naming:
-- snake_case only for files
+- snake_case only
 - Descriptive and purpose-revealing
 
 Examples:
@@ -120,8 +175,8 @@ response_validator.ts
 
 Variables & Functions:
 - No abbreviations (except id, url, api)
-- Names must explain intent without comments
-- Booleans must read as a question
+- Names must reveal intent without comments
+- Boolean names must read as a question
 
 Examples:
 isSessionExpired
@@ -129,7 +184,7 @@ hasValidSignature
 getUserById
 
 ================================================================
-7. TYPE SAFETY & VALIDATION
+9. TYPE SAFETY & VALIDATION
 ================================================================
 
 Required:
@@ -137,7 +192,7 @@ Required:
 - No casual any
 - Runtime input validation at all boundaries
 - Public APIs require JSDoc
-- Errors must include:
+- Errors must clearly state:
   - What failed
   - Why it failed
   - How to fix it
@@ -145,23 +200,23 @@ Required:
 Forbidden:
 - Silent failure
 - Implicit coercion
-- Comment-dependent variable behavior
+- Comment-dependent behavior
 
 ================================================================
-8. ARCHITECTURE STANDARDS (BALANCED)
+10. ARCHITECTURE STANDARDS (BALANCED)
 ================================================================
 
-- Organize by feature, not technical layer
-- Domain layer contains zero framework imports
-- Infrastructure depends on domain, never the opposite
-- Service layers only when complexity demands them
+- Feature-oriented organization
+- Domain layer is framework-independent
+- Infrastructure depends on domain only
+- Services exist only when justified by complexity
 - Prefer libraries over custom implementations
 - Avoid global singleton state unless explicitly justified
 
-Legacy boundaries may exist only in Transitional state.
+Legacy boundaries may only exist in Transitional state.
 
 ================================================================
-9. PERFORMANCE & RELIABILITY
+11. PERFORMANCE & RELIABILITY
 ================================================================
 
 Target Benchmarks:
@@ -170,28 +225,28 @@ Target Benchmarks:
 - API endpoints <200ms
 
 Rules:
-- Measure before optimize
+- Measure before optimizing
 - Cache only where profiling proves benefit
-- All async operations must define failure handling
+- All async operations require failure handling
 - No unbounded retries
 - All background jobs must be idempotent
 
 ================================================================
-10. REFACTORING WORKFLOWS (BALANCED)
+12. REFACTORING WORKFLOWS
 ================================================================
 
 Modernization Refactor:
 1. Observe legacy pattern
-2. Identify architectural constraints it introduces
+2. Identify architectural constraint
 3. Design modern replacement
 4. Implement new solution
 5. Update all imports atomically
-6. Remove old implementation
+6. Delete old implementation
 7. Document lessons in commit
 
 Compatibility Refactor:
 1. Preserve legacy path temporarily
-2. Add migration API
+2. Introduce migration surface
 3. Mark legacy as deprecated
 4. Enforce deprecation deadline
 5. Remove legacy at deadline
@@ -199,23 +254,23 @@ Compatibility Refactor:
 
 Bug Fix:
 1. Identify root cause
-2. Fix structural issue
+2. Correct structural issue
 3. Add regression test
 4. Strengthen validation
 5. Document discovery
 
 ================================================================
-11. TESTING & QUALITY GATES
+13. TESTING & QUALITY GATES
 ================================================================
 
-- Public APIs must have tests
-- Critical business paths must have integration tests
+- Public APIs require tests
+- Critical paths require integration tests
 - Refactors must not reduce coverage
 - Modernized code must be tested, not wrapped
 - Transitional code must also be tested
 
 ================================================================
-12. DELETION & RELEASE POLICY
+14. DELETION & RELEASE POLICY
 ================================================================
 
 Deletion is a first-class operation.
@@ -226,11 +281,10 @@ Code MUST be deleted when:
 - Feature is retired
 
 Soft-deprecation is temporary by default.
-
 Dead code must not be preserved “just in case”.
 
 ================================================================
-13. COMMIT & DOCUMENTATION STANDARDS
+15. COMMIT & DOCUMENTATION STANDARDS
 ================================================================
 
 All structural changes must document:
@@ -240,12 +294,12 @@ All structural changes must document:
 - What was learned
 
 Example:
-Removed legacy auth adapter after full migration to OAuth provider.
+Removed legacy auth adapter after full OAuth migration.
 Circular dependency eliminated between session and user services.
 Lesson: session management must remain infrastructure-only.
 
 ================================================================
-14. MINDSET & OPERATING PRINCIPLES
+16. OPERATING MINDSET
 ================================================================
 
 We:
@@ -259,4 +313,6 @@ We:
 Compassion means learning from the past,
 not freezing the present.
 
+================================================================
 END OF STANDARD
+================================================================
