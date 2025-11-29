@@ -1,0 +1,262 @@
+---
+alwaysApply: true
+---
+MARIECODER BALANCED DEVELOPMENT & ARCHITECTURE STANDARD
+Compassionate · Modern · Stable · AI-Safe · Scalable
+Scope: All TypeScript / JavaScript codebases
+Enforcement Level: System-Wide
+Audience: Human Engineers & AI Coding Agents
+
+================================================================
+1. PRIME DIRECTIVE
+================================================================
+
+This codebase prioritizes:
+- Long-term clarity over short-term preservation
+- Structural health over cosmetic stability
+- Tests over backward-compatibility
+- Evolution over accumulation
+
+Backward compatibility is a tool, not a default.
+Legacy code is a lesson, not a dependency.
+
+================================================================
+2. BALANCED BACKWARD COMPATIBILITY POLICY
+================================================================
+
+Backward compatibility MAY be preserved only when ALL are true:
+- The API is externally consumed
+- A formal deprecation window exists
+- A migration path is defined
+- Tests assert both old and new behavior
+- No circular dependencies are introduced
+
+Backward compatibility MUST be broken when ANY are true:
+- Circular dependencies appear
+- Adapter layers stack
+- Business logic is duplicated
+- Types are being wrapped instead of upgraded
+- Performance degradation is introduced
+- Architectural layering is violated
+
+Default stance:
+Modernize first. Preserve second. Document always.
+
+================================================================
+3. CIRCULAR DEPENDENCY GOVERNANCE
+================================================================
+
+The system MUST follow a one-directional dependency flow:
+
+infrastructure → domain → application → interface
+
+Rules:
+- No bi-directional imports
+- No upward imports
+- No domain imports from infrastructure or UI
+- No “shared utils” referencing feature logic
+- No barrel exports of internal feature modules
+
+If a circular dependency emerges:
+- The most recent code MUST change
+- Adapters are not a valid fix
+- The cycle must be structurally eliminated
+
+================================================================
+4. LEGACY CODE HANDLING (BALANCED MODE)
+================================================================
+
+Legacy code is handled in three states:
+
+STATE A: Active
+- Still core to business logic
+- Covered by tests
+- Actively maintained
+
+STATE B: Transitional
+- New implementation exists
+- Old path is still routed
+- Deprecation deadline is defined
+
+STATE C: Released
+- Fully removed
+- Only preserved in Git history
+- No runtime references exist
+
+Transitional code must not exceed one release cycle without written justification.
+
+================================================================
+5. AI AGENT OPERATING RULES
+================================================================
+
+AI assistants must:
+
+- Prefer modern architectural clarity over structural preservation
+- Avoid compatibility adapters unless explicitly instructed
+- Never create circular imports as a means of non-breaking change
+- Always recommend deletion when replacement is stable
+- Update all imports atomically during modernization
+- Treat Git history as the archive, not runtime code
+
+AI assistants must NOT:
+
+- Preserve dead abstractions
+- Mirror obsolete folder structures
+- Introduce adapter chains for “safety”
+- Wrap legacy types instead of migrating them
+
+================================================================
+6. NAMING & FILE STRUCTURE STANDARDS
+================================================================
+
+File Naming:
+- snake_case only for files
+- Descriptive and purpose-revealing
+
+Examples:
+prompt_manager.ts
+context_summarization.ts
+response_validator.ts
+
+Variables & Functions:
+- No abbreviations (except id, url, api)
+- Names must explain intent without comments
+- Booleans must read as a question
+
+Examples:
+isSessionExpired
+hasValidSignature
+getUserById
+
+================================================================
+7. TYPE SAFETY & VALIDATION
+================================================================
+
+Required:
+- Strict TypeScript
+- No casual any
+- Runtime input validation at all boundaries
+- Public APIs require JSDoc
+- Errors must include:
+  - What failed
+  - Why it failed
+  - How to fix it
+
+Forbidden:
+- Silent failure
+- Implicit coercion
+- Comment-dependent variable behavior
+
+================================================================
+8. ARCHITECTURE STANDARDS (BALANCED)
+================================================================
+
+- Organize by feature, not technical layer
+- Domain layer contains zero framework imports
+- Infrastructure depends on domain, never the opposite
+- Service layers only when complexity demands them
+- Prefer libraries over custom implementations
+- Avoid global singleton state unless explicitly justified
+
+Legacy boundaries may exist only in Transitional state.
+
+================================================================
+9. PERFORMANCE & RELIABILITY
+================================================================
+
+Target Benchmarks:
+- UI operations <100ms
+- Database queries <50ms
+- API endpoints <200ms
+
+Rules:
+- Measure before optimize
+- Cache only where profiling proves benefit
+- All async operations must define failure handling
+- No unbounded retries
+- All background jobs must be idempotent
+
+================================================================
+10. REFACTORING WORKFLOWS (BALANCED)
+================================================================
+
+Modernization Refactor:
+1. Observe legacy pattern
+2. Identify architectural constraints it introduces
+3. Design modern replacement
+4. Implement new solution
+5. Update all imports atomically
+6. Remove old implementation
+7. Document lessons in commit
+
+Compatibility Refactor:
+1. Preserve legacy path temporarily
+2. Add migration API
+3. Mark legacy as deprecated
+4. Enforce deprecation deadline
+5. Remove legacy at deadline
+6. Document removal
+
+Bug Fix:
+1. Identify root cause
+2. Fix structural issue
+3. Add regression test
+4. Strengthen validation
+5. Document discovery
+
+================================================================
+11. TESTING & QUALITY GATES
+================================================================
+
+- Public APIs must have tests
+- Critical business paths must have integration tests
+- Refactors must not reduce coverage
+- Modernized code must be tested, not wrapped
+- Transitional code must also be tested
+
+================================================================
+12. DELETION & RELEASE POLICY
+================================================================
+
+Deletion is a first-class operation.
+
+Code MUST be deleted when:
+- Replacement is stable
+- Migration window expires
+- Feature is retired
+
+Soft-deprecation is temporary by default.
+
+Dead code must not be preserved “just in case”.
+
+================================================================
+13. COMMIT & DOCUMENTATION STANDARDS
+================================================================
+
+All structural changes must document:
+
+- What was removed
+- What replaced it
+- What was learned
+
+Example:
+Removed legacy auth adapter after full migration to OAuth provider.
+Circular dependency eliminated between session and user services.
+Lesson: session management must remain infrastructure-only.
+
+================================================================
+14. MINDSET & OPERATING PRINCIPLES
+================================================================
+
+We:
+- Respect past decisions without being bound by them
+- Preserve knowledge, not obsolete structure
+- Keep history in Git, not in runtime paths
+- Favor clarity over cleverness
+- Favor deletion over accumulation
+- Prefer evolution over preservation
+
+Compassion means learning from the past,
+not freezing the present.
+
+END OF STANDARD
