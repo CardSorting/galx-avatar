@@ -21,6 +21,26 @@ export interface BaseStyleDefinition {
 }
 
 /**
+ * Prompt definition interface
+ * Defines a transformation prompt template with metadata
+ */
+export interface PromptDefinition {
+  /** Unique identifier matching the style ID */
+  id: string;
+  /** The transformation prompt template */
+  template: string;
+  /** Optional metadata for prompt enhancement */
+  metadata?: {
+    /** Key visual elements to emphasize */
+    keyElements?: string[];
+    /** Color palette suggestions */
+    colorPalette?: string[];
+    /** Technical specifications */
+    technicalSpecs?: string[];
+  };
+}
+
+/**
  * Complete style transformation option for avatar creation
  */
 export interface AvatarStyle extends BaseStyleDefinition {

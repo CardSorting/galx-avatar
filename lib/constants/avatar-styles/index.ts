@@ -23,14 +23,11 @@ export {
   ABSTRACT_STYLES,
 } from './categories';
 
-// Export prompt templates
+// Export prompt definition factory
 export {
-  STYLIZED_PROMPTS,
-  REALISTIC_PROMPTS,
-  ARTISTIC_PROMPTS,
-  RETRO_PROMPTS,
-  ABSTRACT_PROMPTS,
-  ALL_PROMPTS,
+  promptDefinitionFactory,
+  getPromptDefinitionFactory,
+  type PromptDefinition,
 } from './prompts';
 
 // Export factories

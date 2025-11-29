@@ -38,7 +38,7 @@ class StyleFactory {
 
     this.allStyles = allBaseStyles.map(style => ({
       ...style,
-      transformationPrompt: promptFactory.createPrompt(style.id),
+      transformationPrompt: promptFactory.createPrompt(style.id, style.category),
     }));
 
     return this.allStyles;
