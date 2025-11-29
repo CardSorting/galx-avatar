@@ -26,13 +26,9 @@ export const IdeationStep: React.FC<IdeationStepProps> = ({ onGenerate, isGenera
 
         <div className="space-y-6 text-left">
           <div className="relative group">
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-slate-400">Character Description</label>
-              <PresetTemplates
-                onSelectTemplate={(templatePrompt) => setPrompt(templatePrompt)}
-                disabled={isGenerating}
-              />
-            </div>
+            <label className="block text-sm font-medium text-slate-400 mb-2">
+              Character Description
+            </label>
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
@@ -44,6 +40,13 @@ export const IdeationStep: React.FC<IdeationStepProps> = ({ onGenerate, isGenera
               {prompt.length} chars
             </div>
           </div>
+
+          {/* Preset Templates - Compact inline */}
+          <PresetTemplates
+            onSelectTemplate={(templatePrompt) => setPrompt(templatePrompt)}
+            disabled={isGenerating}
+            variant="compact"
+          />
 
           <Button 
             onClick={() => onGenerate(prompt)} 

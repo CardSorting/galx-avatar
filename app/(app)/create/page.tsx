@@ -13,14 +13,6 @@ import { usageService } from '@/lib/supabase/usage';
 import { apiClient } from '@/lib/client/api';
 import { track } from '@/lib/analytics';
 
-const EXAMPLE_PROMPTS = [
-  'A cyberpunk samurai with glowing neon katana and chrome implants',
-  'An ethereal forest spirit with antlers made of moonlight',
-  'A steampunk airship captain with brass goggles and mechanical arm',
-  'A cosmic being made of galaxies and stardust',
-  'A post-apocalyptic survivor with makeshift armor and a friendly robot companion',
-];
-
 export default function CreatePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -115,10 +107,6 @@ export default function CreatePage() {
     }
   };
 
-  const useExamplePrompt = (examplePrompt: string) => {
-    setPrompt(examplePrompt);
-  };
-
   return (
     <div className="max-w-4xl mx-auto px-6 py-8">
       {/* Header */}
@@ -183,15 +171,11 @@ export default function CreatePage() {
         className="max-w-2xl mx-auto"
       >
         <div className="glass rounded-2xl p-8">
-          {/* Prompt textarea with preset templates button */}
+          {/* Prompt textarea */}
           <div className="relative mb-6">
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-slate-400">Your Avatar Description</label>
-              <PresetTemplates
-                onSelectTemplate={(templatePrompt) => setPrompt(templatePrompt)}
-                disabled={isGenerating}
-              />
-            </div>
+            <label className="block text-sm font-medium text-slate-400 mb-2">
+              Your Avatar Description
+            </label>
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
@@ -229,22 +213,13 @@ export default function CreatePage() {
           </p>
         </div>
 
-        {/* Example prompts */}
-        <div className="mt-8">
-          <h3 className="text-sm font-medium text-slate-400 mb-4 text-center">
-            Need inspiration? Try one of these:
-          </h3>
-          <div className="flex flex-wrap gap-2 justify-center">
-            {EXAMPLE_PROMPTS.map((examplePrompt, i) => (
-              <button
-                key={i}
-                onClick={() => useExamplePrompt(examplePrompt)}
-                className="px-3 py-1.5 text-xs bg-surface-100 border border-white/[0.06] rounded-full text-slate-400 hover:bg-surface-200 hover:text-white hover:border-white/[0.12] transition-all"
-              >
-                {examplePrompt.slice(0, 40)}...
-              </button>
-            ))}
-          </div>
+        {/* Preset Templates - Inline */}
+        <div className="mt-6">
+          <PresetTemplates
+            onSelectTemplate={(templatePrompt) => setPrompt(templatePrompt)}
+            disabled={isGenerating}
+            variant="expanded"
+          />
         </div>
       </motion.div>
 
