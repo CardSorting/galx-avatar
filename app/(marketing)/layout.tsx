@@ -1,196 +1,97 @@
 'use client';
 
 import Link from 'next/link';
-import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
 import { useState, useEffect } from 'react';
-import { AnimatedBeeLogo } from '@/components/ui/SVGComponents';
 
-// Animated logo bee icon
-function AnimatedLogo() {
+// Simple logo component
+function Logo() {
   return (
-    <motion.div 
-      className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-gold-400/20 via-amber-500/20 to-orange-500/20 backdrop-blur-sm border border-gold/30 flex items-center justify-center shadow-lg shadow-gold/20"
-      whileHover={{ scale: 1.05, rotate: 5 }}
-      whileTap={{ scale: 0.95 }}
-    >
-      {/* Inner glow */}
-      <div className="absolute inset-0 rounded-xl bg-gradient-to-t from-black/30 to-white/10" />
-      {/* Outer glow on hover */}
-      <motion.div 
-        className="absolute -inset-1 rounded-xl bg-gradient-to-br from-gold-400 to-orange-500 blur-xl opacity-0 group-hover:opacity-50 transition-opacity duration-500"
-      />
-      {/* Animated bee SVG */}
-      <div className="relative z-10">
-        <AnimatedBeeLogo className="w-8 h-8" />
-      </div>
-    </motion.div>
+    <div className="w-11 h-11 rounded-xl bg-gold flex items-center justify-center">
+      <span className="text-xl">🐝</span>
+    </div>
   );
 }
 
-// Magnetic nav link with hover effect
+// Simple nav link
 function NavLink({ href, label }: { href: string; label: string }) {
   return (
     <Link 
       href={href} 
-      className="relative px-4 py-2.5 text-sm font-medium text-slate-300 hover:text-white transition-all group rounded-lg"
+      className="px-4 py-2 text-sm font-medium text-slate-300 hover:text-white transition-colors"
     >
-      <span className="relative z-10 flex items-center gap-2">
-        {label}
-        <motion.svg 
-          className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity"
-          fill="none" 
-          viewBox="0 0 24 24" 
-          stroke="currentColor"
-          strokeWidth={2.5}
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-        </motion.svg>
-      </span>
-      {/* Background glow on hover */}
-      <motion.div 
-        className="absolute inset-0 bg-gradient-to-r from-gold/10 via-gold/5 to-transparent rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        whileHover={{ scale: 1.05 }}
-      />
-      {/* Animated underline */}
-      <motion.div 
-        className="absolute bottom-0 left-1/2 -translate-x-1/2 h-0.5 bg-gradient-to-r from-transparent via-gold to-transparent rounded-full"
-        initial={{ width: 0 }}
-        whileHover={{ width: "80%" }}
-        transition={{ duration: 0.3 }}
-      />
-      {/* Shimmer effect */}
-      <motion.div
-        className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-lg"
-        initial={{ x: "-100%" }}
-        whileHover={{ x: "100%" }}
-        transition={{ duration: 0.6, ease: "easeInOut" }}
-      />
+      {label}
     </Link>
   );
 }
 
 // Mobile menu
 function MobileMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  if (!isOpen) return null;
+
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
-          />
-          
-          {/* Menu */}
-          <motion.div
-            initial={{ opacity: 0, x: '100%' }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: '100%' }}
-            transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-            className="fixed top-0 right-0 bottom-0 w-72 bg-surface-50/95 backdrop-blur-2xl border-l border-white/10 z-50 lg:hidden shadow-2xl"
+    <>
+      <div
+        onClick={onClose}
+        className="fixed inset-0 bg-black/80 z-40 lg:hidden"
+      />
+      
+      <div className="fixed top-0 right-0 bottom-0 w-72 bg-surface border-l border-white/10 z-50 lg:hidden">
+        <div className="p-6 relative">
+          <button 
+            onClick={onClose} 
+            className="absolute top-6 right-6 text-slate-400 hover:text-white p-2"
           >
-            {/* Background decoration */}
-            <div className="absolute inset-0 opacity-5 pointer-events-none">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-gold to-orange-500 rounded-full blur-3xl" />
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+          
+          <div className="flex items-center gap-3 mb-8 mt-4">
+            <Logo />
+            <div className="flex flex-col">
+              <span className="font-display font-bold text-lg text-white">
+                Dream<span className="text-gold">Bees</span>
+              </span>
+              <span className="text-xs text-slate-500 uppercase">Art Studio</span>
             </div>
-            
-            <div className="p-6 relative">
-              <motion.button 
-                onClick={onClose} 
-                className="absolute top-6 right-6 text-slate-400 hover:text-white transition-colors p-2 rounded-lg hover:bg-white/5"
-                whileHover={{ scale: 1.1, rotate: 90 }}
-                whileTap={{ scale: 0.9 }}
+          </div>
+          
+          <nav className="mt-8 space-y-2">
+            {[
+              { label: 'Explore', href: '/explore' },
+              { label: 'Pricing', href: '/pricing' },
+              { label: 'Docs', href: 'https://docs.dreambeesart.com' },
+            ].map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                onClick={onClose}
+                className="block px-4 py-3 text-slate-300 hover:text-white hover:bg-surface-50 rounded-lg transition-colors"
               >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </motion.button>
-              
-              {/* Logo in menu */}
-              <div className="flex items-center gap-3 mb-8 mt-4">
-                <AnimatedLogo />
-                <div className="flex flex-col">
-                  <span className="font-display font-bold text-lg text-white leading-none">
-                    Dream<span className="gradient-text-gold">Bees</span>
-                  </span>
-                  <span className="text-[10px] text-slate-500 tracking-widest uppercase">Art Studio</span>
-                </div>
-              </div>
-              
-              <nav className="mt-8 space-y-2">
-                {[
-                  { label: 'Explore', href: '/explore', icon: '🌍' },
-                  { label: 'Pricing', href: '/pricing', icon: '💎' },
-                  { label: 'Docs', href: 'https://docs.dreambeesart.com', icon: '📚' },
-                ].map((item, i) => (
-                  <motion.div
-                    key={item.label}
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.1 }}
-                  >
-                    <Link
-                      href={item.href}
-                      onClick={onClose}
-                      className="flex items-center gap-3 px-4 py-3 text-slate-300 hover:text-white hover:bg-gradient-to-r hover:from-gold/10 hover:to-violet/10 rounded-xl transition-all group border border-transparent hover:border-gold/20"
-                    >
-                      <span className="text-xl group-hover:scale-110 transition-transform">{item.icon}</span>
-                      <span className="font-medium">{item.label}</span>
-                      <motion.svg 
-                        className="w-4 h-4 ml-auto opacity-0 group-hover:opacity-100 transition-opacity"
-                        fill="none" 
-                        viewBox="0 0 24 24" 
-                        stroke="currentColor"
-                      >
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </motion.svg>
-                    </Link>
-                  </motion.div>
-                ))}
-              </nav>
-              
-              <div className="mt-8 space-y-3">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.3 }}
-                >
-                  <Link
-                    href="/login"
-                    onClick={onClose}
-                    className="block w-full py-3 text-center text-slate-300 hover:text-white border border-white/10 hover:border-gold/30 rounded-xl transition-all hover:bg-white/5"
-                  >
-                    Sign In
-                  </Link>
-                </motion.div>
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.4 }}
-                >
-                  <Link
-                    href="/signup"
-                    onClick={onClose}
-                    className="relative block w-full py-3 text-center font-semibold bg-gradient-to-r from-gold-400 via-amber-500 to-orange-500 text-black rounded-xl overflow-hidden group"
-                  >
-                    <motion.div
-                      className="absolute inset-0 bg-gradient-to-r from-gold-300 via-amber-400 to-orange-400"
-                      initial={{ x: '-100%' }}
-                      whileHover={{ x: '100%' }}
-                      transition={{ duration: 0.5 }}
-                    />
-                    <span className="relative">Get Started Free</span>
-                  </Link>
-                </motion.div>
-              </div>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          
+          <div className="mt-8 space-y-3">
+            <Link
+              href="/login"
+              onClick={onClose}
+              className="block w-full py-3 text-center text-slate-300 hover:text-white border border-white/10 rounded-lg transition-colors hover:border-white/20"
+            >
+              Sign In
+            </Link>
+            <Link
+              href="/signup"
+              onClick={onClose}
+              className="block w-full py-3 text-center font-semibold bg-gold text-black rounded-lg hover:bg-gold/90 transition-colors"
+            >
+              Get Started Free
+            </Link>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -199,196 +100,60 @@ export default function MarketingLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { scrollY } = useScroll();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hasScrolled, setHasScrolled] = useState(false);
   
-  // Transform values for header
-  const headerBg = useTransform(
-    scrollY, 
-    [0, 100], 
-    ['rgba(5, 5, 8, 0)', 'rgba(5, 5, 8, 0.85)']
-  );
-  const headerBlur = useTransform(scrollY, [0, 100], [0, 20]);
-  const headerBorder = useTransform(
-    scrollY, 
-    [0, 100], 
-    ['rgba(255, 215, 0, 0)', 'rgba(255, 215, 0, 0.1)']
-  );
-
   useEffect(() => {
-    const unsubscribe = scrollY.on('change', (latest) => {
-      setHasScrolled(latest > 50);
-    });
-    return () => unsubscribe();
-  }, [scrollY]);
+    const handleScroll = () => {
+      setHasScrolled(window.scrollY > 50);
+    };
+    
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-surface">
-      {/* Premium Navigation */}
-      <motion.header 
-        className="fixed top-0 inset-x-0 z-50"
-        style={{ 
-          backgroundColor: headerBg,
-          backdropFilter: `blur(${headerBlur}px)`,
-          borderBottom: '1px solid',
-          borderColor: headerBorder,
-        }}
+      {/* Navigation */}
+      <header 
+        className={`fixed top-0 inset-x-0 z-50 transition-colors ${
+          hasScrolled ? 'bg-surface/95 border-b border-white/10' : 'bg-surface'
+        }`}
       >
-        {/* Animated top gradient line */}
-        <motion.div 
-          className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-gold/50 to-transparent"
-          initial={{ opacity: 0, scaleX: 0 }}
-          animate={{ 
-            opacity: hasScrolled ? 1 : 0,
-            scaleX: hasScrolled ? 1 : 0,
-          }}
-          transition={{ duration: 0.5 }}
-        />
-        
-        {/* Subtle background pattern */}
-        <div className="absolute inset-0 opacity-[0.02] pointer-events-none">
-          <div 
-            className="absolute inset-0"
-            style={{
-              backgroundImage: `
-                linear-gradient(90deg, transparent 0%, rgba(255, 215, 0, 0.1) 50%, transparent 100%),
-                repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255, 215, 0, 0.03) 2px, rgba(255, 215, 0, 0.03) 4px)
-              `,
-            }}
-          />
-        </div>
-        
-        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between relative">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-3 group relative">
-            <AnimatedLogo />
+          <Link href="/" className="flex items-center gap-3">
+            <Logo />
             <div className="flex flex-col">
-              <motion.span 
-                className="font-display font-bold text-xl text-white leading-none"
-                whileHover={{ x: 2 }}
-                transition={{ type: "spring", stiffness: 400 }}
-              >
-                Dream<span className="gradient-text-gold">Bees</span>
-              </motion.span>
-              <motion.span 
-                className="text-[10px] text-slate-500 tracking-widest uppercase"
-                initial={{ opacity: 0.7 }}
-                whileHover={{ opacity: 1, color: "#FFD700" }}
-              >
-                Art Studio
-              </motion.span>
+              <span className="font-display font-bold text-lg text-white">
+                Dream<span className="text-gold">Bees</span>
+              </span>
+              <span className="text-xs text-slate-500 uppercase">Art Studio</span>
             </div>
-            {/* Hover glow effect */}
-            <motion.div
-              className="absolute -inset-2 bg-gradient-to-r from-gold/20 to-orange-500/20 rounded-xl blur-xl opacity-0 group-hover:opacity-50 transition-opacity duration-500 -z-10"
-            />
           </Link>
 
           {/* Desktop Nav links */}
-          <nav className="hidden lg:flex items-center gap-2">
+          <nav className="hidden lg:flex items-center gap-6">
             <NavLink href="/explore" label="Explore" />
             <NavLink href="/pricing" label="Pricing" />
             <NavLink href="https://docs.dreambeesart.com" label="Docs" />
             
-            {/* Decorative divider */}
-            <div className="h-6 w-px bg-gradient-to-b from-transparent via-white/10 to-transparent mx-2" />
+            <div className="h-6 w-px bg-white/10 mx-2" />
             
-            {/* AI Badge */}
-            <motion.div
-              className="hidden xl:flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-gold/10 to-violet/10 border border-gold/20 rounded-lg backdrop-blur-sm"
-              whileHover={{ scale: 1.05 }}
+            <Link
+              href="/login"
+              className="px-5 py-2 text-sm font-medium text-slate-300 hover:text-white transition-colors"
             >
-              <div className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-gold opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-gold" />
-              </div>
-              <span className="text-xs font-medium text-slate-300">AI Powered</span>
-            </motion.div>
+              Sign In
+            </Link>
+            
+            <Link
+              href="/signup"
+              className="px-6 py-2 text-sm font-semibold bg-gold text-black rounded-lg hover:bg-gold/90 transition-colors"
+            >
+              Get Started
+            </Link>
           </nav>
-
-          {/* Auth buttons */}
-          <div className="hidden lg:flex items-center gap-3">
-            <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-              <Link
-                href="/login"
-                className="relative px-5 py-2.5 text-sm font-medium text-slate-300 hover:text-white transition-colors group rounded-lg"
-              >
-                <motion.div
-                  className="absolute inset-0 bg-white/5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                />
-                <span className="relative">Sign In</span>
-              </Link>
-            </motion.div>
-            
-            <motion.div 
-              whileHover={{ scale: 1.05 }} 
-              whileTap={{ scale: 0.95 }}
-              className="relative"
-            >
-              {/* Outer glow */}
-              <motion.div
-                className="absolute -inset-1 bg-gradient-to-r from-gold-400 via-amber-500 to-orange-500 rounded-xl blur-md opacity-50 group-hover:opacity-75 transition-opacity"
-                animate={{
-                  opacity: [0.5, 0.7, 0.5],
-                }}
-                transition={{
-                  duration: 2,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-              />
-              
-              <Link
-                href="/signup"
-                className="relative px-6 py-2.5 text-sm font-semibold rounded-xl overflow-hidden group"
-              >
-                {/* Gradient background */}
-                <div className="absolute inset-0 bg-gradient-to-r from-gold-400 via-amber-500 to-orange-500" />
-                {/* Animated gradient */}
-                <motion.div
-                  className="absolute inset-0 bg-gradient-to-r from-gold-300 via-amber-400 to-orange-400"
-                  animate={{
-                    opacity: [0, 1, 0],
-                  }}
-                  transition={{
-                    duration: 3,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                />
-                {/* Shimmer effect */}
-                <motion.div
-                  className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent"
-                  animate={{
-                    x: ['-100%', '100%'],
-                  }}
-                  transition={{
-                    duration: 2,
-                    repeat: Infinity,
-                    repeatDelay: 1,
-                    ease: "easeInOut",
-                  }}
-                />
-                {/* Hover overlay */}
-                <div className="absolute inset-0 bg-gradient-to-r from-gold-300 via-amber-400 to-orange-400 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                <span className="relative text-black flex items-center gap-2 font-bold">
-                  Get Started
-                  <motion.svg 
-                    className="w-4 h-4" 
-                    viewBox="0 0 24 24" 
-                    fill="none" 
-                    stroke="currentColor" 
-                    strokeWidth={2.5}
-                    animate={{ x: [0, 4, 0] }}
-                    transition={{ duration: 1.5, repeat: Infinity }}
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                  </motion.svg>
-                </span>
-              </Link>
-            </motion.div>
-          </div>
 
           {/* Mobile menu button */}
           <button 
@@ -400,38 +165,32 @@ export default function MarketingLayout({
             </svg>
           </button>
         </div>
-      </motion.header>
+      </header>
 
       {/* Mobile Menu */}
       <MobileMenu isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
 
       {/* Main content */}
-      <main className="flex-1">
+      <main className="flex-1 pt-16">
         {children}
       </main>
 
-      {/* Premium Footer */}
-      <footer className="relative border-t border-white/[0.04] bg-surface overflow-hidden">
-        {/* Background decorations */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute bottom-0 left-1/4 w-[600px] h-[600px] bg-gold/[0.02] rounded-full blur-[100px]" />
-          <div className="absolute bottom-0 right-1/4 w-[400px] h-[400px] bg-violet/[0.02] rounded-full blur-[80px]" />
-        </div>
-        
-        <div className="max-w-7xl mx-auto px-6 py-20 relative">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-8 lg:gap-12">
+      {/* Footer */}
+      <footer className="border-t border-white/10 bg-surface">
+        <div className="max-w-7xl mx-auto px-6 py-12">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-8">
             {/* Brand */}
             <div className="col-span-2">
-              <Link href="/" className="flex items-center gap-3 mb-6 group">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-gold-400 via-amber-500 to-orange-500 flex items-center justify-center shadow-lg shadow-gold/20 group-hover:shadow-gold/40 transition-shadow">
-                  <span className="text-xl">🐝</span>
+              <Link href="/" className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-lg bg-gold flex items-center justify-center">
+                  <span className="text-lg">🐝</span>
                 </div>
                 <div>
-                  <span className="font-display font-bold text-xl text-white block">DreamBeesArt</span>
+                  <span className="font-display font-bold text-lg text-white block">DreamBeesArt</span>
                   <span className="text-xs text-slate-500">AI Avatar Creation</span>
                 </div>
               </Link>
-              <p className="text-slate-400 mb-8 max-w-xs leading-relaxed">
+              <p className="text-slate-400 mb-6 max-w-xs text-sm">
                 Transform imagination into stunning AI avatars. Join the hive of creators shaping the future of digital identity.
               </p>
               
@@ -454,27 +213,22 @@ export default function MarketingLayout({
                     label: 'GitHub'
                   },
                 ].map((social, i) => (
-                  <motion.a 
+                  <a 
                     key={i}
                     href={social.href}
                     aria-label={social.label}
-                    className="w-10 h-10 rounded-lg bg-white/[0.03] border border-white/[0.06] flex items-center justify-center text-slate-400 hover:text-gold hover:border-gold/30 hover:bg-gold/5 transition-all"
-                    whileHover={{ scale: 1.05, y: -2 }}
-                    whileTap={{ scale: 0.95 }}
+                    className="w-9 h-9 rounded-lg bg-surface-50 border border-white/10 flex items-center justify-center text-slate-400 hover:text-gold hover:border-gold/30 transition-colors"
                   >
-                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">{social.icon}</svg>
-                  </motion.a>
+                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">{social.icon}</svg>
+                  </a>
                 ))}
               </div>
             </div>
 
             {/* Product */}
             <div>
-              <h4 className="font-semibold text-white mb-5 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-gold" />
-                Product
-              </h4>
-              <ul className="space-y-3">
+              <h4 className="font-semibold text-white mb-4">Product</h4>
+              <ul className="space-y-2">
                 {['Explore', 'Create', 'Pricing', 'Roadmap'].map((item) => (
                   <li key={item}>
                     <Link href={`/${item.toLowerCase()}`} className="text-sm text-slate-400 hover:text-gold transition-colors">
@@ -487,14 +241,11 @@ export default function MarketingLayout({
 
             {/* Resources */}
             <div>
-              <h4 className="font-semibold text-white mb-5 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-                Resources
-              </h4>
-              <ul className="space-y-3">
+              <h4 className="font-semibold text-white mb-4">Resources</h4>
+              <ul className="space-y-2">
                 {['Documentation', 'API Reference', 'Blog', 'Community'].map((item) => (
                   <li key={item}>
-                    <Link href={`/${item.toLowerCase().replace(' ', '-')}`} className="text-sm text-slate-400 hover:text-accent transition-colors">
+                    <Link href={`/${item.toLowerCase().replace(' ', '-')}`} className="text-sm text-slate-400 hover:text-gold transition-colors">
                       {item}
                     </Link>
                   </li>
@@ -504,14 +255,11 @@ export default function MarketingLayout({
 
             {/* Company */}
             <div>
-              <h4 className="font-semibold text-white mb-5 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-violet" />
-                Company
-              </h4>
-              <ul className="space-y-3">
+              <h4 className="font-semibold text-white mb-4">Company</h4>
+              <ul className="space-y-2">
                 {['About', 'Privacy', 'Terms', 'Contact'].map((item) => (
                   <li key={item}>
-                    <Link href={`/${item.toLowerCase()}`} className="text-sm text-slate-400 hover:text-violet transition-colors">
+                    <Link href={`/${item.toLowerCase()}`} className="text-sm text-slate-400 hover:text-gold transition-colors">
                       {item}
                     </Link>
                   </li>
@@ -521,32 +269,13 @@ export default function MarketingLayout({
           </div>
 
           {/* Divider */}
-          <div className="mt-16 mb-8 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+          <div className="mt-8 mb-6 h-px bg-white/10" />
 
           {/* Bottom bar */}
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <p className="text-sm text-slate-500">
-                © {new Date().getFullYear()} DreamBeesArt. All rights reserved.
-              </p>
-              <span className="hidden md:inline-block w-1 h-1 rounded-full bg-slate-700" />
-              <p className="hidden md:block text-sm text-slate-500">
-                Made with 🐝 for creators worldwide
-              </p>
-            </div>
-            
-            {/* Status indicator */}
-            <motion.div 
-              className="flex items-center gap-2 px-4 py-2 bg-emerald-500/10 border border-emerald-500/20 rounded-full"
-              animate={{ scale: [1, 1.02, 1] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            >
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-              </span>
-              <span className="text-xs text-emerald-400 font-medium">All systems operational</span>
-            </motion.div>
+            <p className="text-sm text-slate-500">
+              © {new Date().getFullYear()} DreamBeesArt. All rights reserved.
+            </p>
           </div>
         </div>
       </footer>
