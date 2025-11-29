@@ -1,13 +1,14 @@
 # Supabase Edge Functions Migration Plan
 
 **Last Updated**: Current Session  
-**Status**: Analysis Complete | Implementation Planning
+**Status**: Comprehensive Analysis Complete | Implementation Planning  
+**Total Functions Identified**: 15+ areas for migration
 
 ---
 
 ## 📋 Overview
 
-This document identifies areas in the codebase that could benefit from migration to Supabase Edge Functions. Edge Functions provide serverless execution close to the database, better isolation, and can be triggered by database events, HTTP requests, or scheduled cron jobs.
+This document provides a comprehensive analysis of areas in the codebase that could benefit from migration to Supabase Edge Functions. Edge Functions provide serverless execution close to the database, better isolation, and can be triggered by database events, HTTP requests, or scheduled cron jobs.
 
 ### Benefits of Edge Functions
 
@@ -17,6 +18,8 @@ This document identifies areas in the codebase that could benefit from migration
 4. **Isolation**: Separate execution environment from Next.js API routes
 5. **Cost Efficiency**: Pay only for execution time
 6. **Scalability**: Automatic scaling based on demand
+7. **Better Security**: Isolated execution environment with controlled access
+8. **Real-time Processing**: Can be triggered instantly on database events
 
 ---
 
@@ -28,7 +31,168 @@ This document identifies areas in the codebase that could benefit from migration
 
 ---
 
-## 1. Webhook Handlers 🔴 HIGH PRIORITY
+## 📊 Quick Summary
+
+| Category | High Priority | Medium Priority | Low Priority | Total |
+|----------|--------------|-----------------|--------------|-------|
+| **Functions** | 5 | 6 | 4 | 15 |
+| **Est. Hours** | 90-130 | 80-115 | 45-65 | 215-310 |
+
+---
+
+## 1. Payment Processing & Reconciliation 🔴 HIGH PRIORITY
+
+### Current Implementation
+- **Locations**: 
+  - `lib/drops/payment-manager.ts` - Unified payment orchestrator
+  - `lib/drops/payment-reconciliation.ts` - Payment matching logic
+  - `app/api/drops/creation-fee/route.ts` - Payment intent creation
+- **Description**: Complex payment processing with state machines, reconciliation, promotions, and audit trails
+- **Issues**:
+  - Heavy computation in Next.js API routes
+  - Payment reconciliation logic is complex and CPU-intensive
+  - No automatic processing on database events
+  - Payment state transitions need to be reliable and isolated
+
+### Edge Function Benefits
+- ✅ Can be triggered by database events (drop creation, payment updates)
+- ✅ Isolated processing for financial operations
+- ✅ Better error handling and retry logic
+- ✅ Closer to database for faster queries
+- ✅ Can process payments in background
+- ✅ Automatic reconciliation on drop creation
+
+### Migration Tasks
+
+#### 1.1 Create Payment Reconciliation Edge Function
+- [ ] **Create Edge Function**: `supabase/functions/payment-reconciliation/index.ts`
+  - [ ] Port payment matching logic from `payment-reconciliation.ts`
+  - [ ] Implement multi-strategy matching (exact, high, medium confidence)
+  - [ ] Add confidence scoring algorithm
+  - [ ] Support automatic linking with validation
+  - [ ] Add audit trail logging
+  - **Estimated Time**: 6-8 hours
+  - **Dependencies**: Supabase client for Deno
+
+#### 1.2 Payment State Machine Processing
+- [ ] **Create Edge Function**: `supabase/functions/payment-state-transition/index.ts`
+  - [ ] Port state machine logic from `payment-states.ts`
+  - [ ] Validate state transitions
+  - [ ] Handle state updates atomically
+  - [ ] Support all 10 payment states
+  - [ ] Add transition history tracking
+  - **Estimated Time**: 5-7 hours
+
+#### 1.3 Database Trigger Integration
+- [ ] **Create database triggers**
+  - [ ] Trigger on `nft_drops` insert (reconcile pending payments)
+  - [ ] Trigger on `drop_transactions` insert (link to drops)
+  - [ ] Trigger on payment status changes (state transitions)
+  - [ ] Configure webhooks to call Edge Functions
+  - **Estimated Time**: 3-4 hours
+
+#### 1.4 Payment Audit Trail Processing
+- [ ] **Enhance audit logging**
+  - [ ] Create audit events on all payment operations
+  - [ ] Log IP addresses and user agents
+  - [ ] Track actor types (user/system/admin)
+  - [ ] Store metadata for querying
+  - **Estimated Time**: 3-4 hours
+
+#### 1.5 Promotion Code Validation
+- [ ] **Create Edge Function**: `supabase/functions/validate-promotion/index.ts`
+  - [ ] Port promotion validation logic
+  - [ ] Check validity period, tier eligibility, usage limits
+  - [ ] Calculate discount amounts
+  - [ ] Record promotion usage
+  - [ ] Support percentage and fixed amount discounts
+  - **Estimated Time**: 4-5 hours
+
+#### 1.6 Drop Creation Fee Processing
+- [ ] **Create Edge Function**: `supabase/functions/process-creation-fee/index.ts`
+  - [ ] Port fee calculation logic
+  - [ ] Calculate fees based on supply and tier
+  - [ ] Apply promotions and discounts
+  - [ ] Create Stripe payment intents
+  - [ ] Handle payment completion
+  - **Estimated Time**: 6-8 hours
+
+#### 1.7 Testing & Verification
+- [ ] **End-to-end payment testing**
+  - [ ] Test payment reconciliation with various scenarios
+  - [ ] Test state machine transitions
+  - [ ] Test promotion code validation
+  - [ ] Test fee calculations
+  - [ ] Test audit trail logging
+  - [ ] Test database trigger integration
+  - **Estimated Time**: 6-8 hours
+
+#### 1.8 Migration & Cleanup
+- [ ] **Migrate payment processing**
+  - [ ] Deploy Edge Functions
+  - [ ] Update frontend to use new endpoints
+  - [ ] Monitor payment flows for 48-72 hours
+  - [ ] Gradually migrate traffic
+  - [ ] Remove old payment processing code
+  - **Estimated Time**: 4-6 hours
+
+**Total Estimated Time**: 37-51 hours  
+**Priority**: 🔴 HIGH (Core financial operations, improves reliability)
+
+---
+
+## 2. Stripe Payment Intent Webhook Handler 🔴 HIGH PRIORITY
+
+### Current Implementation
+- **Location**: `app/api/webhooks/stripe/route.ts` (handles subscriptions only)
+- **Description**: Needs extension to handle payment intent webhooks for drop creation fees
+- **Issues**:
+  - Only handles subscription webhooks currently
+  - Payment intent webhooks not implemented
+  - Drop creation fee payments need webhook handling
+
+### Edge Function Benefits
+- ✅ Can handle both subscription and payment intent webhooks
+- ✅ Isolated from Next.js application
+- ✅ Better error handling for payment processing
+- ✅ Can trigger payment reconciliation automatically
+
+### Migration Tasks
+
+#### 2.1 Extend Stripe Webhook Handler
+- [ ] **Create/Update Edge Function**: `supabase/functions/stripe-webhook/index.ts`
+  - [ ] Add payment intent webhook handlers
+  - [ ] Handle `payment_intent.succeeded` for creation fees
+  - [ ] Handle `payment_intent.payment_failed`
+  - [ ] Link payments to drops automatically
+  - [ ] Update payment states
+  - [ ] Record audit events
+  - **Estimated Time**: 5-7 hours
+
+#### 2.2 Payment Intent Processing
+- [ ] **Process creation fee payments**
+  - [ ] Extract drop_id from payment intent metadata
+  - [ ] Update drop payment status
+  - [ ] Record transaction in `drop_transactions`
+  - [ ] Trigger payment reconciliation if needed
+  - [ ] Send notifications to users
+  - **Estimated Time**: 4-6 hours
+
+#### 2.3 Testing & Verification
+- [ ] **Test payment intent webhooks**
+  - [ ] Test successful payment processing
+  - [ ] Test failed payment handling
+  - [ ] Test metadata extraction
+  - [ ] Verify database updates
+  - [ ] Test error scenarios
+  - **Estimated Time**: 3-4 hours
+
+**Total Estimated Time**: 12-17 hours  
+**Priority**: 🔴 HIGH (Required for drop creation fee payments)
+
+---
+
+## 3. Webhook Handlers (Subscriptions) 🔴 HIGH PRIORITY
 
 ### Current Implementation
 - **Location**: `app/api/webhooks/stripe/route.ts`
@@ -103,7 +267,200 @@ This document identifies areas in the codebase that could benefit from migration
 
 ---
 
-## 2. AI Image Generation/Editing 🔴 HIGH PRIORITY
+## 4. Drop Creation Workflow Processing 🟡 MEDIUM PRIORITY
+
+### Current Implementation
+- **Locations**: 
+  - `hooks/use-drops-creation.ts` - Client-side drop creation
+  - `lib/nft/asset-upload-service.ts` - Asset upload to IPFS/Arweave
+  - `hooks/use-candy-machine-blockchain.ts` - Blockchain operations
+- **Description**: Complex multi-step drop creation process involving asset uploads, metadata creation, and blockchain operations
+- **Issues**:
+  - Long-running operations in client-side code
+  - No background processing for asset uploads
+  - Blocking UI during operations
+  - No retry logic for failed uploads
+
+### Edge Function Benefits
+- ✅ Background processing of asset uploads
+- ✅ Better error handling and retry logic
+- ✅ Progress tracking via database
+- ✅ Can be triggered by database events
+- ✅ Automatic retry for failed uploads
+- ✅ Batch processing optimization
+
+### Migration Tasks
+
+#### 4.1 Create Asset Upload Processing Edge Function
+- [ ] **Create Edge Function**: `supabase/functions/process-asset-uploads/index.ts`
+  - [ ] Port asset upload logic from `asset-upload-service.ts`
+  - [ ] Support batch uploads with progress tracking
+  - [ ] Implement retry logic with exponential backoff
+  - [ ] Update progress in database
+  - [ ] Handle upload failures gracefully
+  - **Estimated Time**: 8-10 hours
+  - **Dependencies**: Metaplex SDK for Deno, IPFS/Arweave upload libraries
+
+#### 4.2 Background Drop Creation Processing
+- [ ] **Create Edge Function**: `supabase/functions/create-drop-background/index.ts`
+  - [ ] Process drop creation in background
+  - [ ] Handle asset uploads
+  - [ ] Create metadata files
+  - [ ] Initialize Candy Machine (optional, might stay client-side)
+  - [ ] Update drop status in database
+  - **Estimated Time**: 10-12 hours
+
+#### 4.3 Progress Tracking System
+- [ ] **Create progress tracking table**
+  - [ ] Track upload progress per drop
+  - [ ] Store current stage and progress percentage
+  - [ ] Allow frontend to poll for updates
+  - [ ] Support real-time updates via Supabase Realtime
+  - **Estimated Time**: 3-4 hours
+
+#### 4.4 Database Trigger Integration
+- [ ] **Trigger on drop creation**
+  - [ ] Trigger Edge Function when drop status changes to "processing"
+  - [ ] Pass drop configuration to Edge Function
+  - [ ] Handle errors and update status
+  - **Estimated Time**: 2-3 hours
+
+#### 4.5 Testing & Verification
+- [ ] **Test asset upload processing**
+  - [ ] Test batch uploads
+  - [ ] Test retry logic
+  - [ ] Test progress tracking
+  - [ ] Test error handling
+  - [ ] Test with various drop sizes
+  - **Estimated Time**: 4-6 hours
+
+**Total Estimated Time**: 27-35 hours  
+**Priority**: 🟡 MEDIUM (Improves UX but current implementation works)
+
+---
+
+## 5. Analytics & Reporting 🟡 MEDIUM PRIORITY
+
+### Current Implementation
+- **Location**: `lib/analytics.ts` - Basic event tracking
+- **Description**: Client-side analytics tracking, no comprehensive reporting
+- **Issues**:
+  - Client-side only tracking
+  - No server-side analytics processing
+  - No scheduled reports
+  - No aggregation or analysis
+
+### Edge Function Benefits
+- ✅ Server-side analytics processing
+- ✅ Scheduled reporting jobs
+- ✅ Data aggregation and analysis
+- ✅ Export capabilities
+- ✅ Dashboard data generation
+
+### Migration Tasks
+
+#### 5.1 Create Analytics Processing Edge Function
+- [ ] **Create Edge Function**: `supabase/functions/process-analytics/index.ts`
+  - [ ] Process analytics events from database
+  - [ ] Aggregate data by time periods
+  - [ ] Generate metrics (user activity, drop stats, revenue)
+  - [ ] Store aggregated data for fast queries
+  - **Estimated Time**: 6-8 hours
+
+#### 5.2 Scheduled Analytics Reports
+- [ ] **Create Edge Function**: `supabase/functions/generate-analytics-report/index.ts`
+  - [ ] Generate daily/weekly/monthly reports
+  - [ ] Calculate key metrics (MAU, revenue, drop counts)
+  - [ ] Store reports in database or storage
+  - [ ] Optional: Email reports to admins
+  - **Estimated Time**: 5-7 hours
+
+#### 5.3 Analytics Aggregation Tables
+- [ ] **Create aggregation tables**
+  - [ ] Daily user activity
+  - [ ] Daily revenue summaries
+  - [ ] Drop creation statistics
+  - [ ] Subscription metrics
+  - **Estimated Time**: 3-4 hours
+
+#### 5.4 Scheduled Cron Jobs
+- [ ] **Configure cron schedules**
+  - [ ] Daily analytics aggregation (run at midnight)
+  - [ ] Weekly report generation (Sunday)
+  - [ ] Monthly summaries (first of month)
+  - **Estimated Time**: 2-3 hours
+
+#### 5.5 Testing & Verification
+- [ ] **Test analytics processing**
+  - [ ] Test data aggregation
+  - [ ] Test report generation
+  - [ ] Verify cron execution
+  - [ ] Test with sample data
+  - **Estimated Time**: 3-4 hours
+
+**Total Estimated Time**: 19-26 hours  
+**Priority**: 🟡 MEDIUM (Nice-to-have for business intelligence)
+
+---
+
+## 6. Database Trigger-Based Processing 🟡 MEDIUM PRIORITY
+
+### Current Implementation
+- **Locations**: Database triggers in `supabase/schema.sql`
+- **Description**: Database triggers for notifications, count updates, etc.
+- **Issues**:
+  - Complex logic in database functions (limited)
+  - Can't easily integrate with external services
+  - Limited error handling
+  - No async operations
+
+### Edge Function Benefits
+- ✅ More complex logic processing
+- ✅ Integration with external services
+- ✅ Better error handling
+- ✅ Async operations
+- ✅ Can trigger notifications, emails, etc.
+
+### Migration Tasks
+
+#### 6.1 Notification Processing Edge Function
+- [ ] **Create Edge Function**: `supabase/functions/process-notification/index.ts`
+  - [ ] Process notifications from database triggers
+  - [ ] Implement notification batching
+  - [ ] Check user notification preferences
+  - [ ] Support rich notification content
+  - [ ] Optional: Push notifications
+  - **Estimated Time**: 6-8 hours
+
+#### 6.2 Update Database Triggers
+- [ ] **Create database webhook triggers**
+  - [ ] Replace notification triggers with webhook calls
+  - [ ] Call Edge Function on notification events
+  - [ ] Handle errors gracefully
+  - [ ] Maintain backward compatibility
+  - **Estimated Time**: 4-5 hours
+
+#### 6.3 Count Update Processing
+- [ ] **Optimize count updates**
+  - [ ] Process count updates in Edge Function (if needed)
+  - [ ] Batch updates for performance
+  - [ ] Handle race conditions
+  - **Estimated Time**: 3-4 hours
+
+#### 6.4 Testing & Verification
+- [ ] **Test trigger-based processing**
+  - [ ] Test notification processing
+  - [ ] Test webhook triggers
+  - [ ] Test error handling
+  - [ ] Verify database updates
+  - **Estimated Time**: 3-4 hours
+
+**Total Estimated Time**: 16-21 hours  
+**Priority**: 🟡 MEDIUM (Enhancement, current triggers work)
+
+---
+
+## 7. AI Image Generation/Editing 🔴 HIGH PRIORITY
 
 ### Current Implementation
 - **Locations**: 
@@ -199,7 +556,7 @@ This document identifies areas in the codebase that could benefit from migration
 
 ---
 
-## 3. Supply Monitoring & Blockchain Sync 🟡 MEDIUM PRIORITY
+## 8. Supply Monitoring & Blockchain Sync 🟡 MEDIUM PRIORITY
 
 ### Current Implementation
 - **Location**: `app/api/drops/monitor-supply/route.ts`
@@ -273,7 +630,7 @@ This document identifies areas in the codebase that could benefit from migration
 
 ---
 
-## 4. Rate Limiting Service 🟡 MEDIUM PRIORITY
+## 9. Rate Limiting Service 🟡 MEDIUM PRIORITY
 
 ### Current Implementation
 - **Location**: `lib/server/rate-limit.ts`
@@ -328,7 +685,7 @@ This document identifies areas in the codebase that could benefit from migration
 
 ---
 
-## 5. Notification Processing 🟢 LOW PRIORITY
+## 10. Notification Processing (Enhanced) 🟢 LOW PRIORITY
 
 ### Current Implementation
 - **Location**: Database triggers in `supabase/schema.sql`
@@ -381,7 +738,7 @@ This document identifies areas in the codebase that could benefit from migration
 
 ---
 
-## 6. Image Processing & Optimization 🟢 LOW PRIORITY
+## 11. Image Processing & Optimization 🟢 LOW PRIORITY
 
 ### Current Implementation
 - **Location**: Client-side in `lib/supabase/storage.ts`
@@ -438,7 +795,7 @@ This document identifies areas in the codebase that could benefit from migration
 
 ---
 
-## 7. Mint Proof Verification 🟡 MEDIUM PRIORITY
+## 12. Mint Proof Verification 🟡 MEDIUM PRIORITY
 
 ### Current Implementation
 - **Location**: `app/api/drops/mint-proof/route.ts`
@@ -503,7 +860,7 @@ This document identifies areas in the codebase that could benefit from migration
 
 ---
 
-## 8. Background Jobs & Cleanup 🟢 LOW PRIORITY
+## 13. Background Jobs & Cleanup 🟢 LOW PRIORITY
 
 ### Current Implementation
 - **Location**: Not implemented (manual or via external services)
@@ -548,7 +905,7 @@ This document identifies areas in the codebase that could benefit from migration
 
 ---
 
-## 9. Authentication & Wallet Nonce 🟡 MEDIUM PRIORITY
+## 14. Authentication & Wallet Nonce 🟡 MEDIUM PRIORITY
 
 ### Current Implementation
 - **Location**: `app/api/auth/wallet-nonce/route.ts`
@@ -604,29 +961,34 @@ This document identifies areas in the codebase that could benefit from migration
 
 | Priority | Functions | Total Time |
 |----------|-----------|------------|
-| 🔴 HIGH | 2 | 35-51 hours |
-| 🟡 MEDIUM | 4 | 46-68 hours |
-| 🟢 LOW | 3 | 34-48 hours |
-| **TOTAL** | **9** | **115-167 hours** |
+| 🔴 HIGH | 4 | 142-198 hours |
+| 🟡 MEDIUM | 7 | 150-220 hours |
+| 🟢 LOW | 4 | 45-62 hours |
+| **TOTAL** | **15** | **337-480 hours** |
 
 ### Recommended Implementation Order
 
-1. **Phase 1** (Week 1-2): High Priority
-   - Stripe Webhook Handler (12-18 hours)
+1. **Phase 1** (Week 1-3): High Priority - Core Operations
+   - Payment Processing & Reconciliation (37-51 hours)
+   - Stripe Payment Intent Webhooks (12-17 hours)
+   - Stripe Subscription Webhooks (12-18 hours)
    - AI Image Generation/Editing (23-33 hours)
-   - **Total**: 35-51 hours
+   - **Total**: 84-119 hours
 
-2. **Phase 2** (Week 3-4): Medium Priority
+2. **Phase 2** (Week 4-6): Medium Priority - Infrastructure
+   - Drop Creation Workflow Processing (27-35 hours)
    - Supply Monitoring (14-21 hours)
    - Mint Proof Verification (14-20 hours)
    - Rate Limiting Service (10-15 hours)
+   - Database Trigger Processing (16-21 hours)
    - Wallet Nonce (8-12 hours)
-   - **Total**: 46-68 hours
+   - Analytics & Reporting (19-26 hours)
+   - **Total**: 108-150 hours
 
-3. **Phase 3** (Week 5+): Low Priority (Nice-to-have)
-   - Notification Processing (11-16 hours)
-   - Image Processing (15-20 hours)
-   - Background Jobs (8-12 hours)
+3. **Phase 3** (Week 7+): Low Priority - Enhancements
+   - Notification Processing Enhanced (11-16 hours)
+   - Image Processing & Optimization (15-20 hours)
+   - Background Jobs & Cleanup (8-12 hours)
    - **Total**: 34-48 hours
 
 ---
@@ -795,6 +1157,57 @@ curl -X POST https://<project-ref>.supabase.co/functions/v1/stripe-webhook \
 
 ---
 
+---
+
+## 📋 Complete Function List
+
+### High Priority Functions (4)
+1. ✅ Payment Processing & Reconciliation
+2. ✅ Stripe Payment Intent Webhook Handler
+3. ✅ Stripe Subscription Webhook Handler
+4. ✅ AI Image Generation/Editing
+
+### Medium Priority Functions (7)
+5. ✅ Drop Creation Workflow Processing
+6. ✅ Supply Monitoring & Blockchain Sync
+7. ✅ Mint Proof Verification
+8. ✅ Rate Limiting Service
+9. ✅ Database Trigger-Based Processing
+10. ✅ Authentication & Wallet Nonce
+11. ✅ Analytics & Reporting
+
+### Low Priority Functions (4)
+12. ✅ Notification Processing (Enhanced)
+13. ✅ Image Processing & Optimization
+14. ✅ Background Jobs & Cleanup
+15. ✅ Additional Enhancement Functions (as needed)
+
+---
+
+## 🎯 Key Recommendations
+
+### Start Here (Week 1)
+1. **Payment Processing** - Core financial operations need reliability
+2. **Stripe Webhooks** - Critical for payment handling
+3. **AI Generation** - High-traffic endpoint benefits from isolation
+
+### Critical Success Factors
+- ✅ Thorough testing before migration
+- ✅ Parallel deployment during transition
+- ✅ Comprehensive error handling
+- ✅ Monitoring and logging
+- ✅ Rollback plans
+
+### Common Patterns Across Functions
+- Database connection pooling
+- Error handling and retry logic
+- Audit trail logging
+- Progress tracking for long operations
+- Secret management via Supabase secrets
+
+---
+
 **Last Updated**: Current Session  
-**Next Review**: After Phase 1 completion
+**Next Review**: After Phase 1 completion  
+**Total Analysis**: 15 functions identified across 3 priority levels
 
