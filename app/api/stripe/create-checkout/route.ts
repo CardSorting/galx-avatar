@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { createClient } from '@/lib/supabase/server';
+import { validateCSRF } from '@/lib/server/csrf-validation';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: '2025-11-17.clover',
@@ -8,6 +9,12 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
 
 export async function POST(request: NextRequest) {
   try {
+    // CSRF protection: validate origin
+    const csrfError = validateCSRF(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
     const { priceId } = await request.json();
     
     if (!priceId) {

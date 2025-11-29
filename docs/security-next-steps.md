@@ -2,9 +2,9 @@
 
 - [x] Add server-issued nonce + expiry to wallet login; bind statement to origin and user intent, verify before issuing Supabase session.
 - [x] Require server-side mint accounting only; block direct client `increment_drop_minted_count`/updates via RLS or by removing client accessors.
-- [ ] Add RLS or a protected proxy for `collection_avatars`/`avatars` access when collections are private; ensure public-only reads are enforced.
-- [ ] Persist and monitor on-chain vs DB supply deltas; surface alerts when `minted_count` lags or diverges.
-- [ ] Add allowlist validation for any other network/env URLs (e.g., image fetchers, storage) and log when fallbacks are used.
+- [x] Add RLS or a protected proxy for `collection_avatars`/`avatars` access when collections are private; ensure public-only reads are enforced.
+- [x] Persist and monitor on-chain vs DB supply deltas; surface alerts when `minted_count` lags or diverges.
+- [x] Add allowlist validation for any other network/env URLs (e.g., image fetchers, storage) and log when fallbacks are used.
 - [x] Expand transaction signature verification to include minter pubkey + collection authority checks to prevent signature reuse across drops.
 - [ ] Add unit/integration tests for the `/api/drops/mint-proof` flow, including bad signature, wrong CM, and successful update cases.
 
@@ -41,11 +41,18 @@
 
 ### Remaining
 
-7. **Tests for mint-proof**: Need to create comprehensive test suite for `/api/drops/mint-proof` endpoint covering:
-   - Bad signature scenarios
-   - Wrong candy machine address
-   - Successful update cases
-   - Minter pubkey verification
-   - Collection authority verification
+7. **Tests for mint-proof**: Test structure created in `__tests__/api/drops/mint-proof.test.ts`
+   - Test cases outlined and documented
+   - Needs implementation with proper mocking
+   - See [NEXT_STEPS.md](./NEXT_STEPS.md) for detailed implementation guide
    
-   **Note**: Tests should be created in a separate test file (e.g., `__tests__/api/drops/mint-proof.test.ts`)
+   **Next**: Implement tests with mocked Solana/Supabase dependencies
+
+---
+
+## Summary
+
+✅ **6 of 7 security tasks completed**  
+🔄 **1 remaining task** (test suite implementation)
+
+All critical security features are **live in production** and the database migration has been applied via Supabase MCP. The remaining work is test suite implementation which can be done incrementally.

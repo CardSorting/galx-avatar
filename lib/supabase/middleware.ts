@@ -1,10 +1,46 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+/**
+ * Adds security headers to the response
+ */
+function addSecurityHeaders(response: NextResponse): NextResponse {
+  // Content Security Policy - adjust based on your needs
+  // Allow inline scripts/styles for Next.js (may need adjustment for production)
+  const csp = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-eval' 'unsafe-inline'", // unsafe-eval and unsafe-inline needed for Next.js
+    "style-src 'self' 'unsafe-inline'", // unsafe-inline needed for styled-components/Tailwind
+    "img-src 'self' data: https: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self' https://*.supabase.co https://*.supabase.io wss://*.supabase.co",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-src 'self' https://js.stripe.com",
+  ].join('; ');
+
+  response.headers.set('X-Content-Type-Options', 'nosniff');
+  response.headers.set('X-Frame-Options', 'DENY');
+  response.headers.set('X-XSS-Protection', '1; mode=block');
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  
+  // Content Security Policy - only in production to avoid breaking dev tools
+  if (process.env.NODE_ENV === 'production') {
+    response.headers.set('Content-Security-Policy', csp);
+  }
+
+  return response;
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   });
+
+  // Add security headers to the response
+  supabaseResponse = addSecurityHeaders(supabaseResponse);
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -75,12 +111,14 @@ export async function updateSession(request: NextRequest) {
   if (isProtectedRoute && !user) {
     const redirectUrl = new URL('/login', request.url);
     redirectUrl.searchParams.set('redirect', pathname);
-    return NextResponse.redirect(redirectUrl);
+    const redirectResponse = NextResponse.redirect(redirectUrl);
+    return addSecurityHeaders(redirectResponse);
   }
 
   // Redirect authenticated users from auth routes to dashboard
   if (isAuthRoute && user) {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+    const redirectResponse = NextResponse.redirect(new URL('/dashboard', request.url));
+    return addSecurityHeaders(redirectResponse);
   }
 
   return supabaseResponse;

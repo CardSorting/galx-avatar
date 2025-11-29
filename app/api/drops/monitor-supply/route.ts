@@ -1,14 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/server';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { fetchCandyMachineMintedCount } from '@/lib/candy-machine';
+import { validateCSRF } from '@/lib/server/csrf-validation';
 
 /**
  * Monitor on-chain vs DB supply deltas
  * This endpoint checks for discrepancies between on-chain minted count
  * and database minted_count for all active drops
+ * 
+ * Requires authentication - only authenticated users can access
  */
 export async function GET(request: NextRequest) {
   try {
+    // Authenticate user (this is an admin/monitoring endpoint)
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
     const admin = await createAdminClient();
     
     // Get all active drops with candy machine addresses
@@ -16,7 +30,7 @@ export async function GET(request: NextRequest) {
       .from('nft_drops' as any)
       .select('*')
       .eq('is_active', true)
-      .not('candy_machine_address', 'is', null) as Promise<{ data: any[]; error: any }>);
+      .not('candy_machine_address', 'is', null) as unknown as Promise<{ data: any[]; error: any }>);
 
     if (dropsError) {
       return NextResponse.json(
@@ -95,9 +109,27 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST endpoint to manually check a specific drop
+ * Requires authentication - only authenticated users can access
  */
 export async function POST(request: NextRequest) {
   try {
+    // CSRF protection: validate origin
+    const csrfError = validateCSRF(request);
+    if (csrfError) {
+      return csrfError;
+    }
+
+    // Authenticate user (this is an admin/monitoring endpoint)
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
     const { dropId } = await request.json();
 
     if (!dropId) {
@@ -112,7 +144,7 @@ export async function POST(request: NextRequest) {
       .from('nft_drops' as any)
       .select('*')
       .eq('id', dropId)
-      .single() as Promise<{ data: any; error: any }>);
+      .single() as unknown as Promise<{ data: any; error: any }>);
 
     if (dropError || !drop) {
       return NextResponse.json(

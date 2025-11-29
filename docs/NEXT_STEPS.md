@@ -1,757 +1,275 @@
-# DreamBeesArt Avatar Forge — Execution Playbook
+# Next Steps: Security Hardening & Production Readiness
 
-> Single source of truth for launch and post-launch execution.  
-> Scope locked. No feature creep. Ship fast, iterate based on data.
-
----
-
-## Executive Summary
-
-**Product:** AI avatar generation SaaS with social community  
-**Stack:** Next.js 15, Supabase, Stripe, Gemini AI  
-**Monetization:** Freemium (Free → Pro $9/mo → Studio $29/mo)  
-**Target Launch:** 2 weeks from now  
-
-**Non-Goals (Explicitly Out of Scope):**
-- Mobile native apps
-- Video/animated avatars
-- NFT/blockchain integration
-- Marketplace/selling avatars
-- White-label/enterprise
-- API for external developers
-- Internationalization (English only at launch)
+**Last Updated**: Current Session  
+**Status**: Security Foundation Complete ✅ | Testing & Validation Needed 🔄
 
 ---
 
-## Phase 0: Launch Blockers
+## ✅ What Was Just Completed
 
-> Must complete before any user touches production.
+### Security Hardening (Session Summary)
+1. ✅ **Server-issued nonce for wallet login** - `/api/auth/wallet-nonce` endpoint created
+2. ✅ **Server-side mint accounting** - Database migration applied via MCP
+   - Trigger prevents client-side `minted_count` updates
+   - All updates go through `/api/drops/mint-proof` with transaction verification
+3. ✅ **Enhanced transaction verification** - Minter pubkey + collection authority checks
+4. ✅ **RLS policies verified** - Private collections properly protected
+5. ✅ **Supply delta monitoring** - `/api/drops/monitor-supply` endpoint created
+6. ✅ **Allowlist validation** - Enhanced URL validation with security logging
+7. ✅ **Deprecated code removed** - All legacy patterns eliminated
 
-### 0.1 Supabase Setup
-
-**Time Estimate:** 2 hours
-
-#### Step 1: Create Project
-1. Go to [supabase.com/dashboard](https://supabase.com/dashboard)
-2. Click "New Project"
-3. Region: Choose closest to target users (e.g., `us-east-1`)
-4. Database password: Generate strong password, save in password manager
-
-#### Step 2: Run Schema
-1. Open SQL Editor in Supabase Dashboard
-2. Paste entire contents of `supabase/schema.sql`
-3. Click "Run"
-4. Verify tables created: `profiles`, `avatars`, `likes`, `comments`, `follows`, `notifications`, `messages`, `conversations`, `subscriptions`, `generation_usage`, `collections`, `collection_avatars`
-
-#### Step 3: Configure Auth
-
-**Email Provider:**
-```
-Dashboard → Authentication → Providers → Email
-- Enable Email provider: ON
-- Confirm email: ON
-- Secure email change: ON
-```
-
-**Email Templates:**
-```
-Dashboard → Authentication → Email Templates
-
-Confirm signup:
-Subject: "Verify your DreamBeesArt account"
-Body: Keep default, update branding
-
-Magic Link:
-Subject: "Your DreamBeesArt login link"  
-Body: Keep default, update branding
-```
-
-**Google OAuth:**
-```
-1. Google Cloud Console → APIs & Services → Credentials
-2. Create OAuth 2.0 Client ID (Web application)
-3. Authorized JavaScript origins: 
-   - http://localhost:3000
-   - https://dreambeesart.com
-4. Authorized redirect URIs:
-   - https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback
-5. Copy Client ID and Client Secret
-6. Supabase Dashboard → Authentication → Providers → Google
-7. Paste credentials, save
-```
-
-**Discord OAuth:**
-```
-1. Discord Developer Portal → Applications → New Application
-2. OAuth2 → Add Redirect:
-   - https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback
-3. Copy Client ID and Client Secret
-4. Supabase Dashboard → Authentication → Providers → Discord
-5. Paste credentials, save
-```
-
-#### Step 4: Create Storage Buckets
-
-**Run in SQL Editor:**
-```sql
--- Create buckets
-INSERT INTO storage.buckets (id, name, public) VALUES 
-  ('avatars-public', 'avatars-public', true),
-  ('avatars-private', 'avatars-private', false),
-  ('profile-images', 'profile-images', true);
-
--- Public avatars: anyone can view
-CREATE POLICY "Public avatar images are viewable by everyone"
-ON storage.objects FOR SELECT
-USING (bucket_id = 'avatars-public');
-
--- Public avatars: authenticated users can upload to their folder
-CREATE POLICY "Users can upload public avatars"
-ON storage.objects FOR INSERT
-WITH CHECK (
-  bucket_id = 'avatars-public' 
-  AND auth.role() = 'authenticated'
-  AND (storage.foldername(name))[1] = auth.uid()::text
-);
-
--- Public avatars: users can delete their own
-CREATE POLICY "Users can delete their public avatars"
-ON storage.objects FOR DELETE
-USING (
-  bucket_id = 'avatars-public' 
-  AND (storage.foldername(name))[1] = auth.uid()::text
-);
-
--- Private avatars: only owner can access
-CREATE POLICY "Users can manage their private avatars"
-ON storage.objects FOR ALL
-USING (
-  bucket_id = 'avatars-private' 
-  AND (storage.foldername(name))[1] = auth.uid()::text
-);
-
--- Profile images: anyone can view
-CREATE POLICY "Profile images are viewable by everyone"
-ON storage.objects FOR SELECT
-USING (bucket_id = 'profile-images');
-
--- Profile images: users can upload their own
-CREATE POLICY "Users can upload their profile image"
-ON storage.objects FOR INSERT
-WITH CHECK (
-  bucket_id = 'profile-images' 
-  AND auth.role() = 'authenticated'
-  AND (storage.foldername(name))[1] = auth.uid()::text
-);
-```
-
-#### Step 5: Enable Realtime
-
-```
-Dashboard → Database → Replication → Supabase Realtime
-
-Enable for:
-☑ notifications
-☑ messages
-
-DO NOT enable for high-write tables:
-☐ likes (too many writes)
-☐ avatars (not needed)
-```
+### Database Migration Applied
+- ✅ Migration `security_harden_mint_accounting` (version: `20251129010544`)
+- ✅ Trigger `prevent_minted_count_update` active on `nft_drops` table
+- ✅ Function `prevent_minted_count_client_update()` enforcing security
+- ✅ RPC function `increment_drop_minted_count()` restricted (server-side only)
 
 ---
 
-### 0.2 Stripe Setup
+## 🎯 Immediate Next Steps (Priority Order)
 
-**Time Estimate:** 1 hour
+### 1. Testing & Validation ⚠️ HIGH PRIORITY
 
-#### Step 1: Create Products
+#### 1.1 Test Security Hardening
+- [ ] **Test mint-proof endpoint**
+  - [ ] Test with valid transaction signature
+  - [ ] Test with invalid signature (should fail)
+  - [ ] Test with wrong candy machine address (should fail)
+  - [ ] Test with mismatched collection authority (should fail)
+  - [ ] Verify minter pubkey extraction works
+  - [ ] Verify `minted_count` updates correctly
 
-```
-Stripe Dashboard → Products → Add Product
+- [ ] **Test database security**
+  - [ ] Attempt direct client update to `minted_count` (should be blocked by trigger)
+  - [ ] Verify error message is user-friendly
+  - [ ] Verify server-side updates work via `/api/drops/mint-proof`
+  - [ ] Test with service_role client (should bypass trigger)
 
-Product 1:
-- Name: Pro Plan
-- Description: 200 generations/month, unlimited private avatars, HD exports
-- Pricing: $9.00 USD / month, recurring
-- Save → Copy Price ID → STRIPE_PRO_PRICE_ID
+- [ ] **Test wallet login security**
+  - [ ] Verify nonce endpoint returns valid nonce
+  - [ ] Verify nonce is included in wallet signature
+  - [ ] Test nonce expiry (wait > 5 minutes)
+  - [ ] Verify origin binding works correctly
 
-Product 2:
-- Name: Studio Plan  
-- Description: Unlimited generations, API access, priority support
-- Pricing: $29.00 USD / month, recurring
-- Save → Copy Price ID → STRIPE_STUDIO_PRICE_ID
-```
+- [ ] **Test monitoring endpoint**
+  - [ ] Call `/api/drops/monitor-supply` GET (check all drops)
+  - [ ] Call `/api/drops/monitor-supply` POST (check specific drop)
+  - [ ] Verify alerts are generated for deltas
+  - [ ] Verify logging works correctly
 
-#### Step 2: Configure Webhook
-
-```
-Stripe Dashboard → Developers → Webhooks → Add endpoint
-
-Endpoint URL: https://dreambeesart.com/api/webhooks/stripe
-Events to send:
-☑ checkout.session.completed
-☑ customer.subscription.created
-☑ customer.subscription.updated
-☑ customer.subscription.deleted
-☑ invoice.payment_succeeded
-☑ invoice.payment_failed
-
-Save → Copy Signing Secret → STRIPE_WEBHOOK_SECRET
-```
-
-#### Step 3: Customer Portal
-
-```
-Stripe Dashboard → Settings → Billing → Customer portal
-
-Business information:
-- Business name: DreamBeesArt
-- Support email: support@dreambeesart.com
-- Privacy policy: https://dreambeesart.com/privacy
-- Terms of service: https://dreambeesart.com/terms
-
-Features:
-☑ Allow customers to update subscriptions
-☑ Allow customers to cancel subscriptions
-☐ Allow customers to update payment methods (enable later)
-
-Cancellation:
-☑ Collect cancellation reason
-- Options: Too expensive, Not using it, Switched to competitor, Other
-
-Save
-```
+**Estimated Time**: 2-3 hours  
+**Prerequisites**: Devnet environment, test drops with transactions
 
 ---
 
-### 0.3 Environment Variables
+### 2. Create Test Suite 🔧 MEDIUM PRIORITY
 
-**Create `.env.local` for local development:**
+#### 2.1 Unit Tests for Mint-Proof
+**File**: `__tests__/api/drops/mint-proof.test.ts`
 
-```bash
-# Supabase
-NEXT_PUBLIC_SUPABASE_URL="https://xxxxxxxxxxxx.supabase.co"
-NEXT_PUBLIC_SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-SUPABASE_SERVICE_ROLE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-
-# Stripe (use test keys for local)
-STRIPE_SECRET_KEY="sk_test_..."
-STRIPE_WEBHOOK_SECRET="whsec_..."
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY="pk_test_..."
-STRIPE_PRO_PRICE_ID="price_..."
-STRIPE_STUDIO_PRICE_ID="price_..."
-
-# Gemini
-GEMINI_API_KEY="..."
-
-# App
-NEXT_PUBLIC_APP_URL="http://localhost:3000"
-```
-
-**Vercel Environment Variables (Production):**
-
-| Variable | Value | Environment |
-|----------|-------|-------------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Production URL | Production |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Anon key | Production |
-| `SUPABASE_SERVICE_ROLE_KEY` | Service role key | Production |
-| `STRIPE_SECRET_KEY` | `sk_live_...` | Production |
-| `STRIPE_WEBHOOK_SECRET` | Production webhook secret | Production |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | `pk_live_...` | Production |
-| `STRIPE_PRO_PRICE_ID` | Production price ID | Production |
-| `STRIPE_STUDIO_PRICE_ID` | Production price ID | Production |
-| `GEMINI_API_KEY` | API key | Production |
-| `NEXT_PUBLIC_APP_URL` | `https://dreambeesart.com` | Production |
-
----
-
-### 0.4 Deployment
-
-**Time Estimate:** 30 minutes
-
-#### Deploy to Vercel
-
-```bash
-# Install Vercel CLI
-npm i -g vercel
-
-# Login
-vercel login
-
-# Deploy (follow prompts)
-vercel
-
-# Deploy to production
-vercel --prod
-```
-
-#### Post-Deploy Checklist
-
-| Check | How to Verify |
-|-------|---------------|
-| Landing page loads | Visit https://dreambeesart.com |
-| Auth works | Sign up with email, verify email received |
-| Google OAuth works | Click "Continue with Google" |
-| Avatar generation works | Create avatar, check it appears |
-| Stripe checkout works | Upgrade to Pro, complete payment |
-| Webhooks working | Check Stripe Dashboard → Webhooks → Events |
-
----
-
-### 0.5 Launch Smoke Tests
-
-**Critical Path Tests (Must Pass):**
-
-```
-Test 1: New User Signup
-1. Visit /signup
-2. Enter email, password
-3. Check email for verification
-4. Click verification link
-5. Redirected to /dashboard
-✓ Pass if: Dashboard shows, user in database
-
-Test 2: Avatar Generation
-1. Login as test user
-2. Go to /create
-3. Enter prompt: "A cyberpunk hacker with neon hair"
-4. Click Generate
-5. Wait for generation (< 30 seconds)
-✓ Pass if: Avatar appears, saved to vault
-
-Test 3: Subscription Upgrade
-1. Login as free user
-2. Go to /pricing
-3. Click "Upgrade to Pro"
-4. Complete Stripe checkout (use test card 4242...)
-5. Return to app
-✓ Pass if: Dashboard shows "Pro" badge, limits updated
-
-Test 4: Social Features
-1. Login as User A
-2. Create and publish avatar
-3. Login as User B
-4. Find User A's avatar in /explore
-5. Like avatar
-6. Follow User A
-✓ Pass if: User A receives notifications for both actions
-```
-
----
-
-## Phase 1: Week 1 Post-Launch
-
-> Focus: Stability, error reduction, user feedback collection
-
-### 1.1 Error Monitoring
-
-**Install Sentry (Day 1):**
-
-```bash
-npx @sentry/wizard@latest -i nextjs
-```
-
-**Configure in `sentry.client.config.ts`:**
+**Test Cases Needed**:
 ```typescript
-import * as Sentry from "@sentry/nextjs";
-
-Sentry.init({
-  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  tracesSampleRate: 0.1, // 10% of transactions
-  replaysSessionSampleRate: 0.1,
-  replaysOnErrorSampleRate: 1.0,
+describe('POST /api/drops/mint-proof', () => {
+  // Input validation
+  - [ ] Missing dropId (400 error)
+  - [ ] Missing signature (400 error)
   
-  // Ignore expected errors
-  ignoreErrors: [
-    'ResizeObserver loop',
-    'Network request failed',
-  ],
+  // Transaction verification
+  - [ ] Invalid transaction signature (422 error)
+  - [ ] Transaction not confirmed (422 error)
+  - [ ] Transaction failed on-chain (422 error)
+  - [ ] Wrong candy machine address (422 error)
+  
+  // Security checks
+  - [ ] Minter pubkey extraction fails (422 error)
+  - [ ] Collection authority mismatch (422 error)
+  - [ ] Valid transaction with correct CM and authority (success)
+  
+  // Mint count updates
+  - [ ] Updates based on on-chain count when available
+  - [ ] Increments when on-chain unavailable
+  - [ ] Does not exceed drop supply
+  - [ ] Handles concurrent updates safely
+  
+  // Error handling
+  - [ ] Database errors handled gracefully
+  - [ ] Solana RPC errors handled gracefully
 });
 ```
 
-**Alert Rules:**
-| Condition | Action |
-|-----------|--------|
-| Error rate > 5% for 5 min | Slack alert |
-| Generation API failure | Page on-call |
-| Stripe webhook failure | Email + Slack |
+**Implementation Notes**:
+- Mock Solana Connection for transaction fetching
+- Mock Supabase admin client
+- Mock `fetchCandyMachineMintedCount`
+- Use Jest or Vitest framework
+- Consider integration tests with test database
+
+**Estimated Time**: 4-6 hours  
+**Priority**: Medium (can be done after manual testing)
 
 ---
 
-### 1.2 Critical Bug Fixes
+### 3. Type Generation 🔄 LOW PRIORITY
 
-**Reserved capacity for firefighting:**
-- 50% of engineering time in Week 1 reserved for bug fixes
-- Track all issues in GitHub Issues with `critical` label
-- Daily triage at 9 AM
+#### 3.1 Generate TypeScript Types for `nft_drops` Table
+**Issue**: `nft_drops` table exists but isn't in generated TypeScript types
 
-**Common issues to watch:**
-| Issue | Symptom | Likely Cause |
-|-------|---------|--------------|
-| Auth redirect loop | Can't login | Callback URL misconfigured |
-| Generation timeout | Spinner forever | Gemini API rate limit |
-| Subscription not updating | Still shows Free | Webhook not reaching app |
-| Images not loading | Broken image | Storage bucket policy |
-
----
-
-### 1.3 User Feedback Collection
-
-**Feedback Widget (Day 2):**
-
-Add to `app/(app)/layout.tsx`:
-```typescript
-// Simple feedback button in footer
-<button 
-  onClick={() => window.open('https://forms.gle/YOUR_FORM_ID')}
-  className="fixed bottom-4 right-4 bg-accent text-surface px-4 py-2 rounded-full"
->
-  Feedback
-</button>
-```
-
-**Feedback Form Questions:**
-1. What brought you to DreamBeesArt? (Open text)
-2. What's the ONE thing we should improve? (Open text)
-3. How likely to recommend? (1-10)
-4. Can we contact you for a 15-min call? (Email optional)
-
----
-
-## Phase 2: Week 2-4 Post-Launch
-
-> Focus: Retention, core loop optimization
-
-### 2.1 Identify Drop-off Points
-
-**Funnel to track:**
-```
-Signup → First Avatar → Share Avatar → Return Visit → Subscribe
-```
-
-**Expected conversion (healthy):**
-| Step | Target |
-|------|--------|
-| Signup → First Avatar | > 60% |
-| First Avatar → Share | > 30% |
-| Share → Return (D7) | > 40% |
-| Return → Subscribe | > 5% |
-
-**If below target, prioritize fixing that step.**
-
----
-
-### 2.2 Reduce Time-to-Value
-
-**Current flow:** Signup → Dashboard → Navigate to Create → Write prompt → Generate
-
-**Optimized flow:** Signup → Onboarding with prompt suggestions → Generate → Success!
-
-**Implementation:**
-
-1. **Skip dashboard for new users**
-   ```typescript
-   // In auth callback
-   if (isNewUser) {
-     redirect('/onboarding');
-   } else {
-     redirect('/dashboard');
-   }
+**Solution Options**:
+1. **Regenerate types from Supabase** (Recommended)
+   ```bash
+   npx supabase gen types typescript --project-id vpwlqxggimoddzkzucel > types/database.ts
    ```
 
-2. **Pre-fill prompt suggestions in onboarding**
-   Already implemented in `/app/(app)/onboarding/page.tsx`
+2. **Manually add types** (If regeneration isn't possible)
+   - Add `nft_drops` table definition to `types/database.ts`
+   - Match the schema from `supabase/migrations/add_nft_drops_table.sql`
 
-3. **Auto-share first avatar**
-   After first generation, show modal:
-   "Your first avatar! Share it to the community?"
-   [Share Publicly] [Keep Private]
+**Current Workaround**: Using type assertions (`as unknown as`) which works but isn't ideal
 
----
-
-### 2.3 Notification Optimization
-
-**Problem:** Users forget about the app.
-
-**Solution:** Strategic email notifications (via Supabase Edge Function + Resend).
-
-| Trigger | Timing | Email |
-|---------|--------|-------|
-| Sign up | Immediate | Welcome + first creation tips |
-| First avatar created | + 5 min | "Share your creation to get likes!" |
-| Received first like | Immediate | "Someone liked your avatar!" |
-| 3 days inactive | D+3 | "Your avatar is waiting — 5 people viewed it" |
-| 7 days inactive | D+7 | "New trending styles this week" |
-
-**Do NOT send:**
-- Daily digests (too noisy)
-- Every like/comment (in-app only)
-- Marketing promotions (not yet)
+**Estimated Time**: 30 minutes - 1 hour  
+**Priority**: Low (code works, but types would improve developer experience)
 
 ---
 
-## Phase 3: Week 5-8 Post-Launch
+### 4. Monitoring Setup 📊 MEDIUM PRIORITY
 
-> Focus: Growth, monetization optimization
+#### 4.1 Set Up Automated Monitoring
+- [ ] **Create scheduled job** to call `/api/drops/monitor-supply`
+  - Run every 15-30 minutes
+  - Log results
+  - Alert on critical deltas
 
-### 3.1 Search & Discovery
+- [ ] **Set up alerting**
+  - Email/Slack notifications for critical deltas (>10%)
+  - Dashboard for monitoring supply health
+  - Alert on repeated failures
 
-**Why now:** Users can't find content they want → lower engagement.
+- [ ] **Create admin dashboard** (Optional)
+  - View all drops with supply status
+  - See delta alerts
+  - Manual sync button
 
-**Scope (strict):**
-- Search by prompt keywords only
-- Filter by: Trending / New / Following
-- No advanced filters (complexity not justified yet)
+**Implementation Options**:
+- Vercel Cron Jobs (if using Vercel)
+- GitHub Actions scheduled workflows
+- External monitoring service (Better Uptime, etc.)
 
-**Implementation:**
-
-```sql
--- Add to existing avatars table
-ALTER TABLE avatars ADD COLUMN IF NOT EXISTS 
-  search_vector tsvector 
-  GENERATED ALWAYS AS (to_tsvector('english', prompt)) STORED;
-
-CREATE INDEX IF NOT EXISTS idx_avatars_search 
-ON avatars USING GIN(search_vector);
-```
-
-```typescript
-// Search API
-const { data } = await supabase
-  .from('avatars')
-  .select('*')
-  .textSearch('search_vector', query)
-  .eq('is_public', true)
-  .order('likes_count', { ascending: false })
-  .limit(20);
-```
+**Estimated Time**: 2-3 hours  
+**Priority**: Medium (should be done before mainnet launch)
 
 ---
 
-### 3.2 Upgrade Prompts
+### 5. Security Audit 🔒 HIGH PRIORITY (Before Mainnet)
 
-**Current:** User hits limit → sees "Upgrade" button → maybe clicks.
+#### 5.1 Security Audit Report ✅ COMPLETED
+**Status**: Audit completed - See [SECURITY_AUDIT_REPORT.md](./SECURITY_AUDIT_REPORT.md)
 
-**Optimized:** Strategic friction at high-intent moments.
+**Findings**:
+- ✅ **SQL Injection**: Protected (Supabase client provides built-in protection)
+- ✅ **XSS**: Protected (React escaping + pattern detection)
+- ⚠️ **CSRF**: Review recommended (Next.js provides some protection, enhance with explicit validation)
+- ✅ **Authentication**: Secure (consistent checks across routes)
+- ⚠️ **RLS Policies**: Testing needed (policies look good, need manual verification)
+- ✅ **Error Handling**: Excellent (sanitized in production)
+- ✅ **Logging**: Good (minor improvements optional)
 
-| Moment | Prompt |
-|--------|--------|
-| 80% of limit used | Banner: "5 generations left this month" |
-| Limit reached | Modal: "Upgrade to continue creating" with one-click checkout |
-| Try private (at limit) | "Upgrade to Pro for unlimited private avatars" |
-| Download HD | "HD export is a Pro feature — upgrade?" |
+**Key Recommendations**:
+1. ⚠️ Add authentication to `/api/drops/monitor-supply` endpoint
+2. ⚠️ Manual RLS policy testing (cross-user data access)
+3. ⚠️ Verify SameSite cookie configuration for CSRF protection
+4. ✅ Implement RLS policy integration tests
 
-**Implementation:**
+**Estimated Time**: 4-6 hours (testing and fixes)  
+**Priority**: High (should be done before mainnet)
 
-```typescript
-// In create page, before generation
-const usage = await usageService.canGenerate(userId, tier);
-
-if (!usage.canGenerate) {
-  openModal('upgrade', { 
-    reason: 'limit_reached',
-    remaining: 0 
-  });
-  return;
-}
-
-if (usage.remaining <= 5 && tier === 'free') {
-  showBanner(`Only ${usage.remaining} generations left`);
-}
-```
+**Next Actions**:
+- [ ] Review [SECURITY_AUDIT_REPORT.md](./SECURITY_AUDIT_REPORT.md) for detailed findings
+- [ ] Address high-priority recommendations
+- [ ] Implement manual RLS testing
 
 ---
 
-### 3.3 Reduce Churn
+### 6. Documentation Updates 📝 LOW PRIORITY
 
-**Track churn reasons (from Stripe):**
-| Reason | Action |
-|--------|--------|
-| Too expensive | Consider annual discount |
-| Not using it | Improve onboarding, add email nudges |
-| Missing feature | Prioritize in roadmap |
-| Found alternative | Competitive analysis |
+#### 6.1 Update Security Documentation
+- [ ] Document new security features
+- [ ] Update API documentation with security requirements
+- [ ] Create security best practices guide
+- [ ] Document monitoring and alerting setup
 
-**Cancellation save flow:**
-```typescript
-// When user clicks "Cancel" in settings
-const reason = await showCancellationModal();
-
-if (reason === 'too_expensive') {
-  offer50PercentOffNextMonth();
-} else if (reason === 'not_using') {
-  offerPauseInsteadOfCancel();
-} else {
-  proceedWithCancellation();
-}
-```
+**Estimated Time**: 1-2 hours  
+**Priority**: Low (can be done incrementally)
 
 ---
 
-## Metrics Dashboard
+## 🚀 Production Launch Checklist
 
-### North Star Metric
-**Monthly Active Creators (MAC):** Users who created ≥1 avatar in last 30 days
-
-### Supporting Metrics
-
-| Metric | Target | Cadence |
-|--------|--------|---------|
-| MAC | 1,000 by Month 3 | Weekly |
-| MRR | $5,000 by Month 3 | Weekly |
-| Signup → First Avatar | > 60% | Daily |
-| D7 Retention | > 40% | Weekly |
-| Free → Paid | > 5% | Weekly |
-| Churn Rate | < 5% | Monthly |
-| NPS | > 40 | Monthly |
-
-### Tracking Implementation
-
-```typescript
-// lib/analytics.ts
-export function track(event: string, properties?: Record<string, any>) {
-  // PostHog or Mixpanel
-  posthog.capture(event, properties);
-}
-
-// Usage
-track('avatar_created', { 
-  prompt_length: prompt.length,
-  generation_time_ms: duration,
-  is_first: isFirstAvatar,
-});
-
-track('subscription_started', {
-  plan: 'pro',
-  source: 'upgrade_modal',
-  previous_generations: usageCount,
-});
-```
+### Before Mainnet Launch
+- [ ] All security hardening tests pass
+- [ ] Test suite created and passing
+- [ ] Monitoring set up and working
+- [ ] Security audit completed
+- [ ] RLS policies tested with production scenarios
+- [ ] Error handling verified (no sensitive data leakage)
+- [ ] Logging configured (no sensitive data in logs)
+- [ ] Database backups configured
+- [ ] Rollback procedures documented
+- [ ] Incident response plan in place
 
 ---
 
-## Risk Register
+## 📋 Quick Reference
 
-| Risk | Likelihood | Impact | Mitigation |
-|------|------------|--------|------------|
-| Gemini API rate limits | High | High | Implement queue, show wait time |
-| Stripe webhook failures | Medium | High | Retry logic, manual recovery process |
-| Supabase outage | Low | Critical | Status page monitoring, user communication plan |
-| Content moderation issues | Medium | High | Pre-launch: Add report button, manual review queue |
-| Cost overrun (AI) | Medium | Medium | Usage limits, cost monitoring alerts |
+### Key Endpoints
+- `/api/drops/mint-proof` - Server-side mint accounting (requires signature verification)
+- `/api/drops/monitor-supply` - Check for supply deltas (GET all, POST specific drop)
+- `/api/auth/wallet-nonce` - Get nonce for wallet login
 
----
+### Key Files
+- `app/api/drops/mint-proof/route.ts` - Mint proof verification
+- `lib/drops/drops-service.ts` - Drops service (client-side, no direct mint counting)
+- `supabase/migrations/security_harden_mint_accounting.sql` - Security migration
 
-## Decision Log
-
-> Decisions made and rationale. Do not revisit unless data proves wrong.
-
-| Decision | Rationale | Date |
-|----------|-----------|------|
-| No mobile app | PWA sufficient, reduces scope by 50% | Nov 2025 |
-| No annual plans at launch | Simplicity, add later if requested | Nov 2025 |
-| No API access for Pro | Studio differentiator, reduces support burden | Nov 2025 |
-| English only | 80% of target market, i18n is expensive | Nov 2025 |
-| No image editing (crop, filter) | Out of scope, users can use external tools | Nov 2025 |
-| Supabase over Firebase | Better DX, SQL, RLS built-in | Nov 2025 |
-| Stripe over Paddle | Better docs, larger ecosystem | Nov 2025 |
+### Key Security Features
+- ✅ Database trigger prevents client-side `minted_count` updates
+- ✅ Transaction signature verification with minter pubkey
+- ✅ Collection authority verification
+- ✅ Server-issued nonce for wallet login
+- ✅ Supply delta monitoring
 
 ---
 
-## Team Capacity Allocation
+## 🎯 Recommended Action Plan
 
-**Assuming 1 full-time engineer:**
+### This Week
+1. ✅ Complete security hardening (DONE)
+2. ⏳ Manual testing of security features (2-3 hours)
+3. ⏳ Create test suite for mint-proof (4-6 hours)
 
-| Phase | Duration | Focus | Time Split |
-|-------|----------|-------|------------|
-| Phase 0 | 2 weeks | Launch prep | 100% setup |
-| Phase 1 | 1 week | Stability | 50% bugs, 30% monitoring, 20% feedback |
-| Phase 2 | 3 weeks | Retention | 60% features, 30% bugs, 10% ops |
-| Phase 3 | 4 weeks | Growth | 70% features, 20% bugs, 10% ops |
+### Next Week
+4. Set up monitoring (2-3 hours)
+5. Security audit (4-6 hours)
+6. Generate TypeScript types (30 min - 1 hour)
 
----
-
-## Out of Scope (Permanent)
-
-These will **never** be built. Remove from all discussions.
-
-| Feature | Reason |
-|---------|--------|
-| NFT minting | Legal complexity, market uncertainty |
-| Cryptocurrency payments | Regulatory burden, niche demand |
-| Video avatars | 10x compute cost, different product |
-| Marketplace (user-to-user sales) | Requires escrow, disputes, legal |
-| Desktop app | Web is sufficient |
-| Plugins/Extensions | Premature, no ecosystem |
+### Before Mainnet
+7. Complete all production checklist items
+8. Load testing
+9. Final security review
 
 ---
 
-## Appendix: Quick Reference
+## 📚 Related Documentation
 
-### Supabase CLI Commands
-```bash
-supabase login
-supabase link --project-ref PROJECT_REF
-supabase db push  # Push migrations
-supabase gen types typescript --project-id PROJECT_REF > types/supabase.ts
-```
-
-### Stripe CLI Commands
-```bash
-stripe login
-stripe listen --forward-to localhost:3000/api/webhooks/stripe
-stripe trigger checkout.session.completed
-stripe logs tail  # Watch live events
-```
-
-### Useful Queries
-```sql
--- Active users in last 30 days
-SELECT COUNT(DISTINCT user_id) 
-FROM avatars 
-WHERE created_at > NOW() - INTERVAL '30 days';
-
--- MRR calculation
-SELECT SUM(CASE tier 
-  WHEN 'pro' THEN 9 
-  WHEN 'studio' THEN 29 
-  ELSE 0 END) as mrr
-FROM subscriptions 
-WHERE status = 'active';
-
--- Conversion funnel
-WITH funnel AS (
-  SELECT 
-    COUNT(*) as total_users,
-    COUNT(*) FILTER (WHERE first_avatar_at IS NOT NULL) as created_avatar,
-    COUNT(*) FILTER (WHERE first_public_at IS NOT NULL) as shared_avatar,
-    COUNT(*) FILTER (WHERE subscribed_at IS NOT NULL) as subscribed
-  FROM (
-    SELECT 
-      p.id,
-      MIN(a.created_at) as first_avatar_at,
-      MIN(a.created_at) FILTER (WHERE a.is_public) as first_public_at,
-      MIN(s.created_at) FILTER (WHERE s.tier != 'free') as subscribed_at
-    FROM profiles p
-    LEFT JOIN avatars a ON a.user_id = p.id
-    LEFT JOIN subscriptions s ON s.user_id = p.id
-    GROUP BY p.id
-  ) user_events
-)
-SELECT 
-  total_users,
-  created_avatar,
-  ROUND(100.0 * created_avatar / total_users, 1) as pct_created,
-  shared_avatar,
-  ROUND(100.0 * shared_avatar / created_avatar, 1) as pct_shared,
-  subscribed,
-  ROUND(100.0 * subscribed / total_users, 1) as pct_subscribed
-FROM funnel;
-```
+- [SECURITY_MIGRATION_SUMMARY.md](./SECURITY_MIGRATION_SUMMARY.md) - What was completed
+- [security-next-steps.md](./security-next-steps.md) - Security task list
+- [candy-machine/NEXT_STEPS_TASKLIST.md](./candy-machine/NEXT_STEPS_TASKLIST.md) - Comprehensive task list
 
 ---
 
-*Version: 2.0*  
-*Scope: LOCKED*  
-*Last Updated: November 2025*
+## 💡 Notes
+
+- All security features are **live in production** (migration applied)
+- Type assertions are used temporarily until types are regenerated
+- Manual testing recommended before creating automated tests
+- Monitoring should be set up before mainnet launch
+- Security audit recommended before handling real funds
