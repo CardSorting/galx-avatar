@@ -12,6 +12,7 @@ import { TransactionStatusDisplay } from '@/components/drops/TransactionStatus';
 import { TransactionPreviewModal } from '@/components/drops/TransactionPreviewModal';
 import { MintSuccessCelebration } from '@/components/drops/MintSuccessCelebration';
 import { ErrorRecovery } from '@/components/drops/ErrorRecovery';
+import { SectionErrorBoundary } from '@/components/errors';
 import { useToast } from '@/lib/stores/ui-store';
 import type { NFTDrop, DropStatusInfo } from '@/types/drops';
 
@@ -491,20 +492,21 @@ export default function DropMintPage() {
                 )}
 
                 {/* Wallet Connection & Balance */}
-                {!isConnected ? (
-                  <div>
-                    <p className="text-slate-400 mb-4">
-                      Connect your Solana wallet to mint
-                    </p>
-                    <Button
-                      onClick={handleMint}
-                      className="bg-gradient-to-r from-[#9945FF] to-[#14F195] hover:from-[#7A35CC] hover:to-[#11C177] px-8 py-3 text-lg"
-                    >
-                      Connect Wallet & Mint
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
+                <SectionErrorBoundary section="wallet-operations">
+                  {!isConnected ? (
+                    <div>
+                      <p className="text-slate-400 mb-4">
+                        Connect your Solana wallet to mint
+                      </p>
+                      <Button
+                        onClick={handleMint}
+                        className="bg-gradient-to-r from-[#9945FF] to-[#14F195] hover:from-[#7A35CC] hover:to-[#11C177] px-8 py-3 text-lg"
+                      >
+                        Connect Wallet & Mint
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
                     {/* Wallet Info */}
                     <div className="bg-slate-700/30 rounded-lg p-4">
                       <div className="flex justify-between items-center mb-2">
@@ -654,7 +656,8 @@ export default function DropMintPage() {
                       </p>
                     )}
                   </div>
-                )}
+                  )}
+                </SectionErrorBoundary>
               </>
             ) : (
               <div>
