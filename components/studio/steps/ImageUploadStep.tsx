@@ -31,6 +31,11 @@ const CATEGORY_CONFIG: Record<string, { label: string; icon: string; description
     icon: '🕹️',
     description: 'Nostalgic and vintage aesthetics',
   },
+  abstract: {
+    label: 'Abstract',
+    icon: '🌀',
+    description: 'Experimental and avant-garde styles',
+  },
 };
 
 export const ImageUploadStep: React.FC<ImageUploadStepProps> = ({ onTransform, isTransforming }) => {
@@ -55,7 +60,7 @@ export const ImageUploadStep: React.FC<ImageUploadStepProps> = ({ onTransform, i
   }, [styles]);
 
   // Category order for display
-  const categoryOrder: Array<keyof typeof CATEGORY_CONFIG> = ['stylized', 'realistic', 'artistic', 'retro'];
+  const categoryOrder: Array<keyof typeof CATEGORY_CONFIG> = ['stylized', 'realistic', 'artistic', 'retro', 'abstract'];
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
