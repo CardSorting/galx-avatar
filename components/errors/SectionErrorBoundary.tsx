@@ -46,7 +46,7 @@ export class SectionErrorBoundary extends Component<Props, State> {
     // Log error with section context
     logError(error, {
       section: this.props.section,
-      componentStack: errorInfo.componentStack,
+      componentStack: errorInfo.componentStack ?? undefined,
       errorBoundary: true,
     });
 
