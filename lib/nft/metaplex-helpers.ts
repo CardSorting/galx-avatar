@@ -4,7 +4,7 @@
  */
 
 import { Connection } from '@solana/web3.js';
-import { Metaplex, bundlrStorage } from '@metaplex-foundation/js';
+import { Metaplex, irysStorage } from '@metaplex-foundation/js';
 
 /**
  * Get Solana wallet from window
@@ -118,9 +118,9 @@ export async function initializeMetaplexWithWallet(
     process.env.BUNDLR_PROVIDER_URL
   );
 
-  // Initialize Metaplex with Bundlr storage
+  // Initialize Metaplex with Irys (formerly Bundlr) storage
   const metaplex = Metaplex.make(conn).use(
-    bundlrStorage({
+    irysStorage({
       address: bundlrAddress,
       providerUrl: conn.rpcEndpoint,
       timeout: 60000, // 60 second timeout

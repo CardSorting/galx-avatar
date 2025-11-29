@@ -80,6 +80,10 @@ export interface Database {
           comments_count: number;
           parent_id: string | null;
           created_at: string;
+          nft_contract_address: string | null;
+          nft_token_address: string | null;
+          nft_minted_at: string | null;
+          nft_metadata_uri: string | null;
         };
         Insert: {
           id?: string;
@@ -91,6 +95,10 @@ export interface Database {
           comments_count?: number;
           parent_id?: string | null;
           created_at?: string;
+          nft_contract_address?: string | null;
+          nft_token_address?: string | null;
+          nft_minted_at?: string | null;
+          nft_metadata_uri?: string | null;
         };
         Update: {
           user_id?: string;
@@ -100,6 +108,10 @@ export interface Database {
           likes_count?: number;
           comments_count?: number;
           parent_id?: string | null;
+          nft_contract_address?: string | null;
+          nft_token_address?: string | null;
+          nft_minted_at?: string | null;
+          nft_metadata_uri?: string | null;
         };
         Relationships: [];
       };
