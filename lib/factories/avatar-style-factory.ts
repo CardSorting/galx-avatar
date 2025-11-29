@@ -2,73 +2,45 @@
  * Avatar Style Factory
  * Manages avatar style transformations with separation of concerns
  * Provides methods to retrieve, filter, and manage style options
+ * 
+ * This is a facade that wraps the internal style factory
+ * for backward compatibility with existing code
  */
 
 import type { AvatarStyle } from '@/lib/constants/avatar-styles';
-import { buildStyleDefinitions } from '@/lib/constants/avatar-styles';
+import { styleFactory } from '@/lib/constants/avatar-styles/factories';
 
 /**
- * Factory class for managing avatar style transformations
+ * Facade class for backward compatibility
+ * Delegates to the internal style factory
  */
 class AvatarStyleFactory {
-  private styles: AvatarStyle[];
-  private stylesById: Map<string, AvatarStyle>;
-
-  constructor() {
-    this.styles = buildStyleDefinitions();
-    this.stylesById = new Map(
-      this.styles.map(style => [style.id, style])
-    );
-  }
-
-  /**
-   * Get all available styles
-   */
   getAllStyles(): AvatarStyle[] {
-    return [...this.styles];
+    return styleFactory.getAllStyles();
   }
 
-  /**
-   * Get a style by ID
-   */
   getStyleById(id: string): AvatarStyle | undefined {
-    return this.stylesById.get(id);
+    return styleFactory.getStyleById(id);
   }
 
-  /**
-   * Get styles by category
-   */
   getStylesByCategory(category: AvatarStyle['category']): AvatarStyle[] {
-    return this.styles.filter(style => style.category === category);
+    return styleFactory.getStylesByCategory(category);
   }
 
-  /**
-   * Get transformation prompt for a style
-   */
   getTransformationPrompt(styleId: string): string | null {
-    const style = this.getStyleById(styleId);
-    return style?.transformationPrompt || null;
+    return styleFactory.getTransformationPrompt(styleId);
   }
 
-  /**
-   * Check if a style exists
-   */
   hasStyle(styleId: string): boolean {
-    return this.stylesById.has(styleId);
+    return styleFactory.hasStyle(styleId);
   }
 
-  /**
-   * Get all style IDs
-   */
   getStyleIds(): string[] {
-    return this.styles.map(style => style.id);
+    return styleFactory.getStyleIds();
   }
 
-  /**
-   * Get default style (first available)
-   */
   getDefaultStyle(): AvatarStyle | null {
-    return this.styles[0] || null;
+    return styleFactory.getDefaultStyle();
   }
 }
 
