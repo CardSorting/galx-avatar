@@ -110,7 +110,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
                 <span className="font-bold text-white">DreamBeesArt</span>
               </div>
               <p className="text-sm text-slate-400 mb-4">
-                Transform imagination into stunning AI avatars.
+                Bullish on art. Building digital identities. WAGMI.
               </p>
             </div>
             

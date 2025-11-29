@@ -6,17 +6,17 @@ import { useState, useEffect } from 'react';
 export default function LandingPage() {
   const [currentPrompt, setCurrentPrompt] = useState(0);
   
-  const sillyPrompts = [
-    "A banana wearing a tiny wizard hat, holding a glowing staff made of cheese, floating in space surrounded by donuts",
-    "A sentient avocado with sunglasses and a leather jacket, riding a skateboard down a rainbow bridge",
-    "A pancake stack with googly eyes, arms, and legs, wearing a superhero cape, flying over a city of waffles",
-    "A dancing robot penguin with a disco ball for a head, breakdancing in a field of giant mushrooms",
-    "A friendly ghost made of spaghetti, wearing a cowboy hat, lassoing stars in the night sky",
+  const degenPrompts = [
+    "A cyberpunk ape with laser eyes, diamond hands, and a crypto crown floating in the metaverse",
+    "A pixelated wizard degen casting moon spells with Solana symbols orbiting their ethereal form",
+    "An intergalactic NFT collector with golden robes, holding rare artifacts from distant blockchain galaxies",
+    "A neon-powered avatar warrior with rocket boosters, leaving a trail of Lambo emojis across the cosmos",
+    "A mystical degen oracle gazing into a crystal ball showing charts going to the moon, surrounded by diamond crystals",
   ];
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setCurrentPrompt((prev) => (prev + 1) % sillyPrompts.length);
+      setCurrentPrompt((prev) => (prev + 1) % degenPrompts.length);
     }, 3000);
     return () => clearInterval(interval);
   }, []);
@@ -28,18 +28,19 @@ export default function LandingPage() {
         <div className="max-w-5xl mx-auto px-6 text-center">
           <div className="mb-6 inline-flex items-center gap-2 px-4 py-2 bg-surface-50 border border-gold/30 rounded-full">
             <span className="w-2 h-2 rounded-full bg-gold animate-pulse" />
-            <span className="text-slate-400 text-sm">Powered by Google Gemini 2.5 Flash</span>
+            <span className="text-slate-400 text-sm">Powered by Google Gemini 2.5 Flash • Built for Degens</span>
           </div>
 
           <h1 className="text-6xl md:text-7xl font-bold text-white mb-6">
-            <div>Type Something Silly</div>
-            <div className="text-gold">Get Something Amazing</div>
-            <div>Launch NFTs & Profit 💰</div>
+            <div>We're BULLISH on ART</div>
+            <div className="text-gold">Your Digital Identity Awaits</div>
+            <div>Mint. Own. Flex. Repeat 🚀</div>
           </h1>
 
           <p className="text-lg text-slate-400 mb-10 max-w-2xl mx-auto">
-            Turn your wildest ideas into pixel-perfect avatars. Generate, organize, and launch NFT drops on Solana. 
-            No art degree required — just your imagination (and maybe a sense of humor).
+            Forget PFP collections with zero soul. Your avatar is your <span className="text-gold font-semibold">digital identity</span> — 
+            your art, your story, your flex. Generate iconic avatars, build collections that matter, and launch on Solana like a true degen. 
+            <span className="text-gold"> WAGMI.</span>
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
@@ -47,32 +48,32 @@ export default function LandingPage() {
               href="/signup"
               className="px-8 py-4 bg-gold text-black font-bold rounded-lg text-lg hover:scale-105 transition-transform"
             >
-              🎨 Let's Make Some Magic!
+              🚀 APE IN — START CREATING
             </Link>
             
             <Link
               href="/explore"
               className="px-8 py-4 bg-surface-50 border border-white/20 text-white font-semibold rounded-lg hover:border-gold/40 transition-colors"
             >
-              👀 See What Others Made
+              👀 SEE THE ALPHA
             </Link>
           </div>
 
           <div className="grid grid-cols-3 gap-8 max-w-xl mx-auto">
             <div>
               <div className="text-4xl font-bold text-gold mb-1">20</div>
-              <div className="text-sm text-slate-500">Free Generations</div>
-              <div className="text-xs text-slate-600 mt-1">(Go wild!)</div>
+              <div className="text-sm text-slate-500">Free Mints</div>
+              <div className="text-xs text-slate-600 mt-1">(No cap, fr fr)</div>
             </div>
             <div>
               <div className="text-4xl font-bold text-gold mb-1">⚡</div>
-              <div className="text-sm text-slate-500">Instant Creation</div>
-              <div className="text-xs text-slate-600 mt-1">(Like, really fast)</div>
+              <div className="text-sm text-slate-500">Lightning Fast</div>
+              <div className="text-xs text-slate-600 mt-1">(Before you even F5)</div>
             </div>
             <div>
               <div className="text-4xl font-bold text-gold mb-1">∞</div>
-              <div className="text-sm text-slate-500">Collections</div>
-              <div className="text-xs text-slate-600 mt-1">(The limit does not exist)</div>
+              <div className="text-sm text-slate-500">Drops Possible</div>
+              <div className="text-xs text-slate-600 mt-1">(Sky's the limit 🚀)</div>
             </div>
           </div>
         </div>
@@ -82,10 +83,11 @@ export default function LandingPage() {
       <section className="py-20 bg-surface">
         <div className="max-w-3xl mx-auto px-6">
           <h2 className="text-4xl font-bold text-center mb-4">
-            Watch the Magic Happen ✨
+            Your Digital Identity Starts Here 🎨
           </h2>
           <p className="text-lg text-slate-400 text-center mb-10">
-            Seriously, we're not kidding. Type anything. Your weirdest idea. We can handle it.
+            This isn't just art. This is <span className="text-gold font-semibold">your identity in the metaverse</span>. 
+            Type your vision, watch it manifest. Deploy to Solana. Become legend.
           </p>
 
           <div className="bg-surface-50 border-2 border-gold/30 rounded-xl p-8 relative overflow-hidden">
@@ -101,7 +103,7 @@ export default function LandingPage() {
                   <div className="w-3 h-3 rounded-full bg-green-500" />
                 </div>
                 <div className="flex-1 text-center">
-                  <span className="text-xs font-mono text-slate-500">DreamBeesArt Studio</span>
+                  <span className="text-xs font-mono text-slate-500">Avatar Forge Studio</span>
                 </div>
                 <div className="flex items-center gap-1">
                   <div className="w-2 h-2 rounded-full bg-gold animate-pulse" />
@@ -111,11 +113,11 @@ export default function LandingPage() {
               
               <div className="mb-6">
                 <div className="text-xs text-slate-500 mb-3 uppercase tracking-wider">
-                  What should we create? (No wrong answers, we promise)
+                  Manifest Your Digital Identity (No wrong answers, we're all degens here)
                 </div>
                 <div className="bg-surface border border-white/10 rounded-lg p-4 min-h-[100px] flex items-center">
                   <p className="text-lg text-white leading-relaxed font-light">
-                    {sillyPrompts[currentPrompt]}
+                    {degenPrompts[currentPrompt]}
                     <span className="inline-block w-0.5 h-5 bg-gold ml-1 align-middle animate-pulse" />
                   </p>
                 </div>
@@ -126,21 +128,21 @@ export default function LandingPage() {
                   <span className="text-2xl">🤖</span>
                   <div>
                     <div className="text-sm font-semibold text-white">Gemini 2.5 Flash</div>
-                    <div className="text-xs text-slate-500">Ready to create chaos</div>
+                    <div className="text-xs text-slate-500">Ready to create legendary art</div>
                   </div>
                 </div>
                 <Link 
                   href="/signup" 
                   className="px-8 py-3 bg-gold text-black font-bold rounded-lg hover:scale-105 transition-transform flex items-center gap-2"
                 >
-                  <span>🚀 Generate!</span>
+                  <span>🚀 MANIFEST NOW</span>
                 </Link>
               </div>
             </div>
           </div>
           
           <p className="text-center text-slate-500 text-sm mt-6">
-            <span className="text-gold">💡 Pro tip:</span> The weirder your prompt, the cooler the result. Trust us.
+            <span className="text-gold">💡 Alpha:</span> Your avatar = your digital identity. Make it count. Make it legendary. Make it yours.
           </p>
         </div>
       </section>
@@ -149,43 +151,44 @@ export default function LandingPage() {
       <section className="py-20 bg-surface">
         <div className="max-w-5xl mx-auto px-6">
           <h2 className="text-4xl font-bold text-center mb-4">
-            Everything You Need (And Some Things You Didn't Know You Wanted)
+            Build Your Digital Empire 🏗️
           </h2>
           <p className="text-lg text-slate-400 text-center mb-12">
-            We packed this thing with features. Use them wisely. Or don't. We're not your boss.
+            From concept to on-chain. From idea to identity. From degen to legend. 
+            <span className="text-gold"> Everything you need to make art that matters.</span>
           </p>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
               {
                 icon: '⚡',
-                title: 'AI Generation',
-                description: 'Type your wildest idea. Watch Gemini bring it to life in seconds. No judgment, just pure creativity.',
+                title: 'AI-Powered Creation',
+                description: 'Type your vision. Watch your digital identity manifest. Gemini brings your art to life faster than you can say "gm".',
               },
               {
                 icon: '🎨',
                 title: 'Studio Editor',
-                description: 'Not perfect yet? Tweak it! Add epic lighting, change backgrounds, apply effects. Make it legendary.',
+                description: 'Polish your avatar to perfection. Edit traits, backgrounds, lighting. Your identity, your way. Make it iconic.',
               },
               {
                 icon: '📦',
-                title: 'Collections',
-                description: 'Organize your chaos into beautiful collections. Group by theme, character, or just vibes.',
+                title: 'Smart Collections',
+                description: 'Organize your drops by vibe, theme, or story. Build cohesive collections that tell YOUR story. Alpha moves only.',
               },
               {
                 icon: '🔗',
-                title: 'NFT Drops',
-                description: 'Turn your collection into NFTs in minutes. Launch on Solana. Watch the magic (and maybe some profits) happen.',
+                title: 'Solana NFT Drops',
+                description: 'One-click deploy to Solana. Mint your collection. Own your art on-chain. This is how legends are built.',
               },
               {
                 icon: '🔒',
                 title: 'Private Vault',
-                description: 'Keep your experimental weirdness private until you\'re ready to share. Your secret is safe with us.',
+                description: 'Build in stealth. Experiment freely. Your vault is private until you\'re ready to reveal. Keep the alpha close.',
               },
               {
                 icon: '🌍',
                 title: 'Public Gallery',
-                description: 'Show off your best work! Get discovered, collect likes, and inspire others to embrace their inner weirdo.',
+                description: 'Flex your art. Show the world your digital identity. Get discovered. Build your reputation. Rise.',
               },
             ].map((feature) => (
               <div key={feature.title} className="bg-surface-50 border border-white/10 rounded-lg p-6 hover:border-gold/30 transition-colors">
@@ -201,31 +204,31 @@ export default function LandingPage() {
       {/* HOW IT WORKS SECTION */}
       <section className="py-20 bg-surface-50">
         <div className="max-w-4xl mx-auto px-6">
-          <h2 className="text-4xl font-bold text-center mb-4">How It Works (It's Actually Pretty Simple)</h2>
+          <h2 className="text-4xl font-bold text-center mb-4">From Vision to On-Chain in 3 Steps</h2>
           <p className="text-lg text-slate-400 text-center mb-12">
-            Three steps. Infinite possibilities. Zero art skills required.
+            Simple enough for degens. Powerful enough for legends. <span className="text-gold">Your digital identity awaits.</span>
           </p>
 
           <div className="grid md:grid-cols-3 gap-10">
             {[
               { 
                 step: '01', 
-                title: 'Generate', 
-                description: 'Type literally anything. A banana wizard? Done. A disco penguin? You got it. Refine it in the studio if you want it even cooler.', 
+                title: 'Manifest Your Identity', 
+                description: 'Describe your digital self. Your art. Your story. Watch AI bring your vision to life. Refine until it\'s legendary. This is YOUR identity.', 
                 icon: '⚡',
                 emoji: '✨'
               },
               { 
                 step: '02', 
-                title: 'Organize', 
-                description: 'Throw your avatars into collections. Mix and match. Create series. Build your portfolio. Organize by vibe. We don\'t judge.', 
+                title: 'Build Your Collection', 
+                description: 'Curate your avatars into drops that matter. Tell a story. Build a brand. Organize by alpha. Your collection = your legacy.', 
                 icon: '📦',
                 emoji: '🎯'
               },
               { 
                 step: '03', 
-                title: 'Launch NFT Drop', 
-                description: 'Pick a collection, set your price, hit launch. Deploy to Solana in minutes. Start your empire (or just have fun).', 
+                title: 'Launch on Solana', 
+                description: 'One click. Deploy to chain. Mint your art. Own your identity. Build your empire. This is how legends start. WAGMI.', 
                 icon: '🚀',
                 emoji: '💰'
               },
@@ -247,28 +250,29 @@ export default function LandingPage() {
       {/* USE CASES SECTION */}
       <section className="py-20 bg-surface">
         <div className="max-w-5xl mx-auto px-6">
-          <h2 className="text-4xl font-bold text-center mb-4">Who's Using This? (Spoiler: Everyone)</h2>
+          <h2 className="text-4xl font-bold text-center mb-4">Who's Building Here?</h2>
           <p className="text-lg text-slate-400 text-center mb-12">
-            Artists, creators, entrepreneurs, and people who just want to see their weird ideas come to life.
+            Legends, degens, artists, and visionaries who understand that <span className="text-gold">digital identity is the future</span>. 
+            Join the ones building the metaverse, one avatar at a time.
           </p>
 
           <div className="grid md:grid-cols-2 gap-6">
             {[
               {
-                title: 'NFT Creators 🎨',
-                description: 'Generate entire collections overnight. Organize into drops. Launch on Solana. Build your empire. We\'ve got your back.',
+                title: 'NFT Creators & Degens 🎨',
+                description: 'We\'re BULLISH on art. Generate legendary collections. Build your brand. Launch on Solana. Your digital identity = your empire. Let\'s go.',
               },
               {
-                title: 'Character Designers 🧑‍🎨',
-                description: 'Rapid-fire character concepts. Iterate fast. Build character sheets. Explore variations. Speedrun your next project.',
+                title: 'PFP Collection Builders 🧑‍🎨',
+                description: 'Stop using cookie-cutter PFPs. Create unique identities. Build collections with soul. Each avatar tells YOUR story. This is alpha.',
               },
               {
-                title: 'Game Developers 🎮',
-                description: 'Need diverse character assets? We\'ve got you. Generate variations, organize by faction, export and ship. Easy peasy.',
+                title: 'Metaverse Architects 🎮',
+                description: 'Building the future? You need avatars with identity. Generate diverse, iconic characters. Deploy collections that define worlds.',
               },
               {
-                title: 'Digital Artists 🖌️',
-                description: 'Use as jumping-off points. Generate concepts, refine in your tools, build your portfolio. Art block? What art block?',
+                title: 'Art Degens & Collectors 🖌️',
+                description: 'Art isn\'t just decoration—it\'s identity. Create avatars that resonate. Build collections that matter. Own your digital self. Rise.',
               },
             ].map((useCase) => (
               <div key={useCase.title} className="bg-surface-50 border border-white/10 rounded-lg p-6 hover:border-gold/30 transition-colors">
@@ -283,39 +287,39 @@ export default function LandingPage() {
       {/* PRICING SECTION */}
       <section className="py-20 bg-surface">
         <div className="max-w-4xl mx-auto px-6">
-          <h2 className="text-4xl font-bold text-center mb-4">Pricing That Makes Sense</h2>
+          <h2 className="text-4xl font-bold text-center mb-4">Pricing That Doesn't Rug</h2>
           <p className="text-lg text-slate-400 text-center mb-12">
-            Start free. Upgrade when you're hooked. Cancel anytime (but you won't want to).
+            Start free. Build your identity. Scale when ready. <span className="text-gold">No rugs. No cap. Just art.</span>
           </p>
 
           <div className="grid md:grid-cols-3 gap-6">
             {[
               {
-                name: 'Free',
+                name: 'Degen',
                 price: '$0',
-                description: 'Dip your toes in',
+                description: 'Start building your identity',
                 emoji: '🆓',
-                features: ['20 generations/month', 'Unlimited collections', 'Vault storage', 'Studio editor', 'Public gallery'],
-                cta: 'Start Creating!',
+                features: ['20 generations/month', 'Unlimited collections', 'Private vault', 'Studio editor', 'Public gallery'],
+                cta: 'APЕ IN FREE',
               },
               {
-                name: 'Pro',
+                name: 'Alpha',
                 price: '$9',
                 period: '/mo',
-                description: 'For the obsessed',
+                description: 'For serious builders',
                 emoji: '🚀',
-                features: ['200 generations/month', 'Unlimited collections', 'All editor traits', 'NFT drop creation', 'Priority support'],
-                cta: 'Go Pro Now!',
+                features: ['200 generations/month', 'Unlimited collections', 'All editor traits', 'Solana NFT drops', 'Priority support'],
+                cta: 'GET ALPHA NOW',
                 featured: true,
               },
               {
-                name: 'Studio',
+                name: 'Legend',
                 price: '$29',
                 period: '/mo',
-                description: 'For the legends',
+                description: 'For the true degens',
                 emoji: '👑',
-                features: ['Unlimited generations', 'Unlimited NFT drops', 'Commercial license', 'API access', 'Priority support'],
-                cta: 'Become a Legend',
+                features: ['Unlimited generations', 'Unlimited NFT drops', 'Commercial license', 'API access', 'White-glove support'],
+                cta: 'BECOME LEGEND',
               },
             ].map((plan) => (
               <div
@@ -374,22 +378,22 @@ export default function LandingPage() {
       {/* FINAL CTA SECTION */}
       <section className="py-20 bg-surface">
         <div className="max-w-2xl mx-auto px-6 text-center">
-          <h2 className="text-4xl font-bold mb-4">Ready to Make Something Epic? 🎨</h2>
+          <h2 className="text-4xl font-bold mb-4">Ready to Build Your Digital Identity? 🚀</h2>
           
           <p className="text-lg text-slate-400 mb-10">
-            Your weirdest idea is waiting to become reality. Generate your first avatar in seconds. 
-            Start free. No credit card. No pressure. Just pure creative chaos.
+            Stop scrolling. Start creating. Your avatar is more than art—<span className="text-gold font-semibold">it's your identity in the metaverse</span>. 
+            Generate. Own. Flex. Repeat. This is how legends are built. <span className="text-gold">WAGMI.</span>
           </p>
           
           <Link
             href="/signup"
             className="inline-block px-10 py-4 bg-gold text-black font-bold rounded-lg text-lg mb-4 hover:scale-105 transition-transform"
           >
-            🚀 Let's Make Magic Happen!
+            🚀 START MANIFESTING NOW
           </Link>
           
           <p className="text-sm text-slate-500">
-            Free forever tier • No credit card • 20 free generations • No catch, we promise
+            Free tier forever • No credit card needed • 20 free generations • No rugs, just art • We're bullish on you
           </p>
         </div>
       </section>
