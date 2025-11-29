@@ -13,10 +13,17 @@ export interface FeeCalculation {
     baseFee: number;
     sizeMultiplier: number;
     tierDiscount: number;
+    promotionDiscount?: number;
+    promotionCode?: string;
     finalFee: number;
   };
   subscriptionTier: SubscriptionTier;
   dropsPerMonth: number | 'unlimited';
+  promotionApplied?: {
+    code: string;
+    discountAmount: number;
+    discountType: 'percentage' | 'fixed_amount';
+  };
 }
 
 export interface PricingTier {

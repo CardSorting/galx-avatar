@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import Stripe from 'stripe';
 import { calculateDropCreationFee } from '@/lib/nft/fee-calculator';
+import { applyPromotion } from '@/lib/drops/promotion-service';
 import { validateCSRF } from '@/lib/server/csrf-validation';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
       return csrfError;
     }
 
-    const { supply, subscriptionTier = 'free', currency = 'USD', collectionId } = await request.json();
+    const { supply, subscriptionTier = 'free', currency = 'USD', collectionId, promotionCode, dropId } = await request.json();
 
     if (!supply || supply < 1) {
       return NextResponse.json(
@@ -47,8 +48,38 @@ export async function POST(request: NextRequest) {
 
     const userTier = (profile?.tier as 'free' | 'pro' | 'studio') || subscriptionTier;
 
-    // Calculate creation fee
-    const feeCalculation = calculateDropCreationFee(supply, userTier, { currency });
+    // Calculate base creation fee
+    let feeCalculation = calculateDropCreationFee(supply, userTier, { currency });
+    let promotionApplied = null;
+
+    // Apply promotion code if provided
+    if (promotionCode) {
+      const promotionResult = await applyPromotion(
+        promotionCode,
+        feeCalculation.creationFee,
+        userTier,
+        user.id
+      );
+
+      if (promotionResult.success && promotionResult.promotion) {
+        // Update fee calculation with promotion discount
+        feeCalculation = {
+          ...feeCalculation,
+          creationFee: promotionResult.finalAmount,
+          breakdown: {
+            ...feeCalculation.breakdown,
+            promotionDiscount: promotionResult.discountAmount,
+            finalFee: promotionResult.finalAmount,
+          },
+          promotionApplied: {
+            code: promotionResult.promotion.code,
+            discountAmount: promotionResult.discountAmount,
+            discountType: promotionResult.promotion.discount_type,
+          },
+        };
+        promotionApplied = promotionResult.promotion;
+      }
+    }
 
     // Get or create Stripe customer
     const { data: subscription } = await supabase
@@ -92,9 +123,15 @@ export async function POST(request: NextRequest) {
         supply: supply.toString(),
         subscription_tier: userTier,
         base_fee: feeCalculation.breakdown.baseFee.toString(),
-        discount: feeCalculation.breakdown.tierDiscount.toString(),
+        tier_discount: feeCalculation.breakdown.tierDiscount.toString(),
+        promotion_discount: feeCalculation.breakdown.promotionDiscount?.toString() || '0',
         final_fee: feeCalculation.creationFee.toString(),
-        ...(collectionId && { collection_id: collectionId }), // Optional: include collection ID for better matching
+        ...(collectionId && { collection_id: collectionId }),
+        ...(dropId && { drop_id: dropId }), // If drop already exists, include for direct linking
+        ...(promotionApplied && {
+          promotion_code: promotionApplied.code,
+          promotion_id: promotionApplied.id,
+        }),
       },
       description: `Drop creation fee (${supply} NFTs)`,
     });
