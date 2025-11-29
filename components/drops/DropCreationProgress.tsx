@@ -2,21 +2,21 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import type { DropCreationProgress } from '@/hooks/use-drops';
+import type { DropCreationProgress as DropCreationProgressType } from '@/hooks/use-drops';
 
 interface DropCreationProgressProps {
-  progress: DropCreationProgress;
+  progress: DropCreationProgressType;
 }
 
-const stageLabels: Record<DropCreationProgress['stage'], string> = {
+const stageLabels: Record<DropCreationProgressType['stage'], string> = {
   uploading: 'Uploading Assets',
   'creating-cm': 'Creating Candy Machine',
   'adding-items': 'Adding Items',
   complete: 'Complete',
 };
 
-export const DropCreationProgress: React.FC<DropCreationProgressProps> = ({ progress }) => {
-  const getStageIcon = (stage: DropCreationProgress['stage']) => {
+const DropCreationProgressComponent: React.FC<DropCreationProgressProps> = ({ progress }) => {
+  const getStageIcon = (stage: DropCreationProgressType['stage']) => {
     switch (stage) {
       case 'uploading':
         return '📤';
@@ -29,7 +29,7 @@ export const DropCreationProgress: React.FC<DropCreationProgressProps> = ({ prog
     }
   };
 
-  const getStageColor = (stage: DropCreationProgress['stage']) => {
+  const getStageColor = (stage: DropCreationProgressType['stage']) => {
     switch (stage) {
       case 'uploading':
         return 'from-blue-500 to-blue-400';
@@ -126,4 +126,6 @@ export const DropCreationProgress: React.FC<DropCreationProgressProps> = ({ prog
     </div>
   );
 };
+
+export { DropCreationProgressComponent as DropCreationProgress };
 

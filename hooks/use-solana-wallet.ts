@@ -81,15 +81,15 @@ export function useSolanaWallet(): UseSolanaWalletReturn {
     };
 
     const solana = window.solana || window.phantom?.solana || window.braveSolana;
-    if (solana && typeof solana.on === 'function') {
-      solana.on('connect', handleConnect);
-      solana.on('disconnect', handleDisconnect);
+    if (solana && typeof (solana as any).on === 'function') {
+      (solana as any).on('connect', handleConnect);
+      (solana as any).on('disconnect', handleDisconnect);
     }
 
     return () => {
-      if (solana && typeof solana.off === 'function') {
-        solana.off('connect', handleConnect);
-        solana.off('disconnect', handleDisconnect);
+      if (solana && typeof (solana as any).off === 'function') {
+        (solana as any).off('connect', handleConnect);
+        (solana as any).off('disconnect', handleDisconnect);
       }
     };
   }, []);
@@ -184,10 +184,19 @@ export function useSolanaWallet(): UseSolanaWalletReturn {
       }
 
       // Sign in with Supabase using Web3 authentication
+      // Create adapter to match Supabase's expected wallet interface
+      const walletAdapter = {
+        ...solana,
+        publicKey: solana.publicKey ? {
+          toBase58: () => solana.publicKey!.toString(),
+          toString: () => solana.publicKey!.toString(),
+        } : null,
+      };
+      
       const { data, error: authError } = await supabase.auth.signInWithWeb3({
         chain: 'solana',
         statement,
-        wallet: solana,
+        wallet: walletAdapter as any,
       });
 
       if (authError) {

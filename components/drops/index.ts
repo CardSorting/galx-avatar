@@ -6,4 +6,3 @@ export { TransactionStatusDisplay } from './TransactionStatus';
 export { TransactionPreviewModal } from './TransactionPreviewModal';
 export { MintSuccessCelebration } from './MintSuccessCelebration';
 export { ErrorRecovery } from './ErrorRecovery';
-

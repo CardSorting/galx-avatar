@@ -180,13 +180,22 @@ export function useDropsCreation(): UseDropsCreationReturn {
 
         // Step 7: Link any pending payment to this drop (if payment happened before drop creation)
         try {
-          const { linkPendingPaymentToDrop } = await import('@/lib/drops/payment-linker');
-          await linkPendingPaymentToDrop({
-            dropId: drop.id,
-            userId: profile.id,
-            supply: params.supply,
-            collectionId: params.collectionId,
+          const response = await fetch('/api/drops/link-payment', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              dropId: drop.id,
+              supply: params.supply,
+              collectionId: params.collectionId,
+            }),
           });
+
+          if (!response.ok) {
+            const error = await response.json();
+            console.warn('Failed to link pending payment to drop:', error);
+          }
         } catch (paymentLinkError) {
           // Log but don't fail drop creation if payment linking fails
           console.warn('Failed to link pending payment to drop:', paymentLinkError);

@@ -4,7 +4,7 @@
  * Uses Metaplex's built-in storage for uploads
  */
 
-import { Metaplex } from '@metaplex-foundation/js';
+import { Metaplex, toMetaplexFile } from '@metaplex-foundation/js';
 import { Connection } from '@solana/web3.js';
 
 export interface AvatarAsset {
@@ -120,8 +120,10 @@ export class AssetUploadService {
       const rawFileName = imageUrl.split('/').pop() || `image-${Date.now()}.png`;
       const fileName = rawFileName.replace(/[^a-zA-Z0-9._-]/g, '_') || `image-${Date.now()}.png`;
       
-      // Create a File object from the blob
-      const imageFile = new File([imageBlob], fileName, { type: imageBlob.type || 'image/png' });
+      // Convert blob to MetaplexFile
+      const arrayBuffer = await imageBlob.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      const imageFile = toMetaplexFile(buffer, fileName);
       
       // Upload using Metaplex storage (Bundlr/Arweave)
       const uri = await this.metaplex.storage().upload(imageFile);

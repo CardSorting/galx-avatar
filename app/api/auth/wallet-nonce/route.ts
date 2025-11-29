@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       process.env.NEXT_PUBLIC_APP_URL,
       'http://localhost:3000',
       'http://localhost:3001',
-    ].filter(Boolean);
+    ].filter((url): url is string => Boolean(url));
     
     const originUrl = origin ? new URL(origin) : null;
     const isValidOrigin = originUrl && allowedOrigins.some(allowed => {

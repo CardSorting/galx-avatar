@@ -161,7 +161,6 @@ export function MintSuccessCelebration({
           </div>
         </div>
       </Modal>
-    </>
   );
 }
 

@@ -44,9 +44,7 @@ export function useCollections({
       setIsLoading(true);
       setError(null);
       
-      const filterOptions = options.filter 
-        ? { isPublic: options.filter === 'public' }
-        : undefined;
+      const filterOptions = options.filter || undefined;
       
       const data = await collectionStorageService.getUserCollections(userId, {
         search: options.search,
