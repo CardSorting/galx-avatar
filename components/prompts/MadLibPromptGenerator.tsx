@@ -186,8 +186,37 @@ export const MadLibPromptGenerator: React.FC<MadLibPromptGeneratorProps> = ({
     return null;
   };
 
+  // Determine current step for progress indicator
+  const currentStep = template ? 2 : 1;
+
   return (
     <div className="w-full space-y-6">
+      {/* Step Indicator */}
+      <div className="flex items-center gap-4 mb-2">
+        <div className="flex items-center gap-2 flex-1">
+          <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold transition-all ${
+            currentStep >= 1 
+              ? 'bg-accent/20 text-accent border-2 border-accent/30' 
+              : 'bg-surface-100 text-slate-400 border-2 border-white/10'
+          }`}>
+            {template ? '✓' : '1'}
+          </div>
+          <div className="flex-1 h-0.5 bg-white/10">
+            <div className={`h-full transition-all ${currentStep >= 2 ? 'bg-accent w-full' : 'bg-transparent w-0'}`} />
+          </div>
+          <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-semibold transition-all ${
+            currentStep >= 2 
+              ? 'bg-accent/20 text-accent border-2 border-accent/30' 
+              : 'bg-surface-100 text-slate-400 border-2 border-white/10'
+          }`}>
+            2
+          </div>
+        </div>
+        <div className="text-xs text-slate-400">
+          {currentStep === 1 ? 'Step 1: Create Template' : 'Step 2: Customize & Apply'}
+        </div>
+      </div>
+
       {/* Input Mode Toggle */}
       <div className="flex items-center gap-2 p-1 bg-surface-100 rounded-lg border border-white/10">
         <button
@@ -198,8 +227,9 @@ export const MadLibPromptGenerator: React.FC<MadLibPromptGeneratorProps> = ({
               ? 'bg-accent/20 text-accent border border-accent/30'
               : 'text-slate-400 hover:text-white'
           } disabled:opacity-50`}
+          title="Enter your description as free-form text"
         >
-          Raw Text
+          Quick Input
         </button>
         <button
           onClick={() => setInputMode('structured')}
@@ -209,43 +239,60 @@ export const MadLibPromptGenerator: React.FC<MadLibPromptGeneratorProps> = ({
               ? 'bg-accent/20 text-accent border border-accent/30'
               : 'text-slate-400 hover:text-white'
           } disabled:opacity-50`}
+          title="Organize your description by sections"
         >
-          Structured Sections
+          Organized Sections
         </button>
       </div>
 
       {/* Input Area */}
-      {inputMode === 'raw' ? (
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-400 mb-2">
-              Enter your prompt description
-            </label>
-            <textarea
-              value={rawInput}
-              onChange={(e) => setRawInput(e.target.value)}
-              disabled={disabled}
-              placeholder="e.g., Soft black-to-crimson gradient with drifting petals..."
-              className="w-full h-32 input resize-none"
-            />
+      {!template && (
+        <div className="glass rounded-xl p-5 border border-white/10">
+          <div className="mb-3 flex items-start justify-between">
+            <div>
+              <label className="block text-sm font-semibold text-white mb-1">
+                {inputMode === 'raw' ? 'Describe Your Vision' : 'Build Your Character'}
+              </label>
+              <p className="text-xs text-slate-400">
+                {inputMode === 'raw' 
+                  ? 'Describe your character in any way you like -  automatically extract the key elements'
+                  : 'Fill in the sections below to create a structured description'}
+              </p>
+            </div>
           </div>
-          <Button
-            onClick={handleGenerateTemplate}
-            disabled={disabled || !rawInput.trim()}
-            variant="secondary"
-            size="md"
-            className="w-full"
-          >
-            Generate Template
-          </Button>
+
+          {inputMode === 'raw' ? (
+            <div className="space-y-4">
+              <textarea
+                value={rawInput}
+                onChange={(e) => setRawInput(e.target.value)}
+                disabled={disabled}
+                placeholder="Example: A mystical forest elf with luminescent green eyes, wearing iridescent silk robes, standing in a soft black-to-crimson gradient background with drifting petals and ethereal shimmer..."
+                className="w-full h-32 input resize-none text-sm"
+              />
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                <span>💡</span>
+                <span>Tip: Include colors, materials, accessories, and effects for best results</span>
+              </div>
+              <Button
+                onClick={handleGenerateTemplate}
+                disabled={disabled || !rawInput.trim()}
+                variant="gradient"
+                size="md"
+                className="w-full"
+              >
+                ✨ Generate Template
+              </Button>
+            </div>
+          ) : (
+            <StructuredInputSections
+              sections={sections}
+              onChange={setSections}
+              disabled={disabled}
+              onGenerate={handleGenerateTemplate}
+            />
+          )}
         </div>
-      ) : (
-        <StructuredInputSections
-          sections={sections}
-          onChange={setSections}
-          disabled={disabled}
-          onGenerate={handleGenerateTemplate}
-        />
       )}
 
       {/* Template Output */}
@@ -468,12 +515,34 @@ const TemplateDisplay: React.FC<TemplateDisplayProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Success Message */}
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="glass rounded-xl p-4 border border-accent/30 bg-accent/5"
+      >
+        <div className="flex items-start gap-3">
+          <span className="text-xl">✨</span>
+          <div className="flex-1">
+            <p className="text-sm font-semibold text-white mb-1">Template Generated Successfully!</p>
+            <p className="text-xs text-slate-400">
+              We've extracted {template.slots.length} customizable elements. Fill them in below or randomize for instant inspiration.
+            </p>
+          </div>
+        </div>
+      </motion.div>
+
       {/* Template Overview */}
       <div className="glass rounded-xl p-4 border border-white/10">
         <div className="flex items-center justify-between mb-3">
-          <label className="block text-sm font-semibold text-white">
-            Generated Template
-          </label>
+          <div>
+            <label className="block text-sm font-semibold text-white mb-0.5">
+              Your Template Structure
+            </label>
+            <p className="text-xs text-slate-400">
+              Elements in <span className="text-accent font-mono">{`{BRACKETS}`}</span> can be customized below
+            </p>
+          </div>
           <div className="flex items-center gap-2">
             <Button
               onClick={onRandomizeAll}
@@ -481,6 +550,7 @@ const TemplateDisplay: React.FC<TemplateDisplayProps> = ({
               variant="ghost"
               size="sm"
               leftIcon={<span>🎲</span>}
+              title="Fill all slots with random values from our curated pools"
             >
               Randomize All
             </Button>
@@ -488,7 +558,7 @@ const TemplateDisplay: React.FC<TemplateDisplayProps> = ({
               onClick={onCopy}
               disabled={disabled || !previewText}
               className="px-3 py-1.5 text-xs bg-surface-100 hover:bg-surface-200 border border-white/10 rounded-lg text-slate-400 hover:text-white transition-all disabled:opacity-50 flex items-center gap-1.5"
-              title="Copy prompt"
+              title="Copy the final prompt to clipboard"
             >
               <span>📋</span>
               Copy
@@ -506,12 +576,19 @@ const TemplateDisplay: React.FC<TemplateDisplayProps> = ({
       {template.slots.length > 0 && (
         <div className="glass rounded-xl p-4 border border-white/10">
           <div className="flex items-center justify-between mb-3">
-            <label className="block text-sm font-semibold text-white">
-              Fill in the Blanks
-            </label>
-            <span className="text-xs text-slate-400">
-              {Object.values(slotValues).filter(v => v && v.trim() !== '').length} / {template.slots.length} filled
-            </span>
+            <div>
+              <label className="block text-sm font-semibold text-white mb-0.5">
+                Customize Each Element
+              </label>
+              <p className="text-xs text-slate-400">
+                Edit the values below or click 🎲 to randomize from curated options
+              </p>
+            </div>
+            <div className="px-2 py-1 rounded-full bg-surface-100 border border-white/10">
+              <span className="text-xs font-medium text-slate-400">
+                {Object.values(slotValues).filter(v => v && v.trim() !== '').length} / {template.slots.length}
+              </span>
+            </div>
           </div>
           <div className="space-y-3">
             {template.slots.map((slot, index) => (
@@ -522,6 +599,8 @@ const TemplateDisplay: React.FC<TemplateDisplayProps> = ({
                 onChange={(value) => onSlotChange(slot.type, value)}
                 onRandomize={() => onRandomizeSlot(slot.type)}
                 disabled={disabled}
+                index={index}
+                total={template.slots.length}
               />
             ))}
           </div>
@@ -531,32 +610,47 @@ const TemplateDisplay: React.FC<TemplateDisplayProps> = ({
       {/* Live Preview */}
       <div className="glass rounded-xl p-4 border border-white/10">
         <div className="flex items-center justify-between mb-3">
-          <label className="block text-sm font-semibold text-white">
-            Live Preview
-          </label>
+          <div>
+            <label className="block text-sm font-semibold text-white mb-0.5">
+              Live Preview
+            </label>
+            <p className="text-xs text-slate-400">
+              See your final prompt update in real-time as you make changes
+            </p>
+          </div>
           {hasFilledValues && (
-            <span className="text-xs px-2 py-1 bg-accent/20 text-accent rounded-full border border-accent/30">
-              Ready
+            <span className="text-xs px-2 py-1 bg-accent/20 text-accent rounded-full border border-accent/30 font-medium">
+              ✓ Ready
             </span>
           )}
         </div>
-        <div className="p-4 bg-gradient-to-br from-surface-50 to-surface-100 rounded-lg border border-white/10 min-h-[80px]">
-          <p className="text-sm text-white whitespace-pre-wrap leading-relaxed">
+        <div className="p-4 bg-gradient-to-br from-surface-50 to-surface-100 rounded-lg border border-white/10 min-h-[80px] relative overflow-hidden">
+          <div className="absolute top-2 right-2 text-xs text-slate-500 font-mono">
+            {previewText.split(' ').length} words
+          </div>
+          <p className="text-sm text-white whitespace-pre-wrap leading-relaxed pr-12">
             {previewText}
           </p>
         </div>
       </div>
 
       {/* Primary Action Button */}
-      <Button
-        onClick={onUsePrompt}
-        disabled={disabled || !filledPrompt}
-        variant="gradient"
-        size="lg"
-        className="w-full shadow-glow"
-      >
-        ✨ Apply This Prompt
-      </Button>
+      <div className="space-y-2">
+        <Button
+          onClick={onUsePrompt}
+          disabled={disabled || !filledPrompt}
+          variant="gradient"
+          size="lg"
+          className="w-full shadow-glow"
+        >
+          ✨ Apply This Prompt
+        </Button>
+        {!filledPrompt && (
+          <p className="text-xs text-center text-slate-500">
+            Fill in at least one element above to enable
+          </p>
+        )}
+      </div>
     </div>
   );
 };
@@ -570,6 +664,8 @@ interface SlotInputProps {
   onChange: (value: string) => void;
   onRandomize: () => void;
   disabled?: boolean;
+  index?: number;
+  total?: number;
 }
 
 const SlotInput: React.FC<SlotInputProps> = ({
@@ -578,30 +674,46 @@ const SlotInput: React.FC<SlotInputProps> = ({
   onChange,
   onRandomize,
   disabled,
+  index = 0,
+  total = 0,
 }) => {
+  const hasValue = value && value.trim() !== '';
+  const slotTypeLabel = slot.type.replace(/_/g, ' ').toLowerCase();
+  
   return (
-    <div className="flex items-center gap-2">
-      <div className="flex-1">
-        <label className="block text-xs text-slate-400 mb-1">
-          {slot.type.replace(/_/g, ' ')}
-        </label>
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
+    <div className="group relative p-3 rounded-lg border border-white/10 hover:border-accent/20 transition-all bg-surface-50/50">
+      <div className="flex items-start gap-3">
+        <div className="flex-1">
+          <div className="flex items-center gap-2 mb-1.5">
+            <label className="block text-xs font-medium text-white">
+              {slot.type.replace(/_/g, ' ')}
+            </label>
+            {hasValue && (
+              <span className="text-xs text-accent">✓</span>
+            )}
+          </div>
+          <input
+            type="text"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            disabled={disabled}
+            placeholder={slot.originalText || `Enter ${slotTypeLabel}...`}
+            className="w-full input text-sm bg-surface-100 border-white/10 focus:border-accent/30"
+          />
+          <p className="text-xs text-slate-500 mt-1">
+            Original: <span className="text-slate-400 italic">{slot.originalText}</span>
+          </p>
+        </div>
+        <button
+          onClick={onRandomize}
           disabled={disabled}
-          placeholder={slot.originalText}
-          className="w-full input text-sm"
-        />
+          className="mt-6 px-3 py-2 text-xs bg-surface-100 hover:bg-accent/20 hover:border-accent/30 border border-white/10 rounded-lg text-slate-400 hover:text-accent transition-all disabled:opacity-50 flex items-center gap-1"
+          title={`Get a random ${slotTypeLabel} from curated options`}
+        >
+          <span>🎲</span>
+          <span className="hidden sm:inline">Random</span>
+        </button>
       </div>
-      <button
-        onClick={onRandomize}
-        disabled={disabled}
-        className="mt-6 px-3 py-2 text-xs bg-surface-100 hover:bg-surface-200 border border-white/10 rounded-lg text-slate-400 hover:text-white transition-all disabled:opacity-50"
-        title="Randomize"
-      >
-        🎲
-      </button>
     </div>
   );
 };
