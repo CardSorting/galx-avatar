@@ -138,6 +138,43 @@ export const useAvatarStudio = () => {
     }
   }, [user]);
 
+  const transform = useCallback(async (imageData: string, stylePrompt: string) => {
+    if (!imageData || !stylePrompt.trim()) return null;
+    dispatch({ type: 'GENERATE_START' });
+    
+    try {
+      const { imageData: transformedImageData } = await apiClient.editAvatar(imageData, stylePrompt);
+      const newAvatar = createAvatar(transformedImageData, stylePrompt);
+      
+      // Save to IndexedDB (local storage)
+      await avatarStorage.saveAvatar(newAvatar);
+      
+      // Save to Supabase if user is authenticated
+      if (user?.id) {
+        try {
+          await avatarStorageService.createAvatar(
+            transformedImageData,
+            stylePrompt,
+            user.id,
+            true, // isPublic
+            undefined // parentId
+          );
+        } catch (dbError) {
+          // Log but don't fail the transformation if DB save fails
+          console.warn('Failed to save transformed avatar to database:', dbError);
+        }
+      }
+      
+      dispatch({ type: 'GENERATE_SUCCESS', payload: newAvatar });
+      return newAvatar;
+    } catch (error: unknown) {
+      console.error("Transformation workflow failed:", error);
+      const message = error instanceof Error ? error.message : 'Transformation failed';
+      dispatch({ type: 'GENERATE_FAILURE', payload: message });
+      return null;
+    }
+  }, [user]);
+
   const edit = useCallback(async (instruction: string) => {
     if (!selectedAvatar || !instruction.trim()) return null;
     dispatch({ type: 'EDIT_START' });
@@ -208,6 +245,7 @@ export const useAvatarStudio = () => {
     selectedAvatar,
     actions: {
       generate,
+      transform,
       edit,
       selectAvatar,
       deleteAvatar,

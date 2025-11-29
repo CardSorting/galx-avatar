@@ -90,7 +90,9 @@ export default function StudioPage() {
         {currentStep === 1 && (
           <IdeationStep 
             onGenerate={actions.generate}
+            onTransform={actions.transform}
             isGenerating={state.loadingState === 'generating'}
+            isTransforming={state.loadingState === 'generating'}
           />
         )}
 
