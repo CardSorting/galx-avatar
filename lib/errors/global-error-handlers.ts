@@ -16,6 +16,7 @@
  */
 
 import { logError } from './error-logger';
+import { isChunkLoadError, recoverFromChunkLoadError } from './chunk-load-error-recovery';
 
 let isInitialized = false;
 
@@ -38,9 +39,25 @@ export function initializeGlobalErrorHandlers(): void {
 
   // Handle unhandled promise rejections
   window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
-    const error = event.reason instanceof Error 
-      ? event.reason 
-      : new Error(String(event.reason));
+    const reason = event.reason;
+    
+    // Check for chunk loading errors first and attempt recovery
+    if (isChunkLoadError(reason)) {
+      const errorMessage = reason instanceof Error ? reason.message : String(reason);
+      logError(new Error(`Chunk loading error: ${errorMessage}`), {
+        type: 'chunkLoadError',
+        async: true,
+      });
+      
+      if (recoverFromChunkLoadError(reason)) {
+        event.preventDefault();
+        return;
+      }
+    }
+    
+    const error = reason instanceof Error 
+      ? reason 
+      : new Error(String(reason));
     
     logError(error, {
       type: 'unhandledRejection',
@@ -53,11 +70,29 @@ export function initializeGlobalErrorHandlers(): void {
 
   // Handle uncaught errors (fallback for errors not caught by error boundaries)
   window.addEventListener('error', (event: ErrorEvent) => {
-    const error = event.error instanceof Error
+    const error = event.error || event.message;
+    
+    // Check for chunk loading errors first and attempt recovery
+    if (isChunkLoadError(error)) {
+      const errorMessage = event.message || String(error);
+      logError(new Error(`Webpack/chunk loading error: ${errorMessage}`), {
+        type: 'webpackError',
+        filename: event.filename,
+        lineno: event.lineno,
+        colno: event.colno,
+      });
+      
+      if (recoverFromChunkLoadError(error)) {
+        event.preventDefault();
+        return;
+      }
+    }
+    
+    const errorObj = event.error instanceof Error
       ? event.error
       : new Error(event.message || 'Unknown error');
 
-    logError(error, {
+    logError(errorObj, {
       type: 'uncaughtError',
       filename: event.filename,
       lineno: event.lineno,
