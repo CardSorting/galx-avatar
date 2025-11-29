@@ -43,10 +43,13 @@ function sanitizeRpcUrl(network: string, candidate?: string): string {
   try {
     const url = new URL(candidate);
     if (!ALLOWED_RPC_HOSTS.has(url.hostname)) {
+      // Log when fallback is used for security monitoring
+      console.warn(`[SECURITY] Blocked RPC URL from allowlist: ${candidate}. Using fallback: ${fallback}`);
       return fallback;
     }
     return url.toString();
   } catch {
+    console.warn(`[SECURITY] Invalid RPC URL format: ${candidate}. Using fallback: ${fallback}`);
     return fallback;
   }
 }
@@ -59,10 +62,13 @@ function sanitizeBundlrUrl(network: string, candidate?: string): string {
   try {
     const url = new URL(candidate);
     if (!url.protocol.startsWith('http') || !ALLOWED_BUNDLR_HOSTS.has(url.hostname)) {
+      // Log when fallback is used for security monitoring
+      console.warn(`[SECURITY] Blocked Bundlr URL from allowlist: ${candidate}. Using fallback: ${fallback}`);
       return fallback;
     }
     return url.toString();
   } catch {
+    console.warn(`[SECURITY] Invalid Bundlr URL format: ${candidate}. Using fallback: ${fallback}`);
     return fallback;
   }
 }

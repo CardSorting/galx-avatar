@@ -162,10 +162,31 @@ export function useSolanaWallet(): UseSolanaWalletReturn {
         await connect();
       }
 
+      // Fetch server-issued nonce for enhanced security
+      let statement = 'I accept the Terms of Service and Privacy Policy at https://dreambeesart.com/terms';
+      try {
+        const nonceResponse = await fetch('/api/auth/wallet-nonce', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        });
+        
+        if (nonceResponse.ok) {
+          const { nonce, statement: serverStatement } = await nonceResponse.json();
+          if (nonce && serverStatement) {
+            statement = `${serverStatement}\n\nNonce: ${nonce}`;
+          }
+        }
+      } catch (nonceError) {
+        // If nonce fetch fails, continue with default statement (backward compatibility)
+        console.warn('Failed to fetch nonce, using default statement:', nonceError);
+      }
+
       // Sign in with Supabase using Web3 authentication
       const { data, error: authError } = await supabase.auth.signInWithWeb3({
         chain: 'solana',
-        statement: 'I accept the Terms of Service and Privacy Policy at https://dreambeesart.com/terms',
+        statement,
         wallet: solana,
       });
 

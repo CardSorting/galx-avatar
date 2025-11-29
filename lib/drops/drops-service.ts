@@ -16,28 +16,32 @@ export class DropsService {
    * Create a new drop record in the database
    */
   async createDrop(drop: NFTDropInsert): Promise<NFTDrop> {
-    const { data, error } = await this.supabase
-      .from('nft_drops')
+    const { data, error } = await (this.supabase
+      .from('nft_drops' as any)
       .insert(drop)
       .select()
-      .single();
+      .single() as unknown as Promise<{ data: NFTDrop | null; error: any }>);
 
     if (error) {
       throw new Error(`Failed to create drop: ${error.message}`);
     }
 
-    return data as NFTDrop;
+    if (!data) {
+      throw new Error('Failed to create drop: No data returned');
+    }
+
+    return data;
   }
 
   /**
    * Get a drop by ID
    */
   async getDrop(dropId: string): Promise<NFTDrop | null> {
-    const { data, error } = await this.supabase
-      .from('nft_drops')
+    const { data, error } = await (this.supabase
+      .from('nft_drops' as any)
       .select('*')
       .eq('id', dropId)
-      .single();
+      .single() as unknown as Promise<{ data: NFTDrop | null; error: any }>);
 
     if (error) {
       if (error.code === 'PGRST116') {
@@ -46,18 +50,18 @@ export class DropsService {
       throw new Error(`Failed to fetch drop: ${error.message}`);
     }
 
-    return data as NFTDrop;
+    return data;
   }
 
   /**
    * Get a drop by Candy Machine address
    */
   async getDropByCandyMachineAddress(address: string): Promise<NFTDrop | null> {
-    const { data, error } = await this.supabase
-      .from('nft_drops')
+    const { data, error } = await (this.supabase
+      .from('nft_drops' as any)
       .select('*')
       .eq('candy_machine_address', address)
-      .single();
+      .single() as unknown as Promise<{ data: NFTDrop | null; error: any }>);
 
     if (error) {
       if (error.code === 'PGRST116') {
@@ -66,80 +70,63 @@ export class DropsService {
       throw new Error(`Failed to fetch drop: ${error.message}`);
     }
 
-    return data as NFTDrop;
+    return data;
   }
 
   /**
    * Get all drops for a user
    */
   async getUserDrops(userId: string): Promise<NFTDrop[]> {
-    const { data, error } = await this.supabase
-      .from('nft_drops')
+    const { data, error } = await (this.supabase
+      .from('nft_drops' as any)
       .select('*')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false }) as unknown as Promise<{ data: NFTDrop[] | null; error: any }>);
 
     if (error) {
       throw new Error(`Failed to fetch drops: ${error.message}`);
     }
 
-    return (data || []) as NFTDrop[];
+    return data || [];
   }
 
   /**
    * Get all active public drops
    */
   async getActiveDrops(): Promise<NFTDrop[]> {
-    const { data, error } = await this.supabase
-      .from('nft_drops')
+    const { data, error } = await (this.supabase
+      .from('nft_drops' as any)
       .select('*')
       .eq('is_active', true)
-      .order('start_date', { ascending: true, nullsFirst: false });
+      .order('start_date', { ascending: true, nullsFirst: false }) as unknown as Promise<{ data: NFTDrop[] | null; error: any }>);
 
     if (error) {
       throw new Error(`Failed to fetch active drops: ${error.message}`);
     }
 
-    return (data || []) as NFTDrop[];
+    return data || [];
   }
 
   /**
    * Update a drop
    */
   async updateDrop(dropId: string, updates: NFTDropUpdate): Promise<NFTDrop> {
-    const { data, error } = await this.supabase
-      .from('nft_drops')
+    const { data, error } = await (this.supabase
+      .from('nft_drops' as any)
       .update(updates)
       .eq('id', dropId)
       .select()
-      .single();
+      .single() as unknown as Promise<{ data: NFTDrop | null; error: any }>);
 
     if (error) {
       throw new Error(`Failed to update drop: ${error.message}`);
     }
 
-    return data as NFTDrop;
-  }
-
-  /**
-   * Update minted count for a drop
-   */
-  async incrementMintedCount(dropId: string): Promise<void> {
-    const { error } = await this.supabase.rpc('increment_drop_minted_count', {
-      drop_id: dropId,
-    });
-
-    // If RPC function doesn't exist, use direct update
-    if (error && error.message.includes('function') && error.message.includes('does not exist')) {
-      const drop = await this.getDrop(dropId);
-      if (drop) {
-        await this.updateDrop(dropId, {
-          minted_count: drop.minted_count + 1,
-        });
-      }
-  } else if (error) {
-      throw new Error(`Failed to increment minted count: ${error.message}`);
+    if (!data) {
+      throw new Error('Failed to update drop: No data returned');
     }
+
+    return data;
   }
 
   /**
@@ -178,10 +165,10 @@ export class DropsService {
    * Delete a drop
    */
   async deleteDrop(dropId: string): Promise<void> {
-    const { error } = await this.supabase
-      .from('nft_drops')
+    const { error } = await (this.supabase
+      .from('nft_drops' as any)
       .delete()
-      .eq('id', dropId);
+      .eq('id', dropId) as unknown as Promise<{ error: any }>);
 
     if (error) {
       throw new Error(`Failed to delete drop: ${error.message}`);

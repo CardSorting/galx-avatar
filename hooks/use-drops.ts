@@ -38,7 +38,6 @@ export interface UseDropsReturn {
   getDropStatus: (drop: NFTDrop) => DropStatusInfo;
   deleteDrop: (dropId: string) => Promise<void>;
   updateDrop: (dropId: string, updates: Partial<NFTDrop>) => Promise<NFTDrop>;
-  incrementMintedCount: (dropId: string) => Promise<void>;
   getCollectionAvatars: (collectionId: string) => Promise<Array<{
     id: string;
     image_url: string;
@@ -121,16 +120,6 @@ export function useDrops(): UseDropsReturn {
     }
   }, []);
 
-  const incrementMintedCount = useCallback(async (dropId: string): Promise<void> => {
-    try {
-      await dropsService.incrementMintedCount(dropId);
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to increment minted count';
-      setError(errorMessage);
-      throw err;
-    }
-  }, []);
-
   const getCollectionAvatars = useCallback(async (collectionId: string) => {
     try {
       return await dropsService.getCollectionAvatars(collectionId);
@@ -151,7 +140,6 @@ export function useDrops(): UseDropsReturn {
     getDropStatus,
     deleteDrop,
     updateDrop,
-    incrementMintedCount,
     getCollectionAvatars,
     setCreationProgress,
     setTransactionStatus,

@@ -39,13 +39,3 @@ export type { UseCandyMachineBlockchainReturn } from './use-candy-machine-blockc
 export { useCandyMachineState } from './use-candy-machine-state';
 export type { UseCandyMachineStateOptions, UseCandyMachineStateReturn } from './use-candy-machine-state';
 
-/**
- * @deprecated Legacy hook - Use modern hooks instead:
- * - useDropsCreation() for creating drops
- * - useDropsMinting() for minting
- * - useDrops() for drop business logic
- * - useCandyMachineBlockchain() for blockchain operations
- */
-export { useCandyMachine } from './use-candy-machine';
-export type { UseCandyMachineReturn } from './use-candy-machine';
-
