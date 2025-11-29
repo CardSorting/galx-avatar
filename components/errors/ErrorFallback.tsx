@@ -97,7 +97,7 @@ export function ErrorFallback({
                 {error.message}
               </p>
               <pre className="text-xs text-slate-400 whitespace-pre-wrap break-words">
-                {errorInfo.componentStack}
+                {errorInfo.componentStack ?? 'No component stack available'}
               </pre>
             </div>
           </details>
