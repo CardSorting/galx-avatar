@@ -9,14 +9,53 @@ interface ImageUploadStepProps {
   isTransforming: boolean;
 }
 
+// Category configuration for visual organization
+const CATEGORY_CONFIG: Record<string, { label: string; icon: string; description: string }> = {
+  stylized: {
+    label: 'Stylized',
+    icon: '🎭',
+    description: 'Artistic and creative transformations',
+  },
+  realistic: {
+    label: 'Realistic',
+    icon: '📷',
+    description: 'Photorealistic enhancements',
+  },
+  artistic: {
+    label: 'Artistic',
+    icon: '🖼️',
+    description: 'Traditional and digital art styles',
+  },
+  retro: {
+    label: 'Retro',
+    icon: '🕹️',
+    description: 'Nostalgic and vintage aesthetics',
+  },
+};
+
 export const ImageUploadStep: React.FC<ImageUploadStepProps> = ({ onTransform, isTransforming }) => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Get styles from factory
+  // Get styles from factory and group by category
   const styles = useMemo(() => avatarStyleService.getAllStyles(), []);
+  
+  const stylesByCategory = useMemo(() => {
+    const grouped: Record<string, AvatarStyle[]> = {};
+    styles.forEach(style => {
+      const category = style.category || 'other';
+      if (!grouped[category]) {
+        grouped[category] = [];
+      }
+      grouped[category].push(style);
+    });
+    return grouped;
+  }, [styles]);
+
+  // Category order for display
+  const categoryOrder: Array<keyof typeof CATEGORY_CONFIG> = ['stylized', 'realistic', 'artistic', 'retro'];
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -103,9 +142,9 @@ export const ImageUploadStep: React.FC<ImageUploadStepProps> = ({ onTransform, i
   };
 
   return (
-    <div className="max-w-2xl mx-auto w-full animate-fade-in">
-      <div className="glass rounded-2xl p-8 text-center">
-        <div className="mb-6">
+    <div className="max-w-3xl mx-auto w-full animate-fade-in">
+      <div className="glass rounded-2xl p-8">
+        <div className="text-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent to-magenta mx-auto flex items-center justify-center shadow-lg shadow-accent/20 mb-4 text-3xl">
             📤
           </div>
@@ -113,7 +152,7 @@ export const ImageUploadStep: React.FC<ImageUploadStepProps> = ({ onTransform, i
           <p className="text-slate-400">Upload an image and transform it with AI style magic.</p>
         </div>
 
-        <div className="space-y-6 text-left">
+        <div className="space-y-8 text-left">
           {/* Image Upload Area */}
           {!previewUrl ? (
             <div
@@ -164,57 +203,144 @@ export const ImageUploadStep: React.FC<ImageUploadStepProps> = ({ onTransform, i
 
           {/* Style Selection */}
           {previewUrl && (
-            <div>
-              <label className="block text-sm font-medium text-slate-400 mb-3">
-                Choose a Style Transformation
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                {styles.map((style: AvatarStyle) => (
-                  <button
-                    key={style.id}
-                    onClick={() => setSelectedStyle(style.id)}
-                    disabled={isTransforming}
-                    className={`p-4 rounded-xl border-2 transition-all text-left ${
-                      selectedStyle === style.id
-                        ? 'border-accent bg-accent/20 shadow-lg shadow-accent/20'
-                        : 'border-white/[0.1] bg-surface-100 hover:border-white/[0.2] hover:bg-surface-200'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <span className="text-2xl">{style.icon}</span>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-white font-medium mb-1">{style.name}</h3>
-                        <p className="text-xs text-slate-400 line-clamp-2">{style.description}</p>
-                      </div>
-                      {selectedStyle === style.id && (
-                        <div className="w-5 h-5 rounded-full bg-accent flex items-center justify-center flex-shrink-0">
-                          <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                          </svg>
-                        </div>
-                      )}
-                    </div>
-                  </button>
-                ))}
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-lg font-display font-bold text-white mb-1">
+                  Choose a Style Transformation
+                </h3>
+                <p className="text-sm text-slate-400">
+                  Select a style category and transformation to apply to your image
+                </p>
               </div>
+
+              {/* Grouped Styles by Category */}
+              <div className="space-y-6">
+                {categoryOrder.map((categoryKey) => {
+                  const categoryStyles = stylesByCategory[categoryKey];
+                  if (!categoryStyles || categoryStyles.length === 0) return null;
+
+                  const categoryInfo = CATEGORY_CONFIG[categoryKey];
+                  if (!categoryInfo) return null;
+
+                  return (
+                    <div key={categoryKey} className="space-y-3">
+                      {/* Category Header */}
+                      <div className="flex items-center gap-3 pb-2 border-b border-white/[0.06]">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xl">{categoryInfo.icon}</span>
+                          <div>
+                            <h4 className="text-sm font-semibold text-white">
+                              {categoryInfo.label}
+                            </h4>
+                            <p className="text-xs text-slate-500">
+                              {categoryInfo.description}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Style Cards Grid */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {categoryStyles.map((style: AvatarStyle) => (
+                          <button
+                            key={style.id}
+                            onClick={() => setSelectedStyle(style.id)}
+                            disabled={isTransforming}
+                            className={`group relative p-4 rounded-xl border-2 transition-all text-left overflow-hidden ${
+                              selectedStyle === style.id
+                                ? 'border-accent bg-gradient-to-br from-accent/20 to-accent/10 shadow-lg shadow-accent/20 scale-[1.02]'
+                                : 'border-white/[0.08] bg-surface-100 hover:border-accent/30 hover:bg-surface-200/50'
+                            } disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100`}
+                          >
+                            {/* Selection Indicator */}
+                            {selectedStyle === style.id && (
+                              <div className="absolute top-0 right-0 w-0 h-0 border-t-[20px] border-r-[20px] border-t-accent/30 border-r-transparent">
+                                <div className="absolute -top-[18px] right-[2px] w-4 h-4">
+                                  <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                                  </svg>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Style Content */}
+                            <div className="flex items-start gap-3 relative z-10">
+                              <div className={`text-3xl transition-transform ${
+                                selectedStyle === style.id ? 'scale-110' : 'group-hover:scale-110'
+                              }`}>
+                                {style.icon}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h5 className={`font-semibold mb-1.5 transition-colors ${
+                                  selectedStyle === style.id
+                                    ? 'text-accent'
+                                    : 'text-white group-hover:text-accent/80'
+                                }`}>
+                                  {style.name}
+                                </h5>
+                                <p className="text-xs text-slate-400 leading-relaxed line-clamp-2">
+                                  {style.description}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Hover Effect */}
+                            {selectedStyle !== style.id && (
+                              <div className="absolute inset-0 bg-gradient-to-br from-accent/0 to-accent/0 group-hover:from-accent/5 group-hover:to-transparent transition-all rounded-xl pointer-events-none" />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Selected Style Summary */}
+              {selectedStyle && (() => {
+                const selectedStyleData = styles.find(s => s.id === selectedStyle);
+                if (!selectedStyleData) return null;
+                
+                return (
+                  <div className="mt-4 p-4 rounded-xl bg-accent/10 border border-accent/20">
+                    <div className="flex items-center gap-3">
+                      <div className="text-2xl">
+                        {selectedStyleData.icon}
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-white">
+                          Selected: <span className="text-accent">
+                            {selectedStyleData.name}
+                          </span>
+                        </p>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          {selectedStyleData.description}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 
           {/* Transform Button */}
           {previewUrl && selectedStyle && (
-            <Button
-              onClick={handleTransform}
-              disabled={isTransforming || !selectedImage || !selectedStyle}
-              isLoading={isTransforming}
-              variant="gradient"
-              size="lg"
-              className="w-full shadow-glow"
-            >
-              {isTransforming ? 'Transforming...' : 'Transform Avatar'}
-            </Button>
+            <div className="pt-4 border-t border-white/[0.06]">
+              <Button
+                onClick={handleTransform}
+                disabled={isTransforming || !selectedImage || !selectedStyle}
+                isLoading={isTransforming}
+                variant="gradient"
+                size="lg"
+                className="w-full shadow-glow"
+              >
+                {isTransforming ? 'Transforming...' : 'Transform Avatar'}
+              </Button>
+            </div>
           )}
 
-          <div className="flex items-center justify-center gap-2 text-xs text-slate-500">
+          <div className="flex items-center justify-center gap-2 text-xs text-slate-500 pt-4 border-t border-white/[0.06]">
             <span>Powered by</span>
             <span className="font-mono text-accent">gemini-2.5-flash-image</span>
           </div>
