@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { PresetTemplates } from '@/components/prompts';
 import { DEFAULT_AVATAR_PROMPT } from '@/lib/constants/gemini';
 
 interface IdeationStepProps {
@@ -25,6 +26,13 @@ export const IdeationStep: React.FC<IdeationStepProps> = ({ onGenerate, isGenera
 
         <div className="space-y-6 text-left">
           <div className="relative group">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm font-medium text-slate-400">Character Description</label>
+              <PresetTemplates
+                onSelectTemplate={(templatePrompt) => setPrompt(templatePrompt)}
+                disabled={isGenerating}
+              />
+            </div>
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}

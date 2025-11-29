@@ -42,7 +42,10 @@ export type AnalyticsEvent =
   // Search events
   | 'search_performed'
   // Feature usage
-  | 'feature_used';
+  | 'feature_used'
+  // Template events
+  | 'preset_templates_opened'
+  | 'preset_template_selected';
 
 // Event properties types
 interface BaseEventProperties {
@@ -72,12 +75,19 @@ interface SearchProperties extends BaseEventProperties {
   results_count: number;
 }
 
+interface PresetTemplateSelectedProperties extends BaseEventProperties {
+  template_id: string;
+  template_category: string;
+  template_title: string;
+}
+
 // Union type for all event properties
 type EventProperties = 
   | AvatarCreatedProperties
   | SubscriptionProperties
   | UpgradeModalProperties
   | SearchProperties
+  | PresetTemplateSelectedProperties
   | BaseEventProperties;
 
 // Check if we're in production

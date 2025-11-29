@@ -7,6 +7,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { UsageBar } from '@/components/ui/UsageBar';
 import { UpgradeModal, UsageWarningBanner } from '@/components/ui/UpgradeModal';
+import { PresetTemplates } from '@/components/prompts';
 import { avatarStorageService } from '@/lib/supabase/storage';
 import { usageService } from '@/lib/supabase/usage';
 import { apiClient } from '@/lib/client/api';
@@ -182,8 +183,15 @@ export default function CreatePage() {
         className="max-w-2xl mx-auto"
       >
         <div className="glass rounded-2xl p-8">
-          {/* Prompt textarea */}
+          {/* Prompt textarea with preset templates button */}
           <div className="relative mb-6">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm font-medium text-slate-400">Your Avatar Description</label>
+              <PresetTemplates
+                onSelectTemplate={(templatePrompt) => setPrompt(templatePrompt)}
+                disabled={isGenerating}
+              />
+            </div>
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}

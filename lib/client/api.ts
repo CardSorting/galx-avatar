@@ -1,6 +1,7 @@
 'use client';
 
 import type { ApiError, GenerateAvatarResponse, EditAvatarResponse } from '@/types/api';
+import { AVATAR_STYLE_SUFFIX } from '@/lib/constants/gemini';
 
 /**
  * Client-side API client for Gemini endpoints
@@ -33,11 +34,15 @@ class ApiClient {
 
   /**
    * Generate a new avatar from a text prompt
+   * Automatically appends avatar style suffix to ensure consistent formatting
    */
   async generateAvatar(prompt: string): Promise<GenerateAvatarResponse> {
+    // Append style suffix to ensure consistent avatar formatting
+    const enhancedPrompt = `${prompt.trim()}${AVATAR_STYLE_SUFFIX}`;
+    
     return this.request<GenerateAvatarResponse>('/api/gemini/generate', {
       method: 'POST',
-      body: JSON.stringify({ prompt: prompt.trim() }),
+      body: JSON.stringify({ prompt: enhancedPrompt }),
     });
   }
 
