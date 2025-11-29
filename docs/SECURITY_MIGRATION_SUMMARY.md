@@ -100,10 +100,26 @@ Migrated from deprecated/legacy code patterns to modern, secure implementations.
 
 ---
 
+## Migration Applied
+
+✅ **Migration applied to Supabase via MCP**
+- Migration name: `security_harden_mint_accounting`
+- Migration version: `20251129010544`
+- Status: Successfully applied to production database
+
+**Security Features Deployed:**
+1. ✅ Trigger function `prevent_minted_count_client_update()` - Blocks client-side updates to `minted_count`
+2. ✅ Trigger `prevent_minted_count_update` - Enforces the security check on all updates
+3. ✅ RPC function `increment_drop_minted_count()` - Server-side only (permissions revoked from public/authenticated)
+4. ✅ Updated RLS policy - Allows users to update their drops but trigger prevents `minted_count` changes
+
+---
+
 ## Notes
 
 - The `nft_drops` table TypeScript types need to be regenerated (separate task)
 - Type assertions are used temporarily where needed
 - All functionality preserved and enhanced with better security
 - All deprecated/legacy code has been removed for clarity
+- Database migration successfully applied via Supabase MCP tools
 

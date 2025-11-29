@@ -2,17 +2,39 @@
 -- Only allow server-side updates through verified mint-proof endpoint
 
 -- Drop the update policy that allows users to update their drops
--- We'll recreate it to exclude minted_count updates
+-- We'll recreate it after adding the trigger
 DROP POLICY IF EXISTS "Users can update own drops" ON nft_drops;
 
--- Create a more restrictive update policy that prevents minted_count updates
-CREATE POLICY "Users can update own drops (excluding minted_count)" ON nft_drops
+-- Create a trigger function to prevent minted_count changes from client
+-- Server-side updates (via admin client) bypass RLS and triggers
+CREATE OR REPLACE FUNCTION prevent_minted_count_client_update()
+RETURNS TRIGGER AS $$
+BEGIN
+  -- If minted_count is being changed and the user is not service_role (server-side)
+  -- Block the update
+  IF OLD.minted_count IS DISTINCT FROM NEW.minted_count THEN
+    -- Check if this is a service_role operation (server-side)
+    -- Service role operations bypass this check
+    IF current_setting('request.jwt.claims', true)::json->>'role' != 'service_role' THEN
+      RAISE EXCEPTION 'Direct updates to minted_count are not allowed. Use /api/drops/mint-proof endpoint instead.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Create the trigger
+DROP TRIGGER IF EXISTS prevent_minted_count_update ON nft_drops;
+CREATE TRIGGER prevent_minted_count_update
+  BEFORE UPDATE ON nft_drops
+  FOR EACH ROW
+  EXECUTE FUNCTION prevent_minted_count_client_update();
+
+-- Recreate the update policy for users
+CREATE POLICY "Users can update own drops" ON nft_drops
   FOR UPDATE 
   USING (auth.uid() = user_id)
-  WITH CHECK (
-    auth.uid() = user_id 
-    AND OLD.minted_count = NEW.minted_count  -- Prevent minted_count changes
-  );
+  WITH CHECK (auth.uid() = user_id);
 
 -- Create a function to increment minted_count (server-side only, via RPC)
 -- This function will only be callable from server-side code with proper verification
