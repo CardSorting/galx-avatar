@@ -137,9 +137,41 @@ export class DropsService {
           minted_count: drop.minted_count + 1,
         });
       }
-    } else if (error) {
+  } else if (error) {
       throw new Error(`Failed to increment minted count: ${error.message}`);
     }
+  }
+
+  /**
+   * Record a successful mint using a confirmed Solana signature.
+   * Uses a server-side endpoint to verify the transaction before updating DB.
+   */
+  async recordMintProof(params: {
+    dropId: string;
+    signature: string;
+    candyMachineAddress: string;
+  }): Promise<NFTDrop> {
+    const response = await fetch('/api/drops/mint-proof', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        dropId: params.dropId,
+        signature: params.signature,
+        candyMachineAddress: params.candyMachineAddress,
+      }),
+    });
+
+    const payload = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        payload?.error || 'Failed to record mint on server'
+      );
+    }
+
+    return payload.drop as NFTDrop;
   }
 
   /**
@@ -245,4 +277,3 @@ export class DropsService {
 }
 
 export const dropsService = new DropsService();
-

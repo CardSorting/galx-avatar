@@ -95,8 +95,22 @@ export function useDropsMinting(): UseDropsMintingReturn {
           collectionUpdateAuthority: updateAuthority,
         });
 
-        // Step 6: Update database
-        await drops.incrementMintedCount(dropId);
+        // Step 6: Record mint server-side with signature verification
+        const signature =
+          mintResult.signature ||
+          blockchain.transactionStatus?.signature ||
+          '';
+        if (signature) {
+          try {
+            await dropsService.recordMintProof({
+              dropId: drop.id,
+              signature,
+              candyMachineAddress: drop.candy_machine_address,
+            });
+          } catch (recordError) {
+            console.warn('Failed to record mint proof:', recordError);
+          }
+        }
 
         // Step 7: Update transaction status
         drops.setTransactionStatus(blockchain.transactionStatus);
@@ -170,4 +184,3 @@ export function useDropsMinting(): UseDropsMintingReturn {
     mintFromDrop,
   };
 }
-

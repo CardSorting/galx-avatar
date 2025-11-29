@@ -154,40 +154,6 @@ export default function DropMintPage() {
     return true;
   }, [drop, status, isMinting, isConnected, balance, hasEnoughBalance, price, remainingSupply]);
 
-  // Auto-connect on mount if wallet was previously connected
-  useEffect(() => {
-    const autoConnect = async () => {
-      // Check if wallet extension is available and was previously connected
-      const solana = (window as any).solana || (window as any).phantom?.solana || (window as any).braveSolana;
-      
-      if (solana) {
-        // If wallet is already connected (detected by extension), no need to reconnect
-        if (solana.isConnected && solana.publicKey) {
-          return; // Already connected
-        }
-        
-        // Try to auto-connect if user previously connected
-        const lastWallet = localStorage.getItem('lastConnectedWallet');
-        if (lastWallet && !isConnected) {
-          try {
-            // Only auto-connect if wallet extension supports it and user hasn't explicitly disconnected
-            const autoConnectEnabled = localStorage.getItem('walletAutoConnect') !== 'false';
-            if (autoConnectEnabled) {
-              await connect();
-            }
-          } catch (err) {
-            // Silent fail for auto-connect - user can manually connect
-            console.debug('Auto-connect failed (expected if user rejected):', err);
-          }
-        }
-      }
-    };
-
-    // Small delay to ensure wallet extension is loaded
-    const timer = setTimeout(autoConnect, 100);
-    return () => clearTimeout(timer);
-  }, [isConnected, connect]);
-
   // Store wallet address when connected
   useEffect(() => {
     if (isConnected && walletAddress) {
@@ -760,4 +726,3 @@ export default function DropMintPage() {
     </div>
   );
 }
-

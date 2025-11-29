@@ -15,14 +15,69 @@ export function getSolanaWallet(): any {
          (window as any).braveSolana;
 }
 
+const DEFAULT_RPC = {
+  devnet: 'https://api.devnet.solana.com',
+  'mainnet-beta': 'https://api.mainnet-beta.solana.com',
+};
+
+const ALLOWED_RPC_HOSTS = new Set([
+  'api.mainnet-beta.solana.com',
+  'api.devnet.solana.com',
+  'api.testnet.solana.com',
+]);
+
+const BUNDLR_BY_NETWORK: Record<string, string> = {
+  'mainnet-beta': 'https://node1.bundlr.network',
+  devnet: 'https://devnet.bundlr.network',
+};
+
+const ALLOWED_BUNDLR_HOSTS = new Set(
+  Object.values(BUNDLR_BY_NETWORK).map((url) => new URL(url).hostname)
+);
+
+function sanitizeRpcUrl(network: string, candidate?: string): string {
+  const fallback = DEFAULT_RPC[network as keyof typeof DEFAULT_RPC] || DEFAULT_RPC.devnet;
+
+  if (!candidate) return fallback;
+
+  try {
+    const url = new URL(candidate);
+    if (!ALLOWED_RPC_HOSTS.has(url.hostname)) {
+      return fallback;
+    }
+    return url.toString();
+  } catch {
+    return fallback;
+  }
+}
+
+function sanitizeBundlrUrl(network: string, candidate?: string): string {
+  const fallback = BUNDLR_BY_NETWORK[network] || BUNDLR_BY_NETWORK.devnet;
+
+  if (!candidate) return fallback;
+
+  try {
+    const url = new URL(candidate);
+    if (!url.protocol.startsWith('http') || !ALLOWED_BUNDLR_HOSTS.has(url.hostname)) {
+      return fallback;
+    }
+    return url.toString();
+  } catch {
+    return fallback;
+  }
+}
+
 /**
  * Create a Solana connection based on environment
  */
 export function createSolanaConnection(): Connection {
   const network = process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet';
-  const rpcUrl = network === 'mainnet-beta' 
-    ? process.env.NEXT_PUBLIC_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com'
-    : 'https://api.devnet.solana.com';
+  const rpcUrl = sanitizeRpcUrl(
+    network,
+    network === 'mainnet-beta'
+      ? process.env.NEXT_PUBLIC_SOLANA_RPC_URL
+      : process.env.NEXT_PUBLIC_SOLANA_RPC_URL
+  );
   
   return new Connection(rpcUrl, 'confirmed');
 }
@@ -52,9 +107,10 @@ export async function initializeMetaplexWithWallet(
   const network = process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet';
   
   // Configure Bundlr endpoint based on network
-  const bundlrAddress = network === 'mainnet-beta'
-    ? process.env.BUNDLR_PROVIDER_URL || 'https://node1.bundlr.network'
-    : 'https://devnet.bundlr.network';
+  const bundlrAddress = sanitizeBundlrUrl(
+    network,
+    process.env.BUNDLR_PROVIDER_URL
+  );
 
   // Initialize Metaplex with Bundlr storage
   const metaplex = Metaplex.make(conn).use(
@@ -109,4 +165,3 @@ export async function ensureWalletConnected(): Promise<void> {
     throw new Error('Wallet is not connected. Please connect your wallet.');
   }
 }
-
