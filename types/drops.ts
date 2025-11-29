@@ -20,6 +20,13 @@ export interface NFTDrop {
   end_date: string | null;
   is_active: boolean;
   metadata_uri: string | null;
+  // Monetization fields
+  creation_fee: number | null;
+  creation_fee_paid: boolean;
+  creation_fee_payment_method: 'stripe' | 'sol' | 'free_promo' | null;
+  creation_fee_transaction_id: string | null;
+  creation_fee_paid_at: string | null;
+  subscription_tier_at_creation: 'free' | 'pro' | 'studio';
   created_at: string;
   updated_at: string;
 }
@@ -41,6 +48,13 @@ export interface NFTDropInsert {
   end_date?: string | null;
   is_active?: boolean;
   metadata_uri?: string | null;
+  // Monetization fields
+  creation_fee?: number | null;
+  creation_fee_paid?: boolean;
+  creation_fee_payment_method?: 'stripe' | 'sol' | 'free_promo' | null;
+  creation_fee_transaction_id?: string | null;
+  creation_fee_paid_at?: string | null;
+  subscription_tier_at_creation?: 'free' | 'pro' | 'studio';
   created_at?: string;
   updated_at?: string;
 }

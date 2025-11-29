@@ -56,6 +56,9 @@ export async function createCandyMachineV3(
     const guards: any = {};
 
     // Add SOL payment guard if price > 0
+    // All payments go directly to the creator's wallet
+    // Platform monetization is handled via upfront creation fees only
+    // This avoids complications with platform holding funds or splitting payments
     if (params.priceLamports > 0) {
       guards.solPayment = {
         lamports: toBigNumber(params.priceLamports),

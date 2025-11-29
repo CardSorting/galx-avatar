@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { createAdminClient } from '@/lib/supabase/server';
+import { recordCreationFeePayment } from '@/lib/drops/fee-service';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: '2025-11-17.clover',
@@ -155,6 +156,72 @@ export async function POST(request: NextRequest) {
               updated_at: new Date().toISOString(),
             })
             .eq('user_id', sub.user_id);
+        }
+        break;
+      }
+
+      case 'payment_intent.succeeded': {
+        const paymentIntent = event.data.object as Stripe.PaymentIntent;
+        
+        // Check if this is a drop creation fee payment
+        if (paymentIntent.metadata?.fee_type === 'drop_creation_fee') {
+          const userId = paymentIntent.metadata.supabase_user_id;
+          
+          // Handle two scenarios:
+          // 1. Drop already exists (drop_id in metadata) - record payment directly
+          // 2. Drop doesn't exist yet - create pending payment record that will be linked later
+          
+          if (paymentIntent.metadata?.drop_id) {
+            // Scenario 1: Drop already exists, record payment directly
+            await recordCreationFeePayment({
+              dropId: paymentIntent.metadata.drop_id,
+              amount: paymentIntent.amount / 100, // Convert from cents
+              currency: paymentIntent.currency.toUpperCase(),
+              paymentMethod: 'stripe',
+              transactionId: paymentIntent.id,
+              metadata: {
+                paymentIntentId: paymentIntent.id,
+                customerId: paymentIntent.customer,
+                subscriptionTier: paymentIntent.metadata.subscription_tier,
+                supply: paymentIntent.metadata.supply,
+              },
+            });
+          } else {
+            // Scenario 2: Drop doesn't exist yet - create pending payment transaction
+            // This will be linked to the drop when it's created
+            // We store it with user_id, supply, collection_id, and payment_intent_id for matching
+            const { error: txError } = await (supabase
+              .from('drop_transactions' as any)
+              .insert({
+                drop_id: null, // Will be linked when drop is created (nullable for pending payments)
+                transaction_type: 'creation_fee',
+                amount: paymentIntent.amount / 100,
+                currency: paymentIntent.currency.toUpperCase(),
+                payment_method: 'stripe',
+                transaction_id: paymentIntent.id,
+                status: 'completed',
+                metadata: {
+                  paymentIntentId: paymentIntent.id,
+                  customerId: paymentIntent.customer,
+                  supabase_user_id: userId,
+                  subscription_tier: paymentIntent.metadata.subscription_tier,
+                  supply: paymentIntent.metadata.supply,
+                  collection_id: paymentIntent.metadata.collection_id,
+                  base_fee: paymentIntent.metadata.base_fee,
+                  discount: paymentIntent.metadata.discount,
+                  final_fee: paymentIntent.metadata.final_fee,
+                  pending_linking: true, // Flag to indicate this needs to be linked to a drop
+                  created_via_webhook: true,
+                },
+              }) as unknown as Promise<{ error: any }>);
+
+            if (txError) {
+              console.error('Failed to create pending payment transaction:', txError);
+              // Don't fail the webhook - payment succeeded, just logging failed
+            } else {
+              console.log(`Created pending payment transaction for user ${userId}, supply ${paymentIntent.metadata.supply}`);
+            }
+          }
         }
         break;
       }

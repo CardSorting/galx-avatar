@@ -178,6 +178,21 @@ export function useDropsCreation(): UseDropsCreationReturn {
           metadata_uri: collectionMetadataUri,
         });
 
+        // Step 7: Link any pending payment to this drop (if payment happened before drop creation)
+        try {
+          const { linkPendingPaymentToDrop } = await import('@/lib/drops/payment-linker');
+          await linkPendingPaymentToDrop({
+            dropId: drop.id,
+            userId: profile.id,
+            supply: params.supply,
+            collectionId: params.collectionId,
+          });
+        } catch (paymentLinkError) {
+          // Log but don't fail drop creation if payment linking fails
+          console.warn('Failed to link pending payment to drop:', paymentLinkError);
+          // Payment can be linked manually later if needed
+        }
+
         // Clear progress after delay
         setTimeout(() => {
           drops.setCreationProgress(null);
