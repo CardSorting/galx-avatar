@@ -45,7 +45,13 @@ export type AnalyticsEvent =
   | 'feature_used'
   // Template events
   | 'preset_templates_opened'
-  | 'preset_template_selected';
+  | 'preset_template_selected'
+  // Mad-Lib events
+  | 'madlib_template_generated'
+  | 'madlib_randomized_all'
+  | 'madlib_copied'
+  | 'madlib_exported'
+  | 'madlib_prompt_used';
 
 // Event properties types
 interface BaseEventProperties {

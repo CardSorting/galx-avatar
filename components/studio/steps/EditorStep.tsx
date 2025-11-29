@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { Avatar, AvatarState, Trait } from '@/types/avatar';
 import { Button } from '@/components/ui/Button';
 import { TraitSelector } from '@/components/avatar/TraitSelector';
+import { MadLibPromptGenerator } from '@/components/prompts';
 import { TRAITS } from '@/lib/shared/traits';
 
 // Internal component for optimized image rendering with double-buffering
@@ -82,6 +83,7 @@ export const EditorStep: React.FC<EditorStepProps> = ({ avatar, state, actions }
   const [editPrompt, setEditPrompt] = useState('');
   const [activeTraitId, setActiveTraitId] = useState<string | null>(null);
   const [isRandomizing, setIsRandomizing] = useState(false);
+  const [editorMode, setEditorMode] = useState<'quick' | 'madlib'>('quick');
 
   const handleManualEditSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
@@ -174,6 +176,37 @@ export const EditorStep: React.FC<EditorStepProps> = ({ avatar, state, actions }
 
       {/* Right Column: Controls */}
       <div className="flex-1 glass rounded-2xl p-6 lg:max-h-[800px] lg:overflow-y-auto custom-scrollbar">
+        {/* Editor Mode Tabs */}
+        <div className="mb-6 pb-4 border-b border-white/[0.06]">
+          <div className="flex items-center gap-2 mb-4">
+            <button
+              onClick={() => setEditorMode('quick')}
+              disabled={state.loadingState !== 'idle'}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                editorMode === 'quick'
+                  ? 'bg-accent/20 text-accent border border-accent/30'
+                  : 'bg-surface-100 text-slate-400 hover:text-white hover:bg-surface-200 border border-white/10'
+              } disabled:opacity-50`}
+            >
+              Quick Edit
+            </button>
+            <button
+              onClick={() => setEditorMode('madlib')}
+              disabled={state.loadingState !== 'idle'}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                editorMode === 'madlib'
+                  ? 'bg-accent/20 text-accent border border-accent/30'
+                  : 'bg-surface-100 text-slate-400 hover:text-white hover:bg-surface-200 border border-white/10'
+              } disabled:opacity-50`}
+            >
+              🧠 Dream-Builder
+            </button>
+          </div>
+        </div>
+
+        {/* Quick Edit Mode */}
+        {editorMode === 'quick' && (
+          <>
         <div className="mb-6 pb-4 border-b border-white/[0.06] flex items-center justify-between">
           <div>
             <h3 className="text-lg font-display font-bold text-white">Instant Editor</h3>
@@ -206,6 +239,29 @@ export const EditorStep: React.FC<EditorStepProps> = ({ avatar, state, actions }
           selectedTraits={[]} 
           loadingTraitId={activeTraitId}
         />
+          </>
+        )}
+
+        {/* Dream-Builder Mode */}
+        {editorMode === 'madlib' && (
+          <div className="space-y-4">
+            <div className="mb-4">
+              <h3 className="text-lg font-display font-bold text-white mb-1">🧠 Dream-Builder</h3>
+              <p className="text-xs text-slate-400">
+                Convert your descriptions into modular templates with auto-fill and randomization.
+              </p>
+            </div>
+            
+            <MadLibPromptGenerator
+              initialPrompt={avatar.prompt}
+              onGenerate={(prompt) => {
+                actions.edit(prompt);
+                setEditorMode('quick'); // Switch back to quick edit after generating
+              }}
+              disabled={state.loadingState !== 'idle'}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

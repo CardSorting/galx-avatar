@@ -5,4 +5,5 @@
  */
 
 export { PresetTemplates } from './PresetTemplates';
+export { MadLibPromptGenerator } from './MadLibPromptGenerator';
 

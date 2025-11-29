@@ -8,5 +8,5 @@ export const DEFAULT_AVATAR_PROMPT = "A close-up portrait of a futuristic cyberp
  * Style suffix automatically appended to all avatar generation prompts
  * to ensure consistent avatar formatting without requiring users to specify it
  */
-export const AVATAR_STYLE_SUFFIX = ", close-up portrait, head and upper torso, centered eye-level framing, soft 3/4 angle, smooth pastel background, clean lighting";
+export const AVATAR_STYLE_SUFFIX = "CAMERA and CROP LOCK, tight square avatar crop, eye-level, soft 3/4, no zoom-out, close-up portrait, head and upper torso, centered eye-level framing, soft 3/4 angle, smooth pastel background, clean lighting";
 
