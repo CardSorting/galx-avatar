@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     const ipAddressForRateLimit = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
                                    request.headers.get('x-real-ip') ||
                                    'anonymous';
-    const rateLimitError = applyRateLimit(request, 'strict', ipAddressForRateLimit);
+    const rateLimitError = await applyRateLimit(request, 'strict', ipAddressForRateLimit);
     if (rateLimitError) {
       logger.warn('Rate limit exceeded for wallet nonce request', {
         ip: ipAddressForRateLimit,
@@ -108,15 +108,15 @@ export async function POST(request: NextRequest) {
     // Store nonce in database with origin/IP binding for security
     const admin = await createAdminClient();
     
-    const { error: insertError } = await (admin
-      .from('wallet_nonces' as any)
+    const { error: insertError } = await admin
+      .from('wallet_nonces')
       .insert({
         nonce,
         origin: originUrl?.origin || origin || 'unknown',
         ip_address: ipAddress !== 'unknown' ? ipAddress : null,
         user_agent: userAgent,
         expires_at: expiresAt.toISOString(),
-      }) as unknown as Promise<{ error: any }>);
+      });
 
     if (insertError) {
       logger.error('Failed to store wallet nonce', insertError, {

@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Rate limiting: 5 requests per minute per user
-    const rateLimitError = applyRateLimit(request, 'aiEndpoint', user.id);
+    const rateLimitError = await applyRateLimit(request, 'aiEndpoint', user.id);
     if (rateLimitError) {
       return rateLimitError;
     }

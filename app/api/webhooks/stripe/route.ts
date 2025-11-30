@@ -42,12 +42,11 @@ export async function POST(request: NextRequest) {
     supabase = await createAdminClient();
 
     // Idempotency check: Verify event hasn't been processed
-    // Note: webhook_events table not in TypeScript types yet, using type assertion
-    const { data: existingEvent } = await (supabase
-      .from('webhook_events' as any)
+    const { data: existingEvent } = await supabase
+      .from('webhook_events')
       .select('id, status, processed_at')
       .eq('stripe_event_id', event.id)
-      .single()) as { data: { id: string; status: string; processed_at: string } | null; error: any };
+      .single();
 
     if (existingEvent) {
       logger.info('Webhook event already processed (idempotency)', {
@@ -68,8 +67,8 @@ export async function POST(request: NextRequest) {
     // Record event processing start
     processingStartTime = Date.now();
     
-    const { data: insertedEvent, error: insertError } = await (supabase!
-      .from('webhook_events' as any)
+    const { data: insertedEvent, error: insertError } = await supabase!
+      .from('webhook_events')
       .insert({
         stripe_event_id: event.id,
         event_type: event.type,
@@ -80,15 +79,15 @@ export async function POST(request: NextRequest) {
         },
       })
       .select('id')
-      .single()) as { data: { id: string } | null; error: any };
+      .single();
 
     if (insertError) {
       // If insert fails (e.g., race condition), check again
-      const { data: raceCheck } = await (supabase!
-        .from('webhook_events' as any)
+      const { data: raceCheck } = await supabase!
+        .from('webhook_events')
         .select('id, status')
         .eq('stripe_event_id', event.id)
-        .single()) as { data: { id: string; status: string } | null; error: any };
+        .single();
 
       if (raceCheck) {
         logger.info('Webhook event processed by concurrent request (race condition)', {
@@ -321,13 +320,13 @@ export async function POST(request: NextRequest) {
 
     // Update event record with processing duration
     if (eventRecord?.id && supabase) {
-      await (supabase
-        .from('webhook_events' as any)
+      await supabase
+        .from('webhook_events')
         .update({
           processing_duration_ms: processingDuration,
           status: 'processed',
         })
-        .eq('id', eventRecord.id)) as any;
+        .eq('id', eventRecord.id);
     }
 
     logger.info('Stripe webhook processed successfully', {
@@ -344,14 +343,14 @@ export async function POST(request: NextRequest) {
 
     // Update event record with error
     if (eventRecord?.id && supabase) {
-      await (supabase
-        .from('webhook_events' as any)
+      await supabase
+        .from('webhook_events')
         .update({
           processing_duration_ms: processingDuration,
           status: 'failed',
           error_message: error instanceof Error ? error.message : String(error),
         })
-        .eq('id', eventRecord.id)) as any;
+        .eq('id', eventRecord.id);
     }
 
     logger.error('Webhook handler error', error, { 

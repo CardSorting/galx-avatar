@@ -388,6 +388,108 @@ export interface Database {
         };
         Relationships: [];
       };
+      wallet_nonces: {
+        Row: {
+          id: string;
+          nonce: string;
+          origin: string;
+          ip_address: string | null;
+          user_agent: string | null;
+          expires_at: string;
+          used_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          nonce: string;
+          origin: string;
+          ip_address?: string | null;
+          user_agent?: string | null;
+          expires_at: string;
+          used_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          nonce?: string;
+          origin?: string;
+          ip_address?: string | null;
+          user_agent?: string | null;
+          expires_at?: string;
+          used_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      webhook_events: {
+        Row: {
+          id: string;
+          stripe_event_id: string;
+          event_type: string;
+          processed_at: string;
+          processing_duration_ms: number | null;
+          status: 'processed' | 'failed' | 'skipped';
+          error_message: string | null;
+          metadata: Json | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          stripe_event_id: string;
+          event_type: string;
+          processed_at?: string;
+          processing_duration_ms?: number | null;
+          status?: 'processed' | 'failed' | 'skipped';
+          error_message?: string | null;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          stripe_event_id?: string;
+          event_type?: string;
+          processed_at?: string;
+          processing_duration_ms?: number | null;
+          status?: 'processed' | 'failed' | 'skipped';
+          error_message?: string | null;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      rate_limits: {
+        Row: {
+          id: string;
+          identifier: string;
+          window_start: string;
+          request_count: number;
+          max_requests: number;
+          window_ms: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          identifier: string;
+          window_start: string;
+          request_count?: number;
+          max_requests: number;
+          window_ms: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          identifier?: string;
+          window_start?: string;
+          request_count?: number;
+          max_requests?: number;
+          window_ms?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -461,6 +563,15 @@ export type MessageInsert = Database['public']['Tables']['messages']['Insert'];
 
 export type Subscription = Database['public']['Tables']['subscriptions']['Row'];
 export type GenerationUsage = Database['public']['Tables']['generation_usage']['Row'];
+export type WalletNonce = Database['public']['Tables']['wallet_nonces']['Row'];
+export type WalletNonceInsert = Database['public']['Tables']['wallet_nonces']['Insert'];
+export type WalletNonceUpdate = Database['public']['Tables']['wallet_nonces']['Update'];
+export type WebhookEvent = Database['public']['Tables']['webhook_events']['Row'];
+export type WebhookEventInsert = Database['public']['Tables']['webhook_events']['Insert'];
+export type WebhookEventUpdate = Database['public']['Tables']['webhook_events']['Update'];
+export type RateLimit = Database['public']['Tables']['rate_limits']['Row'];
+export type RateLimitInsert = Database['public']['Tables']['rate_limits']['Insert'];
+export type RateLimitUpdate = Database['public']['Tables']['rate_limits']['Update'];
 
 // Extended types with relations
 export interface AvatarWithCreator extends DBAvatar {

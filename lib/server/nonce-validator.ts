@@ -45,25 +45,11 @@ export async function validateNonce(
     const admin = await createAdminClient();
     
     // Find the nonce record
-    const queryResult = admin
-      .from('wallet_nonces' as any)
+    const { data: nonceRecord, error: fetchError } = await admin
+      .from('wallet_nonces')
       .select('id, nonce, origin, ip_address, expires_at, used_at')
       .eq('nonce', nonce)
       .single();
-    
-    const result = await (queryResult as unknown as Promise<{
-      data: {
-        id: string;
-        nonce: string;
-        origin: string;
-        ip_address: string | null;
-        expires_at: string;
-        used_at: string | null;
-      } | null;
-      error: any;
-    }>);
-
-    const { data: nonceRecord, error: fetchError } = result;
 
     if (fetchError || !nonceRecord) {
       logger.warn('Nonce not found', { nonce: nonce.substring(0, 8) + '...' });
@@ -161,14 +147,10 @@ export async function markNonceAsUsed(nonceId: string): Promise<void> {
   try {
     const admin = await createAdminClient();
     
-    const queryResult = admin
-      .from('wallet_nonces' as any)
+    const { error } = await admin
+      .from('wallet_nonces')
       .update({ used_at: new Date().toISOString() })
       .eq('id', nonceId);
-    
-    const result = await (queryResult as unknown as Promise<{ error: any }>);
-
-    const { error } = result;
 
     if (error) {
       logger.error('Failed to mark nonce as used', error, { nonceId });
