@@ -28,9 +28,27 @@ function cleanupExpiredEntries() {
   });
 }
 
+// Store interval ID for cleanup
+let cleanupInterval: NodeJS.Timeout | null = null;
+
 // Clean up every 5 minutes
 if (typeof setInterval !== 'undefined') {
-  setInterval(cleanupExpiredEntries, 5 * 60 * 1000);
+  cleanupInterval = setInterval(cleanupExpiredEntries, 5 * 60 * 1000);
+}
+
+/**
+ * Cleans up the rate limit store and stops the cleanup interval
+ * Should be called during graceful shutdown
+ */
+export function cleanupRateLimitStore(): void {
+  if (cleanupInterval) {
+    clearInterval(cleanupInterval);
+    cleanupInterval = null;
+  }
+  // Clear the store
+  Object.keys(rateLimitStore).forEach(key => {
+    delete rateLimitStore[key];
+  });
 }
 
 /**

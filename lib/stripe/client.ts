@@ -1,71 +1,42 @@
-'use client';
+/**
+ * Stripe Client Singleton
+ * 
+ * Provides a singleton Stripe client instance to reuse across requests.
+ * This improves performance and connection management.
+ */
 
-import { getSupabaseClient } from '@/lib/supabase/client';
+import Stripe from 'stripe';
 
-export const STRIPE_PLANS = {
-  pro: {
-    name: 'Pro',
-    price: 9,
-    priceId: process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID || '',
-    features: [
-      '200 generations/month',
-      'Unlimited private avatars',
-      'HD exports',
-      'Priority queue',
-      'All traits unlocked',
-    ],
-  },
-  studio: {
-    name: 'Studio',
-    price: 29,
-    priceId: process.env.NEXT_PUBLIC_STRIPE_STUDIO_PRICE_ID || '',
-    features: [
-      'Unlimited generations',
-      'API access',
-      'Commercial license',
-      'Team collaboration',
-      'Priority support',
-    ],
-  },
-};
+let stripeClient: Stripe | null = null;
 
-export async function createCheckoutSession(priceId: string): Promise<string | null> {
-  try {
-    const response = await fetch('/api/stripe/create-checkout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ priceId }),
-    });
-
-    const { url, error } = await response.json();
-    
-    if (error) {
-      throw new Error(error);
-    }
-
-    return url;
-  } catch (error) {
-    console.error('Failed to create checkout session:', error);
-    return null;
+/**
+ * Gets or creates the singleton Stripe client
+ * Reuses the same client instance across requests for better performance
+ */
+export function getStripeClient(): Stripe {
+  if (stripeClient) {
+    return stripeClient;
   }
+
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+
+  if (!secretKey) {
+    throw new Error('STRIPE_SECRET_KEY environment variable is not set');
+  }
+
+  stripeClient = new Stripe(secretKey, {
+    apiVersion: '2025-11-17.clover',
+    // Add retry configuration for better reliability
+    maxNetworkRetries: 3,
+    timeout: 30000, // 30 second timeout
+  });
+
+  return stripeClient;
 }
 
-export async function createPortalSession(): Promise<string | null> {
-  try {
-    const response = await fetch('/api/stripe/create-portal', {
-      method: 'POST',
-    });
-
-    const { url, error } = await response.json();
-    
-    if (error) {
-      throw new Error(error);
-    }
-
-    return url;
-  } catch (error) {
-    console.error('Failed to create portal session:', error);
-    return null;
-  }
+/**
+ * Resets the Stripe client (useful for testing)
+ */
+export function resetStripeClient(): void {
+  stripeClient = null;
 }
-

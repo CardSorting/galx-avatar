@@ -1,30 +1,111 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Stripe from 'stripe';
 import { createAdminClient } from '@/lib/supabase/server';
 import { recordCreationFeePayment } from '@/lib/drops/fee-service';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-11-17.clover',
-});
+import { getStripeClient } from '@/lib/stripe/client';
+import { getLogger } from '@/lib/server/structured-logger';
+import type Stripe from 'stripe';
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET!;
 
 export async function POST(request: NextRequest) {
-  const body = await request.text();
-  const signature = request.headers.get('stripe-signature')!;
-
-  let event: Stripe.Event;
-
+  const logger = getLogger();
+  const startTime = Date.now();
+  
+  // Declare variables outside try block for catch block access
+  let event: Stripe.Event | undefined;
+  let processingStartTime: number = 0;
+  let eventRecord: { id: string } | null = null;
+  let supabase: Awaited<ReturnType<typeof createAdminClient>> | null = null;
+  
   try {
-    event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
-  } catch (error) {
-    console.error('Webhook signature verification failed:', error);
-    return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
-  }
+    const body = await request.text();
+    const signature = request.headers.get('stripe-signature')!;
 
-  const supabase = await createAdminClient();
+    if (!signature) {
+      logger.warn('Stripe webhook: Missing signature header');
+      return NextResponse.json({ error: 'Missing signature' }, { status: 400 });
+    }
 
-  try {
+    const stripe = getStripeClient();
+
+    try {
+      event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
+      logger.info('Stripe webhook received', {
+        eventType: event.type,
+        eventId: event.id,
+      });
+    } catch (error) {
+      logger.error('Webhook signature verification failed', error);
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
+    }
+
+    supabase = await createAdminClient();
+
+    // Idempotency check: Verify event hasn't been processed
+    // Note: webhook_events table not in TypeScript types yet, using type assertion
+    const { data: existingEvent } = await (supabase
+      .from('webhook_events' as any)
+      .select('id, status, processed_at')
+      .eq('stripe_event_id', event.id)
+      .single()) as { data: { id: string; status: string; processed_at: string } | null; error: any };
+
+    if (existingEvent) {
+      logger.info('Webhook event already processed (idempotency)', {
+        eventId: event.id,
+        eventType: event.type,
+        previousStatus: existingEvent.status,
+        processedAt: existingEvent.processed_at,
+      });
+      
+      // Return 200 immediately to acknowledge receipt (Stripe requirement)
+      return NextResponse.json({ 
+        received: true, 
+        duplicate: true,
+        message: 'Event already processed',
+      });
+    }
+
+    // Record event processing start
+    processingStartTime = Date.now();
+    
+    const { data: insertedEvent, error: insertError } = await (supabase!
+      .from('webhook_events' as any)
+      .insert({
+        stripe_event_id: event.id,
+        event_type: event.type,
+        status: 'processed',
+        metadata: {
+          livemode: event.livemode,
+          api_version: event.api_version,
+        },
+      })
+      .select('id')
+      .single()) as { data: { id: string } | null; error: any };
+
+    if (insertError) {
+      // If insert fails (e.g., race condition), check again
+      const { data: raceCheck } = await (supabase!
+        .from('webhook_events' as any)
+        .select('id, status')
+        .eq('stripe_event_id', event.id)
+        .single()) as { data: { id: string; status: string } | null; error: any };
+
+      if (raceCheck) {
+        logger.info('Webhook event processed by concurrent request (race condition)', {
+          eventId: event.id,
+        });
+        return NextResponse.json({ received: true, duplicate: true });
+      }
+
+      // If still no record, log error but continue processing
+      logger.error('Failed to record webhook event', insertError, {
+        eventId: event.id,
+      });
+    } else {
+      eventRecord = insertedEvent;
+    }
+
+    // Process the webhook event
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
@@ -227,10 +308,57 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const duration = Date.now() - startTime;
+    const processingDuration = Date.now() - processingStartTime;
+
+    // Update event record with processing duration
+    if (eventRecord?.id && supabase) {
+      await (supabase
+        .from('webhook_events' as any)
+        .update({
+          processing_duration_ms: processingDuration,
+          status: 'processed',
+        })
+        .eq('id', eventRecord.id)) as any;
+    }
+
+    logger.info('Stripe webhook processed successfully', {
+      eventType: event.type,
+      eventId: event.id,
+      duration,
+      processingDuration,
+    });
+
     return NextResponse.json({ received: true });
   } catch (error) {
-    console.error('Webhook handler error:', error);
-    return NextResponse.json({ error: 'Webhook handler failed' }, { status: 500 });
+    const duration = Date.now() - startTime;
+    const processingDuration = Date.now() - processingStartTime;
+
+    // Update event record with error
+    if (eventRecord?.id && supabase) {
+      await (supabase
+        .from('webhook_events' as any)
+        .update({
+          processing_duration_ms: processingDuration,
+          status: 'failed',
+          error_message: error instanceof Error ? error.message : String(error),
+        })
+        .eq('id', eventRecord.id)) as any;
+    }
+
+    logger.error('Webhook handler error', error, { 
+      eventId: event?.id || 'unknown',
+      eventType: event?.type || 'unknown',
+      duration,
+      processingDuration,
+    });
+    return NextResponse.json(
+      {
+        error: 'Stripe webhook processing failed',
+        eventId: event?.id ?? null,
+        eventType: event?.type ?? null,
+      },
+      { status: 500 }
+    );
   }
 }
-

@@ -5,17 +5,20 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import Stripe from 'stripe';
 import { calculateDropCreationFee } from '@/lib/nft/fee-calculator';
 import { applyPromotion } from '@/lib/drops/promotion-service';
 import { validateCSRF } from '@/lib/server/csrf-validation';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-11-17.clover',
-});
+import { getStripeClient } from '@/lib/stripe/client';
+import { validateRequestSize } from '@/lib/server/request-size-validation';
 
 export async function POST(request: NextRequest) {
   try {
+    // Request size validation
+    const sizeError = validateRequestSize(request);
+    if (sizeError) {
+      return sizeError;
+    }
+
     // CSRF protection
     const csrfError = validateCSRF(request);
     if (csrfError) {
@@ -89,6 +92,9 @@ export async function POST(request: NextRequest) {
       .single();
 
     let customerId = subscription?.stripe_customer_id;
+
+    // Get Stripe client (needed for customer creation and payment intent)
+    const stripe = getStripeClient();
 
     if (!customerId) {
       // Create new Stripe customer

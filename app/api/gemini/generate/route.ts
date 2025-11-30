@@ -4,10 +4,17 @@ import { validatePrompt, createErrorResponse, handleApiError } from '@/lib/serve
 import { createClient } from '@/lib/supabase/server';
 import { validateCSRF } from '@/lib/server/csrf-validation';
 import { applyRateLimit } from '@/lib/server/rate-limit';
+import { validateRequestSize } from '@/lib/server/request-size-validation';
 import type { GenerateAvatarRequest, GenerateAvatarResponse } from '@/types/api';
 
 export async function POST(request: NextRequest) {
   try {
+    // Request size validation (Cloud Run has 32MB limit)
+    const sizeError = validateRequestSize(request);
+    if (sizeError) {
+      return sizeError;
+    }
+
     // CSRF protection: validate origin
     const csrfError = validateCSRF(request);
     if (csrfError) {
