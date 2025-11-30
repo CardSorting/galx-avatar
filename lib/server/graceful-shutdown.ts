@@ -83,8 +83,10 @@ async function handleShutdown(signal: string): Promise<void> {
   // Set overall timeout to prevent hanging
   shutdownTimeout = setTimeout(() => {
     console.error('[Shutdown] Shutdown timeout exceeded, forcing exit');
-    process.exit(1);
-  }, SHUTDOWN_TIMEOUT_MS);
+    if (typeof process.exit === 'function') {
+      process.exit(1);
+    }
+  }, SHUTDOWN_TIMEOUT_MS) as NodeJS.Timeout;
 
   try {
     // Execute all shutdown hooks
@@ -97,23 +99,36 @@ async function handleShutdown(signal: string): Promise<void> {
       clearTimeout(shutdownTimeout);
     }
     
-    process.exit(0);
+    if (typeof process.exit === 'function') {
+      process.exit(0);
+    }
   } catch (error) {
     console.error('[Shutdown] Error during shutdown:', error);
-    process.exit(1);
+    if (typeof process.exit === 'function') {
+      process.exit(1);
+    }
   }
 }
 
 /**
  * Initializes graceful shutdown handlers
  * Should be called early in application startup
+ * Only works in Node.js runtime, not Edge Runtime
  */
 export function initializeGracefulShutdown(): void {
+  // Check if we're in a Node.js runtime (not Edge Runtime)
+  if (typeof process === 'undefined' || typeof process.on !== 'function') {
+    console.log('[Shutdown] Graceful shutdown not available in Edge Runtime');
+    return;
+  }
+
   // Handle SIGTERM (Cloud Run sends this)
   process.on('SIGTERM', () => {
     handleShutdown('SIGTERM').catch((error) => {
       console.error('[Shutdown] Error handling SIGTERM:', error);
-      process.exit(1);
+      if (typeof process.exit === 'function') {
+        process.exit(1);
+      }
     });
   });
 
@@ -121,7 +136,9 @@ export function initializeGracefulShutdown(): void {
   process.on('SIGINT', () => {
     handleShutdown('SIGINT').catch((error) => {
       console.error('[Shutdown] Error handling SIGINT:', error);
-      process.exit(1);
+      if (typeof process.exit === 'function') {
+        process.exit(1);
+      }
     });
   });
 

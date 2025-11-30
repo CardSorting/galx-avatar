@@ -1,14 +1,10 @@
 # Multi-stage build for Next.js application on Cloud Run
 
-# Stage 1: Dependencies
-FROM node:18-alpine AS deps
-WORKDIR /app
-
-# Copy package files
-COPY package.json package-lock.json ./
-
-# Install dependencies
-RUN npm ci --only=production
+# Stage 1: Dependencies (not used, but kept for potential future optimization)
+# FROM node:18-alpine AS deps
+# WORKDIR /app
+# COPY package.json package-lock.json ./
+# RUN npm ci --omit=dev
 
 # Stage 2: Builder
 FROM node:18-alpine AS builder
@@ -22,11 +18,15 @@ RUN npm ci
 # Copy source code
 COPY . .
 
-# Set build-time environment variables (if needed)
-# ARG NEXT_PUBLIC_SUPABASE_URL
-# ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
-# ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
-# ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
+# Set build-time environment variables
+ARG NEXT_PUBLIC_SUPABASE_URL
+ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
+ARG NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+ARG NEXT_PUBLIC_APP_URL
+ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
+ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
+ENV NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=$NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 
 # Build Next.js application
 RUN npm run build

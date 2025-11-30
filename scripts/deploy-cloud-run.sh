@@ -49,9 +49,15 @@ echo "Version: ${VERSION}"
 echo "Service URL: ${NEXT_PUBLIC_APP_URL}"
 echo ""
 
-# Build Docker image
-echo "📦 Building Docker image..."
-docker build -t "${IMAGE_NAME}" .
+# Build Docker image for linux/amd64 (required for Cloud Run)
+echo "📦 Building Docker image for linux/amd64..."
+docker buildx build --platform linux/amd64 \
+  --build-arg NEXT_PUBLIC_SUPABASE_URL="${NEXT_PUBLIC_SUPABASE_URL}" \
+  --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY="${NEXT_PUBLIC_SUPABASE_ANON_KEY}" \
+  --build-arg NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY="${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}" \
+  --build-arg NEXT_PUBLIC_APP_URL="${NEXT_PUBLIC_APP_URL}" \
+  -t "${IMAGE_NAME}" \
+  --load .
 
 # Push to Artifact Registry
 echo "⬆️  Pushing image to Artifact Registry..."
