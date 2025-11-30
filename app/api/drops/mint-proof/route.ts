@@ -4,6 +4,8 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { fetchCandyMachineMintedCount } from '@/lib/candy-machine';
 import { createSolanaConnection } from '@/lib/nft/metaplex-helpers';
 import { Metaplex } from '@metaplex-foundation/js';
+import { createRequestLogger, logRequestStart, logRequestEnd, logRequestError } from '@/lib/server/structured-logger';
+import { handleApiError, createErrorResponse } from '@/lib/server/api-validation';
 
 type TransactionWithMeta = VersionedTransactionResponse & {
   transaction: VersionedTransactionResponse['transaction'] & {
@@ -63,7 +65,7 @@ function extractMinterPubkey(tx: TransactionWithMeta): string | null {
       ? firstSigner 
       : firstSigner?.toBase58?.() || null;
   } catch (error) {
-    console.error('Error extracting minter pubkey:', error);
+    // Logging handled by caller if needed
     return null;
   }
 }
@@ -90,21 +92,22 @@ async function verifyCollectionAuthority(
     const actualAuthority = collectionNft.updateAuthorityAddress.toBase58();
     return actualAuthority === expectedAuthority;
   } catch (error) {
-    console.error('Error verifying collection authority:', error);
     // On error, fail verification for security
+    // Logging handled by caller if needed
     return false;
   }
 }
 
 export async function POST(request: NextRequest) {
+  const requestId = logRequestStart(request);
+  const logger = createRequestLogger(request);
+  const startTime = Date.now();
+  
   try {
     const { dropId, signature } = await request.json();
 
     if (!dropId || !signature) {
-      return NextResponse.json(
-        { error: 'dropId and signature are required' },
-        { status: 400 }
-      );
+      return createErrorResponse('Bad Request', 'dropId and signature are required', 400);
     }
 
     const admin = await createAdminClient();
@@ -115,14 +118,11 @@ export async function POST(request: NextRequest) {
       .single() as unknown as Promise<{ data: any; error: any }>);
 
     if (dropError || !drop) {
-      return NextResponse.json({ error: 'Drop not found' }, { status: 404 });
+      return createErrorResponse('Not Found', 'Drop not found', 404);
     }
 
     if (!drop.candy_machine_address) {
-      return NextResponse.json(
-        { error: 'Drop is missing candy machine address' },
-        { status: 400 }
-      );
+      return createErrorResponse('Bad Request', 'Drop is missing candy machine address', 400);
     }
 
     const connection = createSolanaConnection();
@@ -203,11 +203,8 @@ export async function POST(request: NextRequest) {
       .single() as unknown as Promise<{ data: any; error: any }>);
 
     if (updateError || !updatedDrop) {
-      console.error('Failed to update minted_count', updateError);
-      return NextResponse.json(
-        { error: 'Unable to record mint' },
-        { status: 500 }
-      );
+      logger.error('Failed to update minted_count', updateError, { dropId });
+      return createErrorResponse('Internal Server Error', 'Unable to record mint', 500);
     }
 
     return NextResponse.json({
@@ -216,10 +213,8 @@ export async function POST(request: NextRequest) {
       drop: updatedDrop,
     });
   } catch (error) {
-    console.error('mint-proof error', error);
-    return NextResponse.json(
-      { error: 'Failed to record mint' },
-      { status: 500 }
-    );
+    const duration = Date.now() - startTime;
+    logRequestError(request, error, 500, duration);
+    return handleApiError(error);
   }
 }

@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Stripe from 'stripe';
 import { createClient } from '@/lib/supabase/server';
 import { validateCSRF } from '@/lib/server/csrf-validation';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-11-17.clover',
-});
+import { getStripeClient } from '@/lib/stripe/client';
+import { createRequestLogger, logRequestStart, logRequestEnd, logRequestError } from '@/lib/server/structured-logger';
+import { handleApiError, createErrorResponse } from '@/lib/server/api-validation';
 
 export async function POST(request: NextRequest) {
+  const requestId = logRequestStart(request);
+  const logger = createRequestLogger(request);
+  const startTime = Date.now();
+  
   try {
     // CSRF protection: validate origin
     const csrfError = validateCSRF(request);
@@ -31,22 +33,24 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (!subscription?.stripe_customer_id) {
-      return NextResponse.json({ error: 'No subscription found' }, { status: 404 });
+      return createErrorResponse('Not found', 'No subscription found', 404);
     }
 
     // Create portal session
+    const stripe = getStripeClient();
     const session = await stripe.billingPortal.sessions.create({
       customer: subscription.stripe_customer_id,
       return_url: `${process.env.NEXT_PUBLIC_APP_URL}/settings`,
     });
 
+    const duration = Date.now() - startTime;
+    logRequestEnd(request, 200, duration);
+    
     return NextResponse.json({ url: session.url });
   } catch (error) {
-    console.error('Stripe portal error:', error);
-    return NextResponse.json(
-      { error: 'Failed to create portal session' },
-      { status: 500 }
-    );
+    const duration = Date.now() - startTime;
+    logRequestError(request, error, 500, duration);
+    return handleApiError(error);
   }
 }
 

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { fetchCandyMachineMintedCount } from '@/lib/candy-machine';
 import { validateCSRF } from '@/lib/server/csrf-validation';
+import { createRequestLogger, logRequestStart, logRequestEnd, logRequestError } from '@/lib/server/structured-logger';
+import { handleApiError, createErrorResponse } from '@/lib/server/api-validation';
 
 /**
  * Monitor on-chain vs DB supply deltas
@@ -11,16 +13,17 @@ import { validateCSRF } from '@/lib/server/csrf-validation';
  * Requires authentication - only authenticated users can access
  */
 export async function GET(request: NextRequest) {
+  const requestId = logRequestStart(request);
+  const logger = createRequestLogger(request);
+  const startTime = Date.now();
+  
   try {
     // Authenticate user (this is an admin/monitoring endpoint)
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
+      return createErrorResponse('Unauthorized', 'Authentication required', 401);
     }
 
     const admin = await createAdminClient();
@@ -33,10 +36,7 @@ export async function GET(request: NextRequest) {
       .not('candy_machine_address', 'is', null) as unknown as Promise<{ data: any[]; error: any }>);
 
     if (dropsError) {
-      return NextResponse.json(
-        { error: 'Failed to fetch drops' },
-        { status: 500 }
-      );
+      return createErrorResponse('Internal Server Error', 'Failed to fetch drops', 500);
     }
 
     const alerts: Array<{
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
 
         if (onChainMinted === null) {
           // Can't fetch on-chain count - log but don't alert
-          console.warn(`Could not fetch on-chain count for drop ${drop.id}`);
+          logger.warn('Could not fetch on-chain count for drop', { dropId: drop.id });
           continue;
         }
 
@@ -85,13 +85,22 @@ export async function GET(request: NextRequest) {
 
         // Log the delta for monitoring (even if not alert-worthy)
         if (delta !== 0) {
-          console.log(`Drop ${drop.id} (${drop.name}): On-chain=${onChainMinted}, DB=${dbMinted}, Delta=${delta}`);
+          logger.info('Supply delta detected', {
+            dropId: drop.id,
+            dropName: drop.name,
+            onChainMinted,
+            dbMinted,
+            delta,
+          });
         }
       } catch (error) {
-        console.error(`Error checking drop ${drop.id}:`, error);
+        logger.error(`Error checking drop ${drop.id}`, error, { dropId: drop.id });
       }
     }
 
+    const duration = Date.now() - startTime;
+    logRequestEnd(request, 200, duration);
+    
     return NextResponse.json({
       success: true,
       checkedDrops: drops?.length || 0,
@@ -99,11 +108,9 @@ export async function GET(request: NextRequest) {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
-    console.error('Error monitoring supply deltas:', error);
-    return NextResponse.json(
-      { error: 'Failed to monitor supply deltas' },
-      { status: 500 }
-    );
+    const duration = Date.now() - startTime;
+    logRequestError(request, error, 500, duration);
+    return handleApiError(error);
   }
 }
 
@@ -112,6 +119,10 @@ export async function GET(request: NextRequest) {
  * Requires authentication - only authenticated users can access
  */
 export async function POST(request: NextRequest) {
+  const requestId = logRequestStart(request);
+  const logger = createRequestLogger(request);
+  const startTime = Date.now();
+  
   try {
     // CSRF protection: validate origin
     const csrfError = validateCSRF(request);
@@ -124,19 +135,13 @@ export async function POST(request: NextRequest) {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
+      return createErrorResponse('Unauthorized', 'Authentication required', 401);
     }
 
     const { dropId } = await request.json();
 
     if (!dropId) {
-      return NextResponse.json(
-        { error: 'dropId is required' },
-        { status: 400 }
-      );
+      return createErrorResponse('Bad Request', 'dropId is required', 400);
     }
 
     const admin = await createAdminClient();
@@ -147,17 +152,11 @@ export async function POST(request: NextRequest) {
       .single() as unknown as Promise<{ data: any; error: any }>);
 
     if (dropError || !drop) {
-      return NextResponse.json(
-        { error: 'Drop not found' },
-        { status: 404 }
-      );
+      return createErrorResponse('Not Found', 'Drop not found', 404);
     }
 
     if (!drop.candy_machine_address) {
-      return NextResponse.json(
-        { error: 'Drop does not have a candy machine address' },
-        { status: 400 }
-      );
+      return createErrorResponse('Bad Request', 'Drop does not have a candy machine address', 400);
     }
 
     const onChainMinted = await fetchCandyMachineMintedCount(
@@ -165,10 +164,7 @@ export async function POST(request: NextRequest) {
     ).catch(() => null);
 
     if (onChainMinted === null) {
-      return NextResponse.json(
-        { error: 'Failed to fetch on-chain minted count' },
-        { status: 500 }
-      );
+      return createErrorResponse('Internal Server Error', 'Failed to fetch on-chain minted count', 500);
     }
 
     const dbMinted = drop.minted_count || 0;
@@ -180,6 +176,9 @@ export async function POST(request: NextRequest) {
                      deltaPercent > 0.05 || Math.abs(delta) > 10 ? 'warning' : 
                      'info';
 
+    const duration = Date.now() - startTime;
+    logRequestEnd(request, 200, duration);
+    
     return NextResponse.json({
       success: true,
       dropId: drop.id,
@@ -192,11 +191,9 @@ export async function POST(request: NextRequest) {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
-    console.error('Error checking drop supply delta:', error);
-    return NextResponse.json(
-      { error: 'Failed to check supply delta' },
-      { status: 500 }
-    );
+    const duration = Date.now() - startTime;
+    logRequestError(request, error, 500, duration);
+    return handleApiError(error);
   }
 }
 

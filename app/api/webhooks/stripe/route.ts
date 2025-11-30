@@ -297,10 +297,18 @@ export async function POST(request: NextRequest) {
               }) as unknown as Promise<{ error: any }>);
 
             if (txError) {
-              console.error('Failed to create pending payment transaction:', txError);
+              logger.error('Failed to create pending payment transaction', txError, {
+                userId,
+                paymentIntentId: paymentIntent.id,
+                supply: paymentIntent.metadata.supply,
+              });
               // Don't fail the webhook - payment succeeded, just logging failed
             } else {
-              console.log(`Created pending payment transaction for user ${userId}, supply ${paymentIntent.metadata.supply}`);
+              logger.info('Created pending payment transaction', {
+                userId,
+                paymentIntentId: paymentIntent.id,
+                supply: paymentIntent.metadata.supply,
+              });
             }
           }
         }

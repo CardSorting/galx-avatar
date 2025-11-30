@@ -10,8 +10,14 @@ import { applyPromotion } from '@/lib/drops/promotion-service';
 import { validateCSRF } from '@/lib/server/csrf-validation';
 import { getStripeClient } from '@/lib/stripe/client';
 import { validateRequestSize } from '@/lib/server/request-size-validation';
+import { createRequestLogger, logRequestStart, logRequestEnd, logRequestError } from '@/lib/server/structured-logger';
+import { handleApiError, createErrorResponse } from '@/lib/server/api-validation';
 
 export async function POST(request: NextRequest) {
+  const requestId = logRequestStart(request);
+  const logger = createRequestLogger(request);
+  const startTime = Date.now();
+  
   try {
     // Request size validation
     const sizeError = validateRequestSize(request);
@@ -142,6 +148,9 @@ export async function POST(request: NextRequest) {
       description: `Drop creation fee (${supply} NFTs)`,
     });
 
+    const duration = Date.now() - startTime;
+    logRequestEnd(request, 200, duration);
+    
     return NextResponse.json({
       clientSecret: paymentIntent.client_secret,
       paymentIntentId: paymentIntent.id,
@@ -151,11 +160,9 @@ export async function POST(request: NextRequest) {
       subscriptionTier: userTier,
     });
   } catch (error) {
-    console.error('Creation fee payment error:', error);
-    return NextResponse.json(
-      { error: 'Failed to create payment intent' },
-      { status: 500 }
-    );
+    const duration = Date.now() - startTime;
+    logRequestError(request, error, 500, duration);
+    return handleApiError(error);
   }
 }
 

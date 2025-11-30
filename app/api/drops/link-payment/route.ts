@@ -6,24 +6,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { linkPendingPaymentToDrop } from '@/lib/drops/payment-linker';
+import { createRequestLogger, logRequestStart, logRequestEnd, logRequestError } from '@/lib/server/structured-logger';
+import { handleApiError, createErrorResponse } from '@/lib/server/api-validation';
 
 export async function POST(request: NextRequest) {
+  const requestId = logRequestStart(request);
+  const logger = createRequestLogger(request);
+  const startTime = Date.now();
+  
   try {
     // Authenticate user
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return createErrorResponse('Unauthorized', 'Authentication required', 401);
     }
 
     const { dropId, supply, collectionId } = await request.json();
 
     if (!dropId || !supply) {
-      return NextResponse.json(
-        { error: 'dropId and supply are required' },
-        { status: 400 }
-      );
+      return createErrorResponse('Bad Request', 'dropId and supply are required', 400);
     }
 
     // Link the payment
@@ -35,22 +38,24 @@ export async function POST(request: NextRequest) {
     });
 
     if (!result.success) {
-      return NextResponse.json(
-        { error: result.error || 'Failed to link payment' },
-        { status: 500 }
+      return createErrorResponse(
+        'Payment Linking Failed',
+        result.error || 'Failed to link payment',
+        500
       );
     }
 
+    const duration = Date.now() - startTime;
+    logRequestEnd(request, 200, duration);
+    
     return NextResponse.json({
       success: true,
       transactionId: result.transactionId,
     });
   } catch (error) {
-    console.error('Error linking payment to drop:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    const duration = Date.now() - startTime;
+    logRequestError(request, error, 500, duration);
+    return handleApiError(error);
   }
 }
 

@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Stripe from 'stripe';
 import { createClient } from '@/lib/supabase/server';
 import { validateCSRF } from '@/lib/server/csrf-validation';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-11-17.clover',
-});
+import { getStripeClient } from '@/lib/stripe/client';
+import { createRequestLogger, logRequestStart, logRequestEnd, logRequestError } from '@/lib/server/structured-logger';
+import { handleApiError, createErrorResponse } from '@/lib/server/api-validation';
 
 export async function POST(request: NextRequest) {
+  const requestId = logRequestStart(request);
+  const logger = createRequestLogger(request);
+  const startTime = Date.now();
+  
   try {
     // CSRF protection: validate origin
     const csrfError = validateCSRF(request);
@@ -36,6 +38,7 @@ export async function POST(request: NextRequest) {
       .eq('user_id', user.id)
       .single();
 
+    const stripe = getStripeClient();
     let customerId = subscription?.stripe_customer_id;
 
     if (!customerId) {
@@ -73,13 +76,14 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    const duration = Date.now() - startTime;
+    logRequestEnd(request, 200, duration);
+    
     return NextResponse.json({ url: session.url });
   } catch (error) {
-    console.error('Stripe checkout error:', error);
-    return NextResponse.json(
-      { error: 'Failed to create checkout session' },
-      { status: 500 }
-    );
+    const duration = Date.now() - startTime;
+    logRequestError(request, error, 500, duration);
+    return handleApiError(error);
   }
 }
 
