@@ -6,7 +6,6 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { Button } from '@/components/ui/Button';
 import { getSupabaseClient } from '@/lib/supabase/client';
-import { createPortalSession } from '@/lib/stripe/client';
 
 export default function SettingsPage() {
   const { profile, subscription, refreshProfile, signOut } = useAuth();
@@ -46,9 +45,20 @@ export default function SettingsPage() {
   const handleManageSubscription = async () => {
     setIsManagingSubscription(true);
     try {
-      const url = await createPortalSession();
-      if (url) {
-        window.location.href = url;
+      const response = await fetch('/api/stripe/create-portal', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to create portal session');
+      }
+      
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
       }
     } catch (error) {
       console.error('Failed to open billing portal:', error);

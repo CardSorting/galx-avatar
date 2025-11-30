@@ -3,7 +3,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
-import { STRIPE_PLANS, createCheckoutSession } from '@/lib/stripe/client';
+import { STRIPE_PLANS } from '@/lib/stripe/constants';
 
 type UpgradeReason = 
   | 'limit_reached' 
@@ -66,9 +66,21 @@ export function UpgradeModal({
     setIsLoading(plan);
     try {
       const priceId = STRIPE_PLANS[plan].priceId;
-      const url = await createCheckoutSession(priceId);
-      if (url) {
-        window.location.href = url;
+      const response = await fetch('/api/stripe/create-checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ priceId }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to create checkout session');
+      }
+      
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
       }
     } catch (error) {
       console.error('Upgrade failed:', error);

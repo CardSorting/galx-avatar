@@ -66,7 +66,7 @@ export async function rateLimit(
 
     // Try to use the database function first (most efficient)
     try {
-      const { data, error } = await admin.rpc('increment_rate_limit', {
+      const { data, error } = await (admin.rpc as any)('increment_rate_limit', {
         p_identifier: identifier,
         p_window_start: windowStart.toISOString(),
         p_max_requests: config.maxRequests,

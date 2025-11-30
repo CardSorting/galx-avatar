@@ -61,7 +61,11 @@ export async function GET() {
       healthStatus.checks.database.error =
         dbError instanceof Error ? dbError.message : 'Unknown database error';
       healthStatus.status = 'unhealthy';
-      logger.warn('Health check: Database check failed', { error: dbError });
+      logger.warn('Health check: Database check failed', { 
+        error: dbError instanceof Error 
+          ? { name: dbError.name, message: dbError.message, stack: dbError.stack }
+          : { name: 'UnknownError', message: String(dbError) }
+      });
     }
 
     const duration = Date.now() - startTime;

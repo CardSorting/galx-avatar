@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
-import { STRIPE_PLANS, createCheckoutSession } from '@/lib/stripe/client';
+import { STRIPE_PLANS } from '@/lib/stripe/constants';
 
 export default function PricingPage() {
   const { profile, subscription } = useAuth();
@@ -19,9 +19,21 @@ export default function PricingPage() {
     setIsLoading(planKey);
     try {
       const plan = STRIPE_PLANS[planKey];
-      const url = await createCheckoutSession(plan.priceId);
-      if (url) {
-        window.location.href = url;
+      const response = await fetch('/api/stripe/create-checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ priceId: plan.priceId }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to create checkout session');
+      }
+      
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
       }
     } catch (error) {
       console.error('Failed to start checkout:', error);
