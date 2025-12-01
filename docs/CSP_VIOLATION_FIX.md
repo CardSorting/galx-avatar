@@ -475,23 +475,143 @@ if (mimeType.includes(';')) {
 
 **Implementation Status:** Both directives have been added to `lib/supabase/middleware.ts` (lines 16-17).
 
-#### Future Considerations
+#### Future Improvements & Recommendations
 
-1. **Monitor CSP Violations in Production**
-   - Set up CSP violation reporting
-   - Monitor browser console for new violations
+**Priority: High (Security & Monitoring)**
 
-2. **Consider CSP Reporting**
-   - Add `report-uri` or `report-to` directive for violation reporting
-   - Helps catch new violations early
+1. **Implement CSP Violation Reporting**
+   - **Action:** Add `report-uri` or `report-to` directive to CSP
+   - **Benefit:** Automatically detect CSP violations in production
+   - **Implementation:**
+     ```typescript
+     // Option 1: report-uri (legacy, still widely supported)
+     "report-uri /api/csp-violations",
+     
+     // Option 2: report-to (modern, recommended)
+     // Requires separate Report-To header
+     "report-to csp-endpoint"
+     ```
+   - **Next Steps:**
+     - Create `/api/csp-violations` endpoint to log violations
+     - Set up monitoring/alerting for violation reports
+     - Review reports weekly to identify new issues
 
-3. **Optimize for Large Files**
-   - Consider streaming for files >10MB
-   - Use Web Workers for large file processing
+2. **Replace `'unsafe-inline'` with Nonces**
+   - **Current State:** Using `'unsafe-inline'` for scripts and styles (required for Next.js)
+   - **Security Risk:** Allows any inline script/style, reducing CSP effectiveness
+   - **Action:** Implement CSP nonces for inline scripts/styles
+   - **Implementation:**
+     ```typescript
+     // Generate nonce per request
+     const nonce = crypto.randomBytes(16).toString('base64');
+     
+     // Add to CSP
+     `script-src 'self' 'nonce-${nonce}' 'unsafe-eval'`,
+     `style-src 'self' 'nonce-${nonce}'`,
+     
+     // Add to script/style tags
+     <script nonce={nonce}>...</script>
+     ```
+   - **Challenges:**
+     - Next.js requires special configuration for nonces
+     - Third-party libraries may need updates
+     - More complex implementation
+   - **Priority:** Medium (improves security but requires significant refactoring)
 
-4. **Service Worker Cleanup**
-   - If service worker is not needed, consider removing it
-   - Or implement proper service worker functionality
+3. **Remove `'unsafe-eval'` if Possible**
+   - **Current State:** Required for Next.js development mode
+   - **Action:** Investigate if `'unsafe-eval'` is needed in production
+   - **Benefit:** Prevents code injection via `eval()` and `Function()` constructor
+   - **Note:** May not be feasible if Next.js requires it in production
+
+**Priority: Medium (Performance & Optimization)**
+
+4. **Optimize Large File Processing**
+   - **Current State:** `dataURItoBlob()` processes entire file in memory
+   - **Action:** Implement streaming for files >10MB
+   - **Implementation:**
+     - Use `ReadableStream` for large base64 data
+     - Process in chunks to reduce memory usage
+     - Show progress indicators for large uploads
+   - **Benefit:** Better performance and user experience for large files
+
+5. **Use Web Workers for Heavy Processing**
+   - **Action:** Move base64-to-Blob conversion to Web Worker for large files
+   - **Benefit:** Prevents UI blocking during conversion
+   - **Implementation:**
+     ```typescript
+     // Create worker for large file processing
+     const worker = new Worker('/workers/data-uri-converter.js');
+     worker.postMessage({ dataURI, mimeType });
+     ```
+   - **Consideration:** Adds complexity, only needed for files >5MB
+
+6. **Service Worker Strategy**
+   - **Current State:** Service worker exists but only unregisters itself
+   - **Options:**
+     - **Option A:** Remove service worker if not needed
+       - Simplifies codebase
+       - Reduces maintenance burden
+     - **Option B:** Implement proper service worker functionality
+       - Offline support
+       - Caching strategies
+       - Background sync
+   - **Recommendation:** Remove if not planning to use PWA features
+
+**Priority: Low (Nice to Have)**
+
+7. **CSP Directive Optimization**
+   - **Action:** Review and tighten CSP directives where possible
+   - **Examples:**
+     - Use specific domains instead of wildcards where possible
+     - Remove unused directives
+     - Add `upgrade-insecure-requests` if serving over HTTPS
+   - **Benefit:** Stronger security posture
+
+8. **Environment-Specific CSP**
+   - **Action:** Create separate CSP policies for dev/staging/production
+   - **Benefit:** Stricter policies in production, more permissive in development
+   - **Implementation:**
+     ```typescript
+     const csp = process.env.NODE_ENV === 'production'
+       ? productionCSP
+       : developmentCSP;
+     ```
+
+9. **CSP Testing & Validation**
+   - **Action:** Add automated CSP violation testing
+   - **Implementation:**
+     - Use tools like `csp-evaluator` to analyze CSP
+     - Add E2E tests that verify CSP headers
+     - Monitor CSP violations in CI/CD pipeline
+   - **Benefit:** Catch CSP issues before production
+
+10. **Documentation & Training**
+    - **Action:** Document CSP policy decisions and rationale
+    - **Action:** Train team on CSP best practices
+    - **Benefit:** Prevents future CSP violations from new code
+
+**Implementation Roadmap**
+
+**Phase 1 (Immediate - 1-2 weeks):**
+- ✅ Add all required endpoints to CSP (COMPLETED)
+- Set up CSP violation reporting endpoint
+- Monitor violations in production
+
+**Phase 2 (Short-term - 1 month):**
+- Evaluate feasibility of removing `'unsafe-eval'`
+- Implement CSP violation monitoring dashboard
+- Document CSP policy decisions
+
+**Phase 3 (Medium-term - 3 months):**
+- Implement nonces for inline scripts/styles (if feasible)
+- Optimize large file processing
+- Add automated CSP testing
+
+**Phase 4 (Long-term - 6+ months):**
+- Remove service worker or implement PWA features
+- Environment-specific CSP policies
+- Advanced CSP optimizations
 
 ## Deep Investigation - Additional Network Connections
 
@@ -610,9 +730,12 @@ The CSP violation has been completely resolved by replacing the `fetch()` call w
 - ✅ **IMPLEMENTED:** Added PostHog endpoint (`https://app.posthog.com`)
 
 **Future Improvements:**
-1. Consider using CSP nonces instead of `'unsafe-inline'` for better security
-2. Set up CSP violation reporting (`report-uri` or `report-to` directive)
-3. Monitor CSP violations in production
+See "Future Improvements & Recommendations" section above for detailed, prioritized recommendations including:
+- CSP violation reporting implementation
+- Nonce-based CSP for enhanced security
+- Large file processing optimizations
+- Service worker strategy
+- Implementation roadmap with phases
 
 The fix maintains all existing functionality while eliminating the CSP violation and improving the overall robustness of the image upload process.
 
