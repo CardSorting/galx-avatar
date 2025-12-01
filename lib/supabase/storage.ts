@@ -26,6 +26,76 @@ class AvatarStorageService {
   }
 
   /**
+   * Convert data URI to Blob without using fetch (CSP-compliant)
+   * Handles edge cases like invalid base64, missing mime type, etc.
+   * 
+   * Supports formats:
+   * - data:image/png;base64,...
+   * - data:image/jpeg;base64,...
+   * - data:image/png;charset=utf-8;base64,... (extracts mime type correctly)
+   */
+  private dataURItoBlob(dataURI: string): Blob {
+    if (typeof dataURI !== 'string' || !dataURI.trim()) {
+      throw new Error('Invalid data URI: must be a non-empty string');
+    }
+
+    // Match data URI format: data:[mime-type];base64,[data]
+    // The mime type may have additional parameters (e.g., charset), so we extract just the type
+    const base64Match = dataURI.match(/^data:([^;]+);base64,(.+)$/);
+    if (!base64Match) {
+      throw new Error('Invalid data URI format. Expected format: data:image/png;base64,...');
+    }
+    
+    // Extract mime type - handle cases like "image/png" or "image/png;charset=utf-8"
+    // We only want the actual mime type, not parameters
+    let mimeType = base64Match[1];
+    
+    // If mime type contains additional parameters (e.g., "image/png;charset=utf-8"),
+    // extract just the base type (e.g., "image/png")
+    // This handles edge cases where data URIs have extra parameters
+    if (mimeType.includes(';')) {
+      mimeType = mimeType.split(';')[0].trim();
+    }
+    
+    // Validate mime type format
+    if (!mimeType || !mimeType.includes('/')) {
+      throw new Error(`Invalid data URI: invalid mime type format: ${mimeType}`);
+    }
+    
+    const base64Data = base64Match[2];
+    
+    if (!base64Data || base64Data.trim().length === 0) {
+      throw new Error('Invalid data URI: base64 data is empty');
+    }
+
+    // Validate base64 format before decoding
+    // Base64 can contain A-Z, a-z, 0-9, +, /, and = for padding (0-2 = signs)
+    const base64Pattern = /^[A-Za-z0-9+/]*={0,2}$/;
+    if (!base64Pattern.test(base64Data)) {
+      throw new Error('Invalid data URI: contains invalid base64 characters');
+    }
+    
+    try {
+      // Convert base64 to binary using atob (browser API)
+      // atob() is widely supported in all modern browsers
+      const byteCharacters = atob(base64Data);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      
+      return new Blob([byteArray], { type: mimeType });
+    } catch (error) {
+      // atob() throws DOMException for invalid base64
+      if (error instanceof DOMException) {
+        throw new Error(`Invalid base64 data: ${error.message}`);
+      }
+      throw new Error(`Failed to decode base64 data: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
+  /**
    * Upload avatar image to Supabase Storage
    */
   async uploadAvatar(
@@ -33,9 +103,8 @@ class AvatarStorageService {
     userId: string,
     isPublic: boolean = true
   ): Promise<string> {
-    // Convert base64 to blob
-    const base64Response = await fetch(base64Data);
-    const blob = await base64Response.blob();
+    // Convert base64 data URI to blob (CSP-compliant, no fetch)
+    const blob = this.dataURItoBlob(base64Data);
     
     // Validate file type and size (client-side validation)
     // Note: This is a client-side service, so we do basic validation
