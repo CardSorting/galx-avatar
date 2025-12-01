@@ -21,11 +21,14 @@ export default function SettingsPage() {
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [usernameError, setUsernameError] = useState('');
+  const [isCheckingUsername, setIsCheckingUsername] = useState(false);
   
   // Track if we're currently saving to prevent useEffect from resetting form during save
   const isSavingRef = useRef(false);
   // Track the last profile ID we initialized from to prevent unnecessary resets
   const lastProfileIdRef = useRef<string | null>(null);
+  // Track username check abort controller
+  const usernameCheckAbortRef = useRef<AbortController | null>(null);
 
   // Initialize state only once when profile first loads or profile ID changes
   useEffect(() => {
@@ -44,12 +47,75 @@ export default function SettingsPage() {
     return '';
   };
 
+  // Debounced username availability check
+  useEffect(() => {
+    // Cancel previous check
+    if (usernameCheckAbortRef.current) {
+      usernameCheckAbortRef.current.abort();
+    }
+
+    // Skip if username hasn't changed or matches current profile username
+    if (!username.trim() || !profile || username.toLowerCase() === profile.username.toLowerCase()) {
+      setUsernameError('');
+      setIsCheckingUsername(false);
+      return;
+    }
+
+    // Validate format first
+    const formatError = validateUsername(username);
+    if (formatError) {
+      setUsernameError(formatError);
+      setIsCheckingUsername(false);
+      return;
+    }
+
+    // Debounce the availability check
+    const timeoutId = setTimeout(async () => {
+      const abortController = new AbortController();
+      usernameCheckAbortRef.current = abortController;
+      setIsCheckingUsername(true);
+      setUsernameError('');
+
+      try {
+        const { data: existing } = await supabase
+          .from('profiles')
+          .select('username')
+          .eq('username', username.toLowerCase())
+          .neq('id', profile.id)
+          .maybeSingle();
+
+        // Check if request was aborted
+        if (abortController.signal.aborted) return;
+
+        if (existing) {
+          setUsernameError('This username is already taken');
+        } else {
+          setUsernameError('');
+        }
+      } catch (error: any) {
+        // Ignore abort errors
+        if (error?.name === 'AbortError') return;
+        console.error('Failed to check username availability:', error);
+      } finally {
+        if (!abortController.signal.aborted) {
+          setIsCheckingUsername(false);
+        }
+      }
+    }, 500); // 500ms debounce
+
+    return () => {
+      clearTimeout(timeoutId);
+      if (usernameCheckAbortRef.current) {
+        usernameCheckAbortRef.current.abort();
+      }
+    };
+  }, [username, profile?.id, profile?.username, supabase]);
+
   const handleSaveProfile = async () => {
     if (!profile) return;
     
     // Clear previous errors
     setErrorMessage('');
-    setUsernameError('');
 
     // Validate username if it changed
     if (username.toLowerCase() !== profile.username.toLowerCase()) {
@@ -59,7 +125,23 @@ export default function SettingsPage() {
         return;
       }
 
-      // Check if username is available
+      // If username check is still in progress, wait a moment
+      if (isCheckingUsername) {
+        setUsernameError('Checking username availability...');
+        // Wait for check to complete (max 1 second)
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (isCheckingUsername) {
+          setUsernameError('Please wait for username check to complete');
+          return;
+        }
+      }
+
+      // If there's already an error from the debounced check, don't proceed
+      if (usernameError) {
+        return;
+      }
+
+      // Final check if username is available (in case debounce didn't complete)
       const { data: existing } = await supabase
         .from('profiles')
         .select('username')
@@ -120,6 +202,7 @@ export default function SettingsPage() {
       }
       
       setSuccessMessage('Profile updated successfully!');
+      // Clear success message after showing (non-blocking)
       setTimeout(() => setSuccessMessage(''), 3000);
     } catch (error: any) {
       console.error('Failed to save profile:', error);
@@ -127,10 +210,8 @@ export default function SettingsPage() {
       setErrorMessage(errorMsg);
     } finally {
       setIsSaving(false);
-      // Reset the saving flag after a short delay to allow useEffect to work normally again
-      setTimeout(() => {
-        isSavingRef.current = false;
-      }, 100);
+      // Reset the saving flag immediately (no delay needed)
+      isSavingRef.current = false;
     }
   };
 
@@ -222,9 +303,20 @@ export default function SettingsPage() {
               placeholder="your_username"
               maxLength={30}
             />
-            {usernameError && (
-              <p className="mt-2 text-sm text-red-400">{usernameError}</p>
-            )}
+            <div className="mt-2 flex items-center gap-2">
+              {isCheckingUsername && (
+                <svg className="animate-spin h-4 w-4 text-slate-400" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+              )}
+              {usernameError && (
+                <p className="text-sm text-red-400">{usernameError}</p>
+              )}
+              {!usernameError && !isCheckingUsername && username.trim() && username.toLowerCase() !== profile?.username.toLowerCase() && (
+                <p className="text-sm text-green-400">✓ Username available</p>
+              )}
+            </div>
             <p className="mt-1 text-xs text-slate-500">
               Only letters, numbers, and underscores. 3-30 characters.
             </p>

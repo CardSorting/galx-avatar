@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { collectionStorageService } from '@/lib/supabase/storage';
 import { useToast } from '@/lib/stores/ui-store';
 import type { Collection, CollectionQueryOptions } from '@/types/database';
@@ -34,6 +34,18 @@ export function useCollections({
   const [error, setError] = useState<Error | null>(null);
   const [options, setOptions] = useState<CollectionQueryOptions>(initialOptions);
 
+  // Stabilize options object to prevent unnecessary re-fetches
+  // Only re-fetch when actual option values change, not object reference
+  const optionsKey = useMemo(() => 
+    JSON.stringify({
+      search: options.search,
+      filter: options.filter,
+      sortBy: options.sortBy,
+      sortOrder: options.sortOrder,
+    }),
+    [options.search, options.filter, options.sortBy, options.sortOrder]
+  );
+
   const fetchCollections = useCallback(async () => {
     if (!userId || !enabled) {
       setIsLoading(false);
@@ -62,7 +74,7 @@ export function useCollections({
     } finally {
       setIsLoading(false);
     }
-  }, [userId, enabled, options, toast]);
+  }, [userId, enabled, optionsKey, toast]);
 
   useEffect(() => {
     fetchCollections();

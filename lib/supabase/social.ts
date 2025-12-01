@@ -74,7 +74,8 @@ class SocialService {
   // ========== COMMENTS ==========
 
   async getComments(avatarId: string): Promise<CommentWithAuthor[]> {
-    const { data, error } = await this.supabase
+    // Fetch ALL comments (parents + replies) in a single query to avoid N+1 problem
+    const { data: allComments, error } = await this.supabase
       .from('comments')
       .select(`
         *,
@@ -86,34 +87,34 @@ class SocialService {
         )
       `)
       .eq('avatar_id', avatarId)
-      .is('parent_id', null)
       .order('created_at', { ascending: true });
 
     if (error) throw error;
 
-    // Get replies for each comment
-    const commentsWithReplies = await Promise.all(
-      (data || []).map(async (comment) => {
-        const { data: replies } = await this.supabase
-          .from('comments')
-          .select(`
-            *,
-            author:profiles!user_id (
-              id,
-              username,
-              display_name,
-              avatar_url
-            )
-          `)
-          .eq('parent_id', comment.id)
-          .order('created_at', { ascending: true });
+    if (!allComments || allComments.length === 0) {
+      return [];
+    }
 
-        return {
-          ...comment,
-          replies: replies || [],
-        } as CommentWithAuthor;
-      })
-    );
+    // Separate parents and replies
+    const parentComments = allComments.filter(c => !c.parent_id);
+    const replies = allComments.filter(c => c.parent_id);
+
+    // Group replies by parent_id for O(n) lookup
+    const repliesByParent = new Map<string, typeof replies>();
+    for (const reply of replies) {
+      const parentId = reply.parent_id as string;
+      if (!repliesByParent.has(parentId)) {
+        repliesByParent.set(parentId, []);
+      }
+      repliesByParent.get(parentId)!.push(reply);
+    }
+
+    // Attach replies to their parent comments
+    // Type assertion needed because Supabase query returns partial Profile type
+    const commentsWithReplies = parentComments.map(comment => ({
+      ...comment,
+      replies: (repliesByParent.get(comment.id) || []),
+    })) as CommentWithAuthor[];
 
     return commentsWithReplies;
   }
@@ -124,6 +125,7 @@ class SocialService {
     content: string,
     parentId?: string
   ): Promise<Comment> {
+    // Insert comment first
     const { data, error } = await this.supabase
       .from('comments')
       .insert({
@@ -137,15 +139,33 @@ class SocialService {
 
     if (error) throw error;
 
-    // Create notification for avatar owner
-    const { data: avatar } = await this.supabase
-      .from('avatars')
-      .select('user_id')
-      .eq('id', avatarId)
-      .single();
+    // Parallelize fetching avatar and parent comment (if replying)
+    const [avatarResult, parentCommentResult] = await Promise.all([
+      // Get avatar owner for notification
+      this.supabase
+        .from('avatars')
+        .select('user_id')
+        .eq('id', avatarId)
+        .single(),
+      // Get parent comment author if replying
+      parentId
+        ? this.supabase
+            .from('comments')
+            .select('user_id')
+            .eq('id', parentId)
+            .single()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
 
+    const avatar = avatarResult.data;
+    const parentComment = parentCommentResult.data;
+
+    // Batch notification creation
+    const notifications: NotificationInsert[] = [];
+
+    // Notify avatar owner (if not the commenter)
     if (avatar && avatar.user_id !== userId) {
-      await this.createNotification({
+      notifications.push({
         user_id: avatar.user_id,
         type: 'comment',
         actor_id: userId,
@@ -154,23 +174,20 @@ class SocialService {
       });
     }
 
-    // If replying, also notify the parent comment author
-    if (parentId) {
-      const { data: parentComment } = await this.supabase
-        .from('comments')
-        .select('user_id')
-        .eq('id', parentId)
-        .single();
+    // Notify parent comment author (if replying and not already notified)
+    if (parentId && parentComment && parentComment.user_id !== userId && parentComment.user_id !== avatar?.user_id) {
+      notifications.push({
+        user_id: parentComment.user_id,
+        type: 'comment',
+        actor_id: userId,
+        target_type: 'comment',
+        target_id: parentId,
+      });
+    }
 
-      if (parentComment && parentComment.user_id !== userId && parentComment.user_id !== avatar?.user_id) {
-        await this.createNotification({
-          user_id: parentComment.user_id,
-          type: 'comment',
-          actor_id: userId,
-          target_type: 'comment',
-          target_id: parentId,
-        });
-      }
+    // Batch insert all notifications
+    if (notifications.length > 0) {
+      await this.supabase.from('notifications').insert(notifications);
     }
 
     return data;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -30,8 +30,12 @@ export default function OnboardingPage() {
   const [bio, setBio] = useState('');
   const [usernameError, setUsernameError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isCheckingUsername, setIsCheckingUsername] = useState(false);
   const [selectedPrompt, setSelectedPrompt] = useState('');
   const [isChecking, setIsChecking] = useState(true);
+  
+  // Track username check abort controller
+  const usernameCheckAbortRef = useRef<AbortController | null>(null);
 
   // Check if user has already completed onboarding (has created avatars)
   useEffect(() => {
@@ -69,6 +73,72 @@ export default function OnboardingPage() {
     return '';
   };
 
+  // Debounced username availability check
+  useEffect(() => {
+    // Cancel previous check
+    if (usernameCheckAbortRef.current) {
+      usernameCheckAbortRef.current.abort();
+    }
+
+    // Skip if username is empty
+    if (!username.trim()) {
+      setUsernameError('');
+      setIsCheckingUsername(false);
+      return;
+    }
+
+    // Validate format first
+    const formatError = validateUsername(username);
+    if (formatError) {
+      setUsernameError(formatError);
+      setIsCheckingUsername(false);
+      return;
+    }
+
+    // Debounce the availability check
+    const timeoutId = setTimeout(async () => {
+      if (!profile?.id) return;
+      
+      const abortController = new AbortController();
+      usernameCheckAbortRef.current = abortController;
+      setIsCheckingUsername(true);
+      setUsernameError('');
+
+      try {
+        const { data: existing } = await supabase
+          .from('profiles')
+          .select('username')
+          .eq('username', username.toLowerCase())
+          .neq('id', profile.id)
+          .maybeSingle();
+
+        // Check if request was aborted
+        if (abortController.signal.aborted) return;
+
+        if (existing) {
+          setUsernameError('This username is already taken');
+        } else {
+          setUsernameError('');
+        }
+      } catch (error: any) {
+        // Ignore abort errors
+        if (error?.name === 'AbortError') return;
+        console.error('Failed to check username availability:', error);
+      } finally {
+        if (!abortController.signal.aborted) {
+          setIsCheckingUsername(false);
+        }
+      }
+    }, 500); // 500ms debounce
+
+    return () => {
+      clearTimeout(timeoutId);
+      if (usernameCheckAbortRef.current) {
+        usernameCheckAbortRef.current.abort();
+      }
+    };
+  }, [username, profile?.id, supabase]);
+
   const handleUsernameSubmit = async () => {
     if (!profile?.id) return;
     
@@ -78,9 +148,25 @@ export default function OnboardingPage() {
       return;
     }
 
+    // If username check is still in progress, wait a moment
+    if (isCheckingUsername) {
+      setUsernameError('Checking username availability...');
+      // Wait for check to complete (max 1 second)
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      if (isCheckingUsername) {
+        setUsernameError('Please wait for username check to complete');
+        return;
+      }
+    }
+
+    // If there's already an error from the debounced check, don't proceed
+    if (usernameError) {
+      return;
+    }
+
     setIsLoading(true);
     try {
-      // Check if username is available
+      // Final check if username is available (in case debounce didn't complete)
       const { data: existing } = await supabase
         .from('profiles')
         .select('username')
@@ -228,9 +314,20 @@ export default function OnboardingPage() {
                 maxLength={30}
               />
             </div>
-            {usernameError && (
-              <p className="mt-2 text-sm text-red-400">{usernameError}</p>
-            )}
+            <div className="mt-2 flex items-center gap-2">
+              {isCheckingUsername && (
+                <svg className="animate-spin h-4 w-4 text-slate-400" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+              )}
+              {usernameError && (
+                <p className="text-sm text-red-400">{usernameError}</p>
+              )}
+              {!usernameError && !isCheckingUsername && username.trim() && (
+                <p className="text-sm text-green-400">✓ Username available</p>
+              )}
+            </div>
           </div>
 
           <div className="flex gap-3">

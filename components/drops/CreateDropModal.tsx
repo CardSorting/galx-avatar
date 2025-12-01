@@ -108,12 +108,9 @@ export const CreateDropModal: React.FC<CreateDropModalProps> = ({
       const result = await createDrop(params);
 
       if (result.success) {
-        // Wait a moment to show the completion state
-        setTimeout(() => {
-          toast.success('Drop created successfully!');
-          onSuccess?.();
-          onClose();
-        }, 1500);
+        toast.success('Drop created successfully!');
+        onSuccess?.();
+        onClose();
       } else {
         toast.error(result.error || 'Failed to create drop');
       }

@@ -36,59 +36,69 @@ export default function ProfilePage() {
       setIsLoading(true);
       
       try {
-        // Get profile
+        // Get profile first (needed for subsequent queries)
+        // Select only needed columns to reduce payload size
         const { data: profile, error } = await supabase
           .from('profiles')
-          .select('*')
+          .select('id, username, display_name, avatar_url, bio, followers_count, following_count, total_likes, created_at')
           .eq('username', username)
           .single();
 
         if (error) throw error;
-        setProfileUser(profile);
+        // Type assertion: we selected only needed columns, but state expects full Profile type
+        // This is safe because we only use the selected fields in the UI
+        setProfileUser(profile as typeof profileUser);
 
-        // Get avatars
-        const { data: userAvatars } = await supabase
-          .from('avatars')
-          .select('*')
-          .eq('user_id', profile.id)
-          .eq('is_public', true)
-          .order('created_at', { ascending: false });
-        
-        setAvatars(userAvatars || []);
+        // Parallelize all independent queries
+        // Select only needed columns to reduce payload size
+        const [avatarsResult, collectionsResult, followResult, likesResult] = await Promise.all([
+          // Get avatars - only public fields needed for display
+          supabase
+            .from('avatars')
+            .select('id, image_url, prompt, likes_count, comments_count, created_at')
+            .eq('user_id', profile.id)
+            .eq('is_public', true)
+            .order('created_at', { ascending: false }),
+          
+          // Get collections - only public fields needed
+          supabase
+            .from('collections')
+            .select('id, name, description, cover_url, avatar_count, is_public, created_at')
+            .eq('user_id', profile.id)
+            .eq('is_public', true)
+            .order('created_at', { ascending: false }),
+          
+          // Check follow status if logged in
+          currentUser && currentUser.id !== profile.id
+            ? supabase
+                .from('follows')
+                .select('follower_id, following_id')
+                .or(`and(follower_id.eq.${currentUser.id},following_id.eq.${profile.id}),and(follower_id.eq.${profile.id},following_id.eq.${currentUser.id})`)
+            : Promise.resolve({ data: null, error: null }),
+          
+          // Get current user's likes
+          currentUser
+            ? supabase
+                .from('likes')
+                .select('avatar_id')
+                .eq('user_id', currentUser.id)
+            : Promise.resolve({ data: null, error: null }),
+        ]);
 
-        // Get collections
-        const { data: userCollections } = await supabase
-          .from('collections')
-          .select('*')
-          .eq('user_id', profile.id)
-          .eq('is_public', true)
-          .order('created_at', { ascending: false });
-        
-        setCollections(userCollections || []);
+        // Type assertions: we selected only needed columns, but state expects full types
+        // This is safe because we only use the selected fields in the UI
+        setAvatars((avatarsResult.data || []) as typeof avatars);
+        setCollections((collectionsResult.data || []) as typeof collections);
 
-        // Check follow status if logged in
-        if (currentUser && currentUser.id !== profile.id) {
-          const { data: followData } = await supabase
-            .from('follows')
-            .select('follower_id, following_id')
-            .or(`and(follower_id.eq.${currentUser.id},following_id.eq.${profile.id}),and(follower_id.eq.${profile.id},following_id.eq.${currentUser.id})`);
-
-          if (followData) {
-            setIsFollowing(followData.some(f => f.follower_id === currentUser.id));
-            setIsFollowedBy(followData.some(f => f.following_id === currentUser.id));
-          }
+        // Process follow status
+        if (followResult.data) {
+          setIsFollowing(followResult.data.some(f => f.follower_id === currentUser?.id));
+          setIsFollowedBy(followResult.data.some(f => f.following_id === currentUser?.id));
         }
 
-        // Get current user's likes
-        if (currentUser) {
-          const { data: likes } = await supabase
-            .from('likes')
-            .select('avatar_id')
-            .eq('user_id', currentUser.id);
-          
-          if (likes) {
-            setUserLikes(new Set(likes.map(l => l.avatar_id)));
-          }
+        // Process likes
+        if (likesResult.data) {
+          setUserLikes(new Set(likesResult.data.map(l => l.avatar_id)));
         }
       } catch (error) {
         console.error('Failed to load profile:', error);

@@ -49,7 +49,9 @@ export function useAvatars({
     } finally {
       setIsLoading(false);
     }
-  }, [userId, enabled, toast]);
+    // toast is stable and doesn't need to be in dependencies
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, enabled]);
 
   useEffect(() => {
     fetchAvatars();

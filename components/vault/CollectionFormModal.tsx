@@ -96,10 +96,8 @@ export const CollectionFormModal: React.FC<CollectionFormModalProps> = ({
         handleClose();
       }
     } finally {
-      // Reset the submitting flag after a short delay
-      setTimeout(() => {
-        isSubmittingRef.current = false;
-      }, 100);
+      // Reset the submitting flag immediately
+      isSubmittingRef.current = false;
     }
   };
 

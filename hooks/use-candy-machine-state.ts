@@ -41,6 +41,13 @@ export function useCandyMachineState({
   
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const isMountedRef = useRef(true);
+  // Store callback in ref to avoid dependency issues
+  const onStateChangeRef = useRef(onStateChange);
+  
+  // Update ref when callback changes (but don't trigger re-fetch)
+  useEffect(() => {
+    onStateChangeRef.current = onStateChange;
+  }, [onStateChange]);
 
   const fetchState = useCallback(async () => {
     if (!candyMachineAddress || !enabled) {
@@ -57,9 +64,9 @@ export function useCandyMachineState({
         setState(newState);
         setLastUpdated(new Date());
         
-        // Call change callback
-        if (onStateChange) {
-          onStateChange(newState);
+        // Call change callback from ref (always latest version)
+        if (onStateChangeRef.current) {
+          onStateChangeRef.current(newState);
         }
       }
     } catch (err) {
@@ -73,7 +80,7 @@ export function useCandyMachineState({
         setIsLoading(false);
       }
     }
-  }, [candyMachineAddress, enabled, onStateChange]);
+  }, [candyMachineAddress, enabled]);
 
   // Manual refresh function
   const refresh = useCallback(async () => {

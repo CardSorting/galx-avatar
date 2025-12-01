@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -22,12 +22,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ avatarId }) => {
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState('');
 
-  useEffect(() => {
-    loadComments();
-  }, [avatarId]);
-
-  const loadComments = async () => {
+  const loadComments = useCallback(async () => {
     try {
+      setIsLoading(true);
       const data = await socialService.getComments(avatarId);
       setComments(data);
     } catch (error) {
@@ -35,19 +32,65 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ avatarId }) => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [avatarId]);
+
+  useEffect(() => {
+    loadComments();
+  }, [loadComments]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile || !newComment.trim()) return;
 
+    const commentText = newComment.trim();
+    const tempId = `temp-${Date.now()}`;
+    
+    // Optimistic update: add comment immediately to UI
+    const optimisticComment: CommentWithAuthor = {
+      id: tempId,
+      avatar_id: avatarId,
+      user_id: profile.id,
+      parent_id: null,
+      content: commentText,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      author: {
+        id: profile.id,
+        email: profile.email || '',
+        username: profile.username,
+        display_name: profile.display_name,
+        avatar_url: profile.avatar_url,
+        cover_url: null,
+        bio: null,
+        is_premium: false,
+        tier: 'free',
+        followers_count: 0,
+        following_count: 0,
+        total_likes: 0,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      replies: [],
+    };
+
+    setComments(prev => [optimisticComment, ...prev]);
+    setNewComment('');
     setIsSubmitting(true);
+
     try {
-      await socialService.addComment(avatarId, profile.id, newComment.trim());
-      setNewComment('');
-      await loadComments();
+      const newCommentData = await socialService.addComment(avatarId, profile.id, commentText);
+      
+      // Replace optimistic comment with real one
+      setComments(prev => prev.map(c => 
+        c.id === tempId 
+          ? { ...optimisticComment, ...newCommentData, id: newCommentData.id }
+          : c
+      ));
     } catch (error) {
       console.error('Failed to add comment:', error);
+      // Revert optimistic update on error
+      setComments(prev => prev.filter(c => c.id !== tempId));
+      setNewComment(commentText); // Restore comment text
     } finally {
       setIsSubmitting(false);
     }
@@ -56,14 +99,77 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ avatarId }) => {
   const handleReply = async (parentId: string) => {
     if (!profile || !replyContent.trim()) return;
 
+    const replyText = replyContent.trim();
+    const tempId = `temp-reply-${Date.now()}`;
+    
+    // Optimistic update: add reply immediately to UI
+    const optimisticReply: CommentWithAuthor = {
+      id: tempId,
+      avatar_id: avatarId,
+      user_id: profile.id,
+      parent_id: parentId,
+      content: replyText,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      author: {
+        id: profile.id,
+        email: profile.email || '',
+        username: profile.username,
+        display_name: profile.display_name,
+        avatar_url: profile.avatar_url,
+        cover_url: null,
+        bio: null,
+        is_premium: false,
+        tier: 'free',
+        followers_count: 0,
+        following_count: 0,
+        total_likes: 0,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      replies: [],
+    };
+
+    // Add reply to parent comment's replies array
+    setComments(prev => prev.map(comment => 
+      comment.id === parentId
+        ? { ...comment, replies: [...(comment.replies || []), optimisticReply] }
+        : comment
+    ));
+
+    setReplyContent('');
+    setReplyingTo(null);
     setIsSubmitting(true);
+
     try {
-      await socialService.addComment(avatarId, profile.id, replyContent.trim(), parentId);
-      setReplyContent('');
-      setReplyingTo(null);
-      await loadComments();
+      const newReplyData = await socialService.addComment(avatarId, profile.id, replyText, parentId);
+      
+      // Replace optimistic reply with real one
+      setComments(prev => prev.map(comment => 
+        comment.id === parentId
+          ? {
+              ...comment,
+              replies: (comment.replies || []).map(r => 
+                r.id === tempId 
+                  ? { ...optimisticReply, ...newReplyData, id: newReplyData.id }
+                  : r
+              ),
+            }
+          : comment
+      ));
     } catch (error) {
       console.error('Failed to add reply:', error);
+      // Revert optimistic update on error
+      setComments(prev => prev.map(comment => 
+        comment.id === parentId
+          ? {
+              ...comment,
+              replies: (comment.replies || []).filter(r => r.id !== tempId),
+            }
+          : comment
+      ));
+      setReplyContent(replyText); // Restore reply text
+      setReplyingTo(parentId); // Restore reply state
     } finally {
       setIsSubmitting(false);
     }
