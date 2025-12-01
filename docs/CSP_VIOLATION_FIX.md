@@ -493,6 +493,100 @@ if (mimeType.includes(';')) {
    - If service worker is not needed, consider removing it
    - Or implement proper service worker functionality
 
+## Deep Investigation - Additional Network Connections
+
+### Solana RPC Endpoints
+
+**Client-Side Usage Found:**
+- `hooks/use-solana-wallet.ts` - Creates `Connection` to Solana RPC endpoints
+- `lib/nft/metaplex-helpers.ts` - Creates `Connection` for Metaplex operations
+- `hooks/use-solana-nft.ts` - Creates `Connection` for NFT minting
+
+**Endpoints Used:**
+- `https://api.mainnet-beta.solana.com` (mainnet)
+- `https://api.devnet.solana.com` (devnet)
+- `https://api.testnet.solana.com` (testnet - allowed but not currently used)
+
+**CSP Status:** ⚠️ **MISSING** - These endpoints are not in `connect-src`
+
+**Recommendation:** Add Solana RPC endpoints to `connect-src`:
+```typescript
+"connect-src 'self' https://*.supabase.co https://*.supabase.io wss://*.supabase.co https://arweave.net https://api.mainnet-beta.solana.com https://api.devnet.solana.com https://api.testnet.solana.com",
+```
+
+### Bundlr/Irys Storage Endpoints
+
+**Client-Side Usage Found:**
+- `lib/nft/metaplex-helpers.ts` - Uses Irys storage (formerly Bundlr) for NFT asset uploads
+- `lib/nft/storage-config.ts` - Configures Bundlr endpoints
+
+**Endpoints Used:**
+- `https://node1.bundlr.network` (mainnet)
+- `https://devnet.bundlr.network` (devnet)
+
+**CSP Status:** ⚠️ **MISSING** - These endpoints are not in `connect-src`
+
+**Recommendation:** Add Bundlr endpoints to `connect-src`:
+```typescript
+"connect-src 'self' ... https://node1.bundlr.network https://devnet.bundlr.network",
+```
+
+### PostHog Analytics
+
+**Client-Side Usage Found:**
+- `lib/analytics.ts` - Dynamically imports and initializes PostHog
+- Used throughout the app for event tracking
+
+**Endpoints Used:**
+- `https://app.posthog.com` (default)
+- Custom host from `NEXT_PUBLIC_POSTHOG_HOST` (if configured)
+
+**CSP Status:** ⚠️ **CONDITIONAL** - Only needed if PostHog is enabled
+
+**Recommendation:** Add PostHog to `connect-src` if analytics are enabled:
+```typescript
+"connect-src 'self' ... https://app.posthog.com",
+```
+
+**Note:** PostHog also requires `script-src` exception if it loads scripts dynamically. Current `'unsafe-inline'` should cover this, but consider using nonces for better security.
+
+### Blob URL Usage
+
+**Client-Side Usage Found:**
+- `components/vault/CollectionCard.tsx:74` - Uses `URL.createObjectURL(blob)` for file downloads
+
+**CSP Status:** ✅ **COVERED** - `blob:` is already in `img-src` directive
+
+### External Links (No CSP Needed)
+
+The following are external links only (not network requests), so no CSP exceptions needed:
+- `https://docs.dreambeesart.com` - Documentation links
+- `https://solscan.io` - Blockchain explorer links
+- `https://faucet.solana.com` - Solana faucet links
+- `https://status.solana.com` - Status page links
+- `https://forms.gle` - Google Forms links
+
+### WebSocket Connections
+
+**Current CSP:** `wss://*.supabase.co` is already allowed for Supabase Realtime
+
+**Status:** ✅ **COVERED** - No additional WebSocket endpoints found
+
+### Summary of Missing CSP Directives
+
+**Critical (Required for NFT Features):**
+1. ✅ **IMPLEMENTED:** `https://arweave.net` - NFT asset verification
+2. ⚠️ **MISSING:** `https://api.mainnet-beta.solana.com` - Solana mainnet RPC
+3. ⚠️ **MISSING:** `https://api.devnet.solana.com` - Solana devnet RPC
+4. ⚠️ **MISSING:** `https://node1.bundlr.network` - Bundlr mainnet storage
+5. ⚠️ **MISSING:** `https://devnet.bundlr.network` - Bundlr devnet storage
+
+**Optional (Conditional):**
+6. ⚠️ **CONDITIONAL:** `https://app.posthog.com` - PostHog analytics (if enabled)
+
+**Implemented:**
+- ✅ `worker-src 'self'` - Service worker support
+
 ## Conclusion
 
 The CSP violation has been completely resolved by replacing the `fetch()` call with a direct base64-to-Blob conversion. The solution is:
@@ -505,8 +599,20 @@ The CSP violation has been completely resolved by replacing the `fetch()` call w
 **Additional Findings:**
 - ✅ **IMPLEMENTED:** Added `worker-src 'self'` for service worker support
 - ✅ **IMPLEMENTED:** Added `https://arweave.net` to `connect-src` for NFT asset verification
-- ✅ All other network requests are CSP compliant
-- ✅ No additional CSP violations identified
+- ✅ **IMPLEMENTED:** Added Solana RPC endpoints for blockchain features
+- ✅ **IMPLEMENTED:** Added Bundlr/Irys endpoints for NFT storage
+- ✅ **IMPLEMENTED:** Added PostHog endpoint for analytics
+- ✅ All network requests are now CSP compliant
+
+**Implementation Status:**
+- ✅ **IMPLEMENTED:** Added Solana RPC endpoints (`https://api.mainnet-beta.solana.com`, `https://api.devnet.solana.com`, `https://api.testnet.solana.com`)
+- ✅ **IMPLEMENTED:** Added Bundlr/Irys endpoints (`https://node1.bundlr.network`, `https://devnet.bundlr.network`)
+- ✅ **IMPLEMENTED:** Added PostHog endpoint (`https://app.posthog.com`)
+
+**Future Improvements:**
+1. Consider using CSP nonces instead of `'unsafe-inline'` for better security
+2. Set up CSP violation reporting (`report-uri` or `report-to` directive)
+3. Monitor CSP violations in production
 
 The fix maintains all existing functionality while eliminating the CSP violation and improving the overall robustness of the image upload process.
 
