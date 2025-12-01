@@ -13,7 +13,8 @@ function addSecurityHeaders(response: NextResponse): NextResponse {
     "style-src 'self' 'unsafe-inline'", // unsafe-inline needed for styled-components/Tailwind
     "img-src 'self' data: https: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' https://*.supabase.co https://*.supabase.io wss://*.supabase.co",
+    "connect-src 'self' https://*.supabase.co https://*.supabase.io wss://*.supabase.co https://arweave.net", // Arweave for NFT asset verification
+    "worker-src 'self'", // Service worker support
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
