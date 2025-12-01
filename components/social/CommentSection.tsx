@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { Button } from '@/components/ui/Button';
 import { socialService } from '@/lib/supabase/social';
+import { deduplicateRequest, createRequestKey } from '@/lib/shared/request-deduplication';
 import type { CommentWithAuthor } from '@/types/database';
 
 interface CommentSectionProps {
@@ -22,20 +23,52 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ avatarId }) => {
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState('');
 
+  // Track abort controller for request cancellation
+  const abortControllerRef = useRef<AbortController | null>(null);
+
   const loadComments = useCallback(async () => {
+    // Cancel previous request if still in flight
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+
+    // Create new abort controller
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
+
     try {
       setIsLoading(true);
-      const data = await socialService.getComments(avatarId);
+      
+      // Use request deduplication to prevent duplicate requests
+      const requestKey = createRequestKey('comments', { avatarId });
+      const data = await deduplicateRequest(requestKey, () => 
+        socialService.getComments(avatarId, abortController.signal)
+      );
+      
+      // Check if request was aborted
+      if (abortController.signal.aborted) return;
+      
       setComments(data);
-    } catch (error) {
+    } catch (error: any) {
+      // Ignore abort errors
+      if (error?.name === 'AbortError') return;
       console.error('Failed to load comments:', error);
     } finally {
-      setIsLoading(false);
+      if (!abortController.signal.aborted) {
+        setIsLoading(false);
+      }
     }
   }, [avatarId]);
 
   useEffect(() => {
     loadComments();
+    
+    // Cleanup: abort request on unmount
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
   }, [loadComments]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -175,16 +208,21 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ avatarId }) => {
     }
   };
 
-  const handleDelete = async (commentId: string) => {
+  const handleDelete = useCallback(async (commentId: string) => {
     if (!profile) return;
+    
+    // Optimistic update: remove comment immediately
+    setComments(prev => prev.filter(c => c.id !== commentId));
     
     try {
       await socialService.deleteComment(commentId, profile.id);
-      await loadComments();
+      // No need to reload - optimistic update already applied
     } catch (error) {
       console.error('Failed to delete comment:', error);
+      // Revert on error - reload comments
+      await loadComments();
     }
-  };
+  }, [profile, loadComments]);
 
   return (
     <div className="space-y-6">
@@ -240,7 +278,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ avatarId }) => {
               comment={comment}
               currentUserId={profile?.id}
               onDelete={handleDelete}
-              onReply={(id) => setReplyingTo(id)}
+              onReply={setReplyingTo}
               isReplying={replyingTo === comment.id}
               replyContent={replyContent}
               onReplyChange={setReplyContent}
@@ -272,7 +310,8 @@ interface CommentItemProps {
   isReply?: boolean;
 }
 
-const CommentItem: React.FC<CommentItemProps> = ({
+// Memoize CommentItem to prevent unnecessary re-renders
+const CommentItem: React.FC<CommentItemProps> = React.memo(({
   comment,
   currentUserId,
   onDelete,
@@ -286,6 +325,12 @@ const CommentItem: React.FC<CommentItemProps> = ({
   isReply = false,
 }) => {
   const isOwn = currentUserId === comment.user_id;
+  
+  // Memoize formatted date to avoid recalculation
+  const formattedDate = useMemo(
+    () => formatDistanceToNow(new Date(comment.created_at), { addSuffix: true }),
+    [comment.created_at]
+  );
 
   return (
     <motion.div
@@ -311,7 +356,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
               {comment.author?.display_name || comment.author?.username}
             </a>
             <span className="text-xs text-slate-500">
-              {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
+              {formattedDate}
             </span>
           </div>
           
@@ -399,5 +444,18 @@ const CommentItem: React.FC<CommentItemProps> = ({
       </div>
     </motion.div>
   );
-};
+}, (prevProps, nextProps) => {
+  // Custom comparison function for React.memo
+  // Only re-render if relevant props changed
+  return (
+    prevProps.comment.id === nextProps.comment.id &&
+    prevProps.comment.content === nextProps.comment.content &&
+    prevProps.comment.replies?.length === nextProps.comment.replies?.length &&
+    prevProps.currentUserId === nextProps.currentUserId &&
+    prevProps.isReplying === nextProps.isReplying &&
+    prevProps.replyContent === nextProps.replyContent &&
+    prevProps.isSubmitting === nextProps.isSubmitting &&
+    prevProps.isReply === nextProps.isReply
+  );
+});
 

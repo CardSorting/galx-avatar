@@ -73,8 +73,13 @@ class SocialService {
 
   // ========== COMMENTS ==========
 
-  async getComments(avatarId: string): Promise<CommentWithAuthor[]> {
+  async getComments(avatarId: string, signal?: AbortSignal): Promise<CommentWithAuthor[]> {
     // Fetch ALL comments (parents + replies) in a single query to avoid N+1 problem
+    // Note: Supabase doesn't support AbortSignal directly, but we can check it before/after
+    if (signal?.aborted) {
+      throw new Error('Request aborted');
+    }
+    
     const { data: allComments, error } = await this.supabase
       .from('comments')
       .select(`
@@ -88,6 +93,10 @@ class SocialService {
       `)
       .eq('avatar_id', avatarId)
       .order('created_at', { ascending: true });
+    
+    if (signal?.aborted) {
+      throw new Error('Request aborted');
+    }
 
     if (error) throw error;
 

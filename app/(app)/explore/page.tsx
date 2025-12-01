@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -530,16 +530,22 @@ export default function ExplorePage() {
         </div>
       ) : (
         <div className="masonry-grid">
-          {avatars.map((avatar, index) => (
+          {avatars.map((avatar, index) => {
+            // Memoize expensive computations
+            const isLiked = likedAvatars.has(avatar.id);
+            const handleLike = () => handleLikeToggle(avatar.id);
+            const handleClick = () => setSelectedAvatar(avatar);
+            
+            return (
             <motion.div
               key={avatar.id}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05 }}
+              transition={{ delay: Math.min(index * 0.05, 0.5) }} // Cap delay at 0.5s
               className="masonry-item"
             >
               <div
-                onClick={() => setSelectedAvatar(avatar)}
+                onClick={handleClick}
                 className="group relative rounded-xl overflow-hidden bg-surface-100 border border-white/[0.06] cursor-pointer hover:border-accent/30 hover:shadow-glow-sm transition-all duration-300"
               >
                 <img
@@ -554,9 +560,9 @@ export default function ExplorePage() {
                   {/* Top actions */}
                   <div className="absolute top-3 right-3" onClick={e => e.stopPropagation()}>
                     <LikeButton
-                      isLiked={likedAvatars.has(avatar.id)}
+                      isLiked={isLiked}
                       count={avatar.likes_count}
-                      onToggle={() => handleLikeToggle(avatar.id)}
+                      onToggle={handleLike}
                       size="sm"
                     />
                   </div>
@@ -584,7 +590,8 @@ export default function ExplorePage() {
                 </div>
               </div>
             </motion.div>
-          ))}
+            );
+          })}
         </div>
       )}
 

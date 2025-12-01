@@ -108,7 +108,8 @@ export default function ProfilePage() {
     };
 
     loadProfile();
-  }, [username, currentUser, supabase]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [username, currentUser?.id]); // Only depend on username and user ID, not entire objects
 
   // Load liked avatars when tab changes
   useEffect(() => {
