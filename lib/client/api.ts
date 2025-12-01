@@ -12,21 +12,37 @@ class ApiClient {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
-    const response = await fetch(endpoint, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
-    });
+    let response: Response;
+    
+    try {
+      response = await fetch(endpoint, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...options.headers,
+        },
+      });
+    } catch (error) {
+      // Network errors (connection refused, timeout, etc.)
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        throw new Error('Network error. Please check your internet connection and try again.');
+      }
+      throw new Error('Failed to connect to the server. Please try again.');
+    }
 
-    const data = await response.json();
+    let data: any;
+    try {
+      data = await response.json();
+    } catch (error) {
+      // JSON parsing error - server returned non-JSON response
+      const statusText = response.statusText || 'Unknown error';
+      throw new Error(`Server error (${response.status}): ${statusText}. Please try again.`);
+    }
 
     if (!response.ok) {
       const errorData = data as ApiError;
-      throw new Error(
-        errorData.details || errorData.error || 'An unexpected error occurred'
-      );
+      const errorMessage = errorData.details || errorData.error || 'An unexpected error occurred';
+      throw new Error(errorMessage);
     }
 
     return data as T;

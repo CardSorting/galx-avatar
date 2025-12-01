@@ -282,7 +282,54 @@ export function validatePrompt(
 }
 
 /**
+ * Checks if an error message is safe to expose to users
+ * Returns true if the error is user-actionable and doesn't expose sensitive info
+ */
+function isSafeErrorMessage(error: Error): boolean {
+  const message = error.message.toLowerCase();
+  const name = error.name.toLowerCase();
+  
+  // API key errors - safe to show (user can't fix but admin needs to know)
+  if (message.includes('api key') || message.includes('gemini_api_key') || message.includes('authentication')) {
+    return true;
+  }
+  
+  // Rate limiting errors - safe to show
+  if (message.includes('rate limit') || message.includes('too many requests') || message.includes('quota')) {
+    return true;
+  }
+  
+  // Timeout errors - safe to show
+  if (message.includes('timeout') || message.includes('timed out') || name.includes('timeout')) {
+    return true;
+  }
+  
+  // Content generation errors - safe to show
+  if (message.includes('no image generated') || message.includes('no image') || message.includes('generation failed')) {
+    return true;
+  }
+  
+  // Model/API errors - safe to show (indicates configuration issue)
+  if (message.includes('model') || message.includes('invalid model') || message.includes('not found')) {
+    return true;
+  }
+  
+  // Network errors - safe to show
+  if (message.includes('network') || message.includes('connection') || message.includes('fetch failed')) {
+    return true;
+  }
+  
+  // Validation errors - already handled separately, but safe
+  if (name.includes('validation') || message.includes('invalid') || message.includes('required')) {
+    return true;
+  }
+  
+  return false;
+}
+
+/**
  * Sanitizes error messages for production
+ * Exposes user-actionable errors while hiding sensitive implementation details
  */
 function sanitizeErrorMessage(error: unknown): string {
   if (!isProduction) {
@@ -290,19 +337,51 @@ function sanitizeErrorMessage(error: unknown): string {
     return error instanceof Error ? error.message : 'Unknown error occurred';
   }
 
-  // In production, return generic message
-  // Log full error details server-side only
+  // In production, check if error is safe to expose
   if (error instanceof Error) {
-    // Check if it's a known safe error type
-    const safeErrors = ['ValidationError', 'UnauthorizedError', 'NotFoundError'];
+    // Check if it's a known safe error type by name
+    const safeErrorTypes = ['ValidationError', 'UnauthorizedError', 'NotFoundError', 'TimeoutError'];
     const errorName = error.constructor.name;
     
-    if (safeErrors.includes(errorName)) {
+    if (safeErrorTypes.includes(errorName)) {
+      return error.message;
+    }
+    
+    // Check if error message is safe to expose
+    if (isSafeErrorMessage(error)) {
+      // Return a user-friendly version of the error
+      const message = error.message.toLowerCase();
+      
+      if (message.includes('api key') || message.includes('gemini_api_key')) {
+        return 'AI service configuration error. Please contact support.';
+      }
+      
+      if (message.includes('rate limit') || message.includes('too many requests')) {
+        return 'Too many requests. Please wait a moment and try again.';
+      }
+      
+      if (message.includes('timeout') || message.includes('timed out')) {
+        return 'Request timed out. The generation took too long. Please try again with a simpler prompt.';
+      }
+      
+      if (message.includes('no image generated') || message.includes('no image')) {
+        return 'Image generation failed. The AI model did not return an image. Please try a different prompt.';
+      }
+      
+      if (message.includes('model') || message.includes('invalid model')) {
+        return 'AI model configuration error. Please contact support.';
+      }
+      
+      if (message.includes('network') || message.includes('connection')) {
+        return 'Network error. Please check your connection and try again.';
+      }
+      
+      // Return the original message if it's safe but doesn't match patterns above
       return error.message;
     }
   }
 
-  // Generic error message for production
+  // Generic error message for production (for unknown/sensitive errors)
   return 'An error occurred while processing your request. Please try again.';
 }
 
