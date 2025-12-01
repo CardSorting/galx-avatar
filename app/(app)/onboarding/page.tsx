@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { getSupabaseClient } from '@/lib/supabase/client';
+import { useUserStore } from '@/lib/stores/user-store';
 
 type Step = 'welcome' | 'username' | 'profile' | 'first-avatar';
 
@@ -20,6 +21,7 @@ const PROMPT_SUGGESTIONS = [
 export default function OnboardingPage() {
   const router = useRouter();
   const { profile, refreshProfile } = useAuth();
+  const { updateProfile } = useUserStore();
   const supabase = getSupabaseClient();
   
   const [currentStep, setCurrentStep] = useState<Step>('welcome');
@@ -93,11 +95,18 @@ export default function OnboardingPage() {
       }
 
       // Update username
-      await supabase
+      const { error: updateError, data: updatedData } = await supabase
         .from('profiles')
         .update({ username: username.toLowerCase() })
-        .eq('id', profile.id);
+        .eq('id', profile.id)
+        .select()
+        .single();
 
+      if (updateError) {
+        throw updateError;
+      }
+
+      // Username change requires full refresh to update all references
       await refreshProfile();
       setCurrentStep('profile');
     } catch (error) {
@@ -113,15 +122,29 @@ export default function OnboardingPage() {
     
     setIsLoading(true);
     try {
-      await supabase
+      const { error, data } = await supabase
         .from('profiles')
         .update({ 
           display_name: displayName || null,
           bio: bio || null,
         })
-        .eq('id', profile.id);
+        .eq('id', profile.id)
+        .select()
+        .single();
 
-      await refreshProfile();
+      if (error) {
+        throw error;
+      }
+
+      // For display_name and bio, use optimistic update to avoid expensive refresh
+      // This prevents lag during onboarding flow
+      if (data) {
+        updateProfile({
+          display_name: data.display_name,
+          bio: data.bio,
+        });
+      }
+
       setCurrentStep('first-avatar');
     } catch (error) {
       console.error('Failed to update profile:', error);

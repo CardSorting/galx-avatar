@@ -22,7 +22,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const loadDashboardData = async () => {
-      if (!profile) return;
+      if (!profile?.id) return;
 
       try {
         // Load recent user avatars
@@ -48,7 +48,7 @@ export default function DashboardPage() {
     };
 
     loadDashboardData();
-  }, [profile, subscription]);
+  }, [profile?.id, subscription?.tier]); // Only depend on IDs/tier, not entire objects
 
   const greeting = () => {
     const hour = new Date().getHours();

@@ -1,44 +1,136 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { Button } from '@/components/ui/Button';
 import { getSupabaseClient } from '@/lib/supabase/client';
+import { useUserStore } from '@/lib/stores/user-store';
 
 export default function SettingsPage() {
   const { profile, subscription, refreshProfile, signOut } = useAuth();
+  const { updateProfile } = useUserStore();
   const supabase = getSupabaseClient();
   
   const [displayName, setDisplayName] = useState(profile?.display_name || '');
+  const [username, setUsername] = useState(profile?.username || '');
   const [bio, setBio] = useState(profile?.bio || '');
   const [isSaving, setIsSaving] = useState(false);
   const [isManagingSubscription, setIsManagingSubscription] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [usernameError, setUsernameError] = useState('');
+  
+  // Track if we're currently saving to prevent useEffect from resetting form during save
+  const isSavingRef = useRef(false);
+  // Track the last profile ID we initialized from to prevent unnecessary resets
+  const lastProfileIdRef = useRef<string | null>(null);
+
+  // Initialize state only once when profile first loads or profile ID changes
+  useEffect(() => {
+    if (profile && profile.id !== lastProfileIdRef.current && !isSavingRef.current) {
+      setDisplayName(profile.display_name || '');
+      setUsername(profile.username || '');
+      setBio(profile.bio || '');
+      lastProfileIdRef.current = profile.id;
+    }
+  }, [profile?.id]); // Only depend on profile ID, not entire profile object
+
+  const validateUsername = (value: string) => {
+    if (value.length < 3) return 'Username must be at least 3 characters';
+    if (value.length > 30) return 'Username must be less than 30 characters';
+    if (!/^[a-zA-Z0-9_]+$/.test(value)) return 'Only letters, numbers, and underscores allowed';
+    return '';
+  };
 
   const handleSaveProfile = async () => {
     if (!profile) return;
     
+    // Clear previous errors
+    setErrorMessage('');
+    setUsernameError('');
+
+    // Validate username if it changed
+    if (username.toLowerCase() !== profile.username.toLowerCase()) {
+      const validationError = validateUsername(username);
+      if (validationError) {
+        setUsernameError(validationError);
+        return;
+      }
+
+      // Check if username is available
+      const { data: existing } = await supabase
+        .from('profiles')
+        .select('username')
+        .eq('username', username.toLowerCase())
+        .neq('id', profile.id)
+        .maybeSingle();
+
+      if (existing) {
+        setUsernameError('This username is already taken');
+        return;
+      }
+    }
+    
+    isSavingRef.current = true;
     setIsSaving(true);
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          display_name: displayName || null,
-          bio: bio || null,
-        })
-        .eq('id', profile.id);
+      const updateData: {
+        display_name?: string | null;
+        bio?: string | null;
+        username?: string;
+      } = {
+        display_name: displayName || null,
+        bio: bio || null,
+      };
 
-      if (error) throw error;
+      // Only update username if it changed
+      if (username.toLowerCase() !== profile.username.toLowerCase()) {
+        updateData.username = username.toLowerCase();
+      }
+
+      const { error, data } = await supabase
+        .from('profiles')
+        .update(updateData)
+        .eq('id', profile.id)
+        .select()
+        .single();
+
+      if (error) {
+        throw error;
+      }
       
-      await refreshProfile();
+      // Optimistic update: only refresh if username changed (affects URLs and references)
+      // For display_name and bio, skip refreshProfile to avoid expensive full refresh that causes lag
+      const usernameChanged = username.toLowerCase() !== profile.username.toLowerCase();
+      
+      if (usernameChanged) {
+        // Username change requires full refresh to update all references across the app
+        await refreshProfile();
+      } else if (data) {
+        // For display_name and bio only, use optimistic update in store
+        // Skip refreshProfile to prevent UI lag/crashes - data is already saved to DB
+        updateProfile({
+          display_name: data.display_name,
+          bio: data.bio,
+        });
+        // Note: AuthProvider profile will update on next natural refresh
+        // This is acceptable since display_name/bio don't affect critical app functionality
+      }
+      
       setSuccessMessage('Profile updated successfully!');
       setTimeout(() => setSuccessMessage(''), 3000);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to save profile:', error);
+      const errorMsg = error?.message || 'Failed to update profile. Please try again.';
+      setErrorMessage(errorMsg);
     } finally {
       setIsSaving(false);
+      // Reset the saving flag after a short delay to allow useEffect to work normally again
+      setTimeout(() => {
+        isSavingRef.current = false;
+      }, 100);
     }
   };
 
@@ -82,6 +174,17 @@ export default function SettingsPage() {
         </motion.div>
       )}
 
+      {/* Error message */}
+      {errorMessage && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400"
+        >
+          {errorMessage}
+        </motion.div>
+      )}
+
       {/* Profile Section */}
       <section className="bg-surface-50 border border-white/[0.06] rounded-2xl p-6 mb-6">
         <h2 className="text-xl font-semibold text-white mb-6">Profile</h2>
@@ -104,6 +207,29 @@ export default function SettingsPage() {
         </div>
 
         <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">
+              Username
+            </label>
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                setUsernameError('');
+              }}
+              className="input"
+              placeholder="your_username"
+              maxLength={30}
+            />
+            {usernameError && (
+              <p className="mt-2 text-sm text-red-400">{usernameError}</p>
+            )}
+            <p className="mt-1 text-xs text-slate-500">
+              Only letters, numbers, and underscores. 3-30 characters.
+            </p>
+          </div>
+
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-2">
               Display Name
@@ -211,8 +337,8 @@ export default function SettingsPage() {
 
           <div className="flex items-center justify-between p-4 bg-surface-100 rounded-xl">
             <div>
-              <p className="font-medium text-white">Username</p>
-              <p className="text-sm text-slate-400">@{profile?.username}</p>
+              <p className="font-medium text-white">User ID</p>
+              <p className="text-xs text-slate-400 font-mono">{profile?.id}</p>
             </div>
           </div>
 

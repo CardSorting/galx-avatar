@@ -26,7 +26,7 @@ export default function NotificationsPage() {
   // Load notifications
   useEffect(() => {
     const loadNotifications = async () => {
-      if (!profile) return;
+      if (!profile?.id) return;
 
       setLoading(true);
       try {
@@ -55,11 +55,11 @@ export default function NotificationsPage() {
     };
 
     loadNotifications();
-  }, [profile, supabase, setNotifications, setLoading]);
+  }, [profile?.id, supabase, setNotifications, setLoading]);
 
   // Subscribe to real-time notifications
   useEffect(() => {
-    if (!profile) return;
+    if (!profile?.id) return;
 
     const channel = supabase
       .channel('notifications')
@@ -97,7 +97,7 @@ export default function NotificationsPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [profile, supabase, addNotification]);
+  }, [profile?.id, supabase, addNotification]);
 
   // Mark notification as read
   const handleMarkAsRead = useCallback(async (notificationId: string) => {

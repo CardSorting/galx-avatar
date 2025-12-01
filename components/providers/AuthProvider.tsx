@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { useUserStore } from '@/lib/stores/user-store';
@@ -117,23 +117,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [supabase, fetchUserData, setLoading, clear]);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     clear();
     router.push('/');
-  };
+  }, [supabase, clear, router]);
+
+  // Memoize context value to prevent unnecessary re-renders of all consumers
+  // Only recreate when actual values change, not on every render
+  const contextValue = useMemo(() => ({
+    user: authUser,
+    profile,
+    subscription,
+    isLoading,
+    signOut,
+    refreshProfile,
+  }), [authUser, profile, subscription, isLoading, signOut, refreshProfile]);
 
   return (
-    <AuthContext.Provider
-      value={{
-        user: authUser,
-        profile,
-        subscription,
-        isLoading,
-        signOut,
-        refreshProfile,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

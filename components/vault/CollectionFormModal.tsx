@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { CollectionTags } from '@/components/avatar/CollectionTags';
@@ -35,20 +35,40 @@ export const CollectionFormModal: React.FC<CollectionFormModalProps> = ({
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [isPublic, setIsPublic] = useState(false);
+  
+  // Track last initialized collection ID to prevent unnecessary resets
+  const lastCollectionIdRef = useRef<string | null>(null);
+  // Track if we're currently submitting to prevent form resets during save
+  const isSubmittingRef = useRef(false);
 
+  // Initialize form only when modal opens with new/updated collection data
   useEffect(() => {
-    if (initialData) {
-      setName(initialData.name);
-      setDescription(initialData.description || '');
-      setTags(initialData.tags || []);
-      setIsPublic(initialData.is_public);
-    } else {
+    // Only reset when modal opens (not when initialData changes during edit)
+    if (!isOpen) {
+      lastCollectionIdRef.current = null;
+      return;
+    }
+
+    // If creating new collection, reset form
+    if (!initialData) {
       setName('');
       setDescription('');
       setTags([]);
       setIsPublic(false);
+      lastCollectionIdRef.current = null;
+      return;
     }
-  }, [initialData, isOpen]);
+
+    // If editing existing collection, only update if it's a different collection
+    // or if we haven't initialized yet (prevents resetting while user is typing)
+    if (initialData.id !== lastCollectionIdRef.current && !isSubmittingRef.current) {
+      setName(initialData.name);
+      setDescription(initialData.description || '');
+      setTags(initialData.tags || []);
+      setIsPublic(initialData.is_public);
+      lastCollectionIdRef.current = initialData.id;
+    }
+  }, [isOpen, initialData?.id]); // Only depend on isOpen and collection ID, not entire initialData object
 
   const handleClose = () => {
     if (!isLoading) {
@@ -63,15 +83,23 @@ export const CollectionFormModal: React.FC<CollectionFormModalProps> = ({
   const handleSubmit = async () => {
     if (!name.trim() || isLoading) return;
     
-    await onSubmit({
-      name: name.trim(),
-      description: description.trim(),
-      tags,
-      isPublic,
-    });
-    
-    if (!initialData) {
-      handleClose();
+    isSubmittingRef.current = true;
+    try {
+      await onSubmit({
+        name: name.trim(),
+        description: description.trim(),
+        tags,
+        isPublic,
+      });
+      
+      if (!initialData) {
+        handleClose();
+      }
+    } finally {
+      // Reset the submitting flag after a short delay
+      setTimeout(() => {
+        isSubmittingRef.current = false;
+      }, 100);
     }
   };
 

@@ -38,7 +38,7 @@ export default function ExplorePage() {
   // Load user's likes and following list
   useEffect(() => {
     const loadUserData = async () => {
-      if (!profile) return;
+      if (!profile?.id) return;
 
       try {
         // Get likes
@@ -66,7 +66,7 @@ export default function ExplorePage() {
     };
 
     loadUserData();
-  }, [profile, supabase]);
+  }, [profile?.id, supabase]);
 
   // Search result type
   type SearchResult = {

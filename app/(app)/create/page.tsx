@@ -33,10 +33,10 @@ export default function CreatePage() {
     canGenerate: boolean;
   } | null>(null);
 
-  // Load usage stats
+  // Load usage stats - only reload when profile ID or subscription tier changes
   useEffect(() => {
     const loadUsage = async () => {
-      if (!profile || !subscription) return;
+      if (!profile?.id || !subscription?.tier) return;
       
       const result = await usageService.canGenerate(profile.id, subscription.tier);
       setUsageStats({
@@ -48,7 +48,7 @@ export default function CreatePage() {
     };
 
     loadUsage();
-  }, [profile, subscription]);
+  }, [profile?.id, subscription?.tier]); // Only depend on IDs/tier, not entire objects
 
   const handleGenerate = async () => {
     if (!profile || !prompt.trim() || isGenerating) return;
