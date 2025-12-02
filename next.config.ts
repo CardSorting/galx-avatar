@@ -17,6 +17,43 @@ const nextConfig: NextConfig = {
     // Allow data URLs for base64 images
     dangerouslyAllowSVG: true,
   },
+  
+  // Performance optimizations
+  experimental: {
+    // Optimize package imports
+    optimizePackageImports: [
+      'framer-motion',
+      '@supabase/supabase-js',
+      'lucide-react',
+    ],
+  },
+  
+  // Compiler optimizations
+  compiler: {
+    // Remove console.log in production
+    removeConsole: process.env.NODE_ENV === 'production' ? {
+      exclude: ['error', 'warn'],
+    } : false,
+  },
+  
+  // Headers for better caching and performance
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'X-DNS-Prefetch-Control',
+            value: 'on',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'DENY',
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

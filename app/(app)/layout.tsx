@@ -1,31 +1,283 @@
 'use client';
 
-import React from 'react';
+import React, { useCallback, useMemo, useState, useEffect, useRef, startTransition } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { motion } from 'framer-motion';
+import { usePathname, useRouter } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { NotificationBell } from '@/components/ui/NotificationBell';
 import { UsageBar } from '@/components/ui/UsageBar';
 import { useUIStore } from '@/lib/stores';
+import { useCriticalRoutePrefetch } from '@/hooks/use-route-prefetch';
+import { shouldPrefetchImmediately, shouldPrefetchOnHover } from '@/lib/navigation/route-optimizer';
 
 const navigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: HomeIcon },
-  { name: 'Studio', href: '/studio', icon: StudioIcon },
-  { name: 'Create', href: '/create', icon: SparklesIcon },
-  { name: 'Vault', href: '/vault', icon: FolderIcon },
-  { name: 'Explore', href: '/explore', icon: GlobeIcon },
+  { name: 'Dashboard', href: '/dashboard', icon: HomeIcon, shortcut: '1' },
+  { name: 'Studio', href: '/studio', icon: StudioIcon, shortcut: '2' },
+  { name: 'Create', href: '/create', icon: SparklesIcon, shortcut: '3' },
+  { name: 'Vault', href: '/vault', icon: FolderIcon, shortcut: '4' },
+  { name: 'Explore', href: '/explore', icon: GlobeIcon, shortcut: '5' },
 ];
 
 const secondaryNav = [
-  { name: 'Settings', href: '/settings', icon: CogIcon },
+  { name: 'Settings', href: '/settings', icon: CogIcon, shortcut: 'S' },
 ];
+
+// Memoized navigation item component for better performance
+const NavItem = React.memo(({ 
+  item, 
+  isActive, 
+  isNavigating, 
+  isSidebarCollapsed, 
+  onNavigate,
+  onPrefetch,
+  isSecondary = false
+}: {
+  item: typeof navigation[0] | typeof secondaryNav[0];
+  isActive: boolean;
+  isNavigating: boolean;
+  isSidebarCollapsed: boolean;
+  onNavigate: (href: string) => void;
+  onPrefetch: (href: string) => void;
+  isSecondary?: boolean;
+}) => {
+  const handleClick = useCallback((e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (isActive) {
+      e.preventDefault();
+      return;
+    }
+    
+    // Use startTransition for non-blocking navigation
+    // This allows React to keep the UI responsive during navigation
+    startTransition(() => {
+      onNavigate(item.href);
+    });
+  }, [isActive, item.href, onNavigate]);
+  
+  const handleMouseEnter = useCallback(() => {
+    // Aggressive prefetching on hover
+    onPrefetch(item.href);
+    
+    // Also prefetch related routes if this is a critical route
+    if (shouldPrefetchImmediately(item.href)) {
+      // Prefetch common next routes
+      const relatedRoutes = navigation
+        .map(nav => nav.href)
+        .filter(href => href !== item.href);
+      relatedRoutes.forEach(route => {
+        // Small delay to avoid overwhelming the browser
+        setTimeout(() => onPrefetch(route), 100);
+      });
+    }
+  }, [item.href, onPrefetch]);
+  
+  const activeStyles = isSecondary
+    ? 'bg-white/5 text-white'
+    : 'bg-accent/10 text-accent shadow-sm shadow-accent/5';
+  
+  const inactiveStyles = isSecondary
+    ? 'text-slate-500 hover:bg-white/5 hover:text-slate-300'
+    : 'text-slate-400 hover:bg-white/5 hover:text-white';
+  
+  return (
+    <motion.div
+      initial={false}
+      animate={{
+        scale: isNavigating ? 0.95 : 1,
+      }}
+      transition={{ duration: 0.15 }}
+    >
+      <Link
+        href={item.href}
+        onClick={handleClick}
+        onMouseEnter={handleMouseEnter}
+        onFocus={handleMouseEnter}
+        prefetch={shouldPrefetchImmediately(item.href) ? true : shouldPrefetchOnHover(item.href) ? undefined : true}
+        className={`
+          group relative flex items-center gap-3 px-3 py-2.5 rounded-xl
+          transition-all duration-200 ease-out
+          ${isActive ? activeStyles : inactiveStyles}
+          ${isNavigating ? 'opacity-60' : 'opacity-100'}
+          ${isSidebarCollapsed ? 'justify-center' : ''}
+          focus:outline-none focus:ring-2 focus:ring-accent/50 focus:ring-offset-2 focus:ring-offset-surface-50
+        `}
+        aria-current={isActive ? 'page' : undefined}
+        tabIndex={0}
+      >
+        {isActive && !isSecondary && (
+          <motion.div
+            layoutId="activeNavBg"
+            className="absolute inset-0 rounded-xl bg-accent/10"
+            initial={false}
+            transition={{
+              type: 'spring',
+              stiffness: 500,
+              damping: 30,
+            }}
+          />
+        )}
+        
+        <div className="relative z-10 flex-shrink-0">
+          {isNavigating ? (
+            <motion.div
+              initial={{ rotate: 0 }}
+              animate={{ rotate: 360 }}
+              transition={{
+                duration: 1,
+                repeat: Infinity,
+                ease: 'linear',
+              }}
+            >
+              <item.icon className="w-5 h-5" />
+            </motion.div>
+          ) : (
+            <item.icon className="w-5 h-5 transition-transform group-hover:scale-110" />
+          )}
+        </div>
+        
+        {!isSidebarCollapsed && (
+          <>
+            <span className={`relative z-10 transition-all group-hover:translate-x-0.5 ${isSecondary ? 'text-sm' : 'font-medium'}`}>
+              {item.name}
+            </span>
+            {'shortcut' in item && item.shortcut && (
+              <span className="relative z-10 ml-auto text-xs text-slate-500 group-hover:text-slate-400 px-1.5 py-0.5 rounded bg-white/5 border border-white/10">
+                {item.shortcut}
+              </span>
+            )}
+            {isActive && !isSecondary && (
+              <motion.div
+                layoutId="activeNavDot"
+                className="relative z-10 ml-auto w-1.5 h-1.5 rounded-full bg-accent"
+                initial={false}
+                transition={{
+                  type: 'spring',
+                  stiffness: 500,
+                  damping: 30,
+                }}
+              />
+            )}
+          </>
+        )}
+        
+        {!isActive && (
+          <motion.div
+            className="absolute inset-0 rounded-xl bg-white/5"
+            initial={{ opacity: 0 }}
+            whileHover={{ opacity: 1 }}
+            transition={{ duration: 0.2 }}
+          />
+        )}
+      </Link>
+    </motion.div>
+  );
+});
+
+NavItem.displayName = 'NavItem';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, profile, subscription, isLoading, isProfileLoading, error, clearError } = useAuth();
   const { isSidebarCollapsed, setSidebarCollapsed } = useUIStore();
+  const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
+  const navigationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const prefetchedRoutesRef = useRef<Set<string>>(new Set());
+
+  // Prefetch critical routes immediately
+  const criticalRoutes = useMemo(() => 
+    navigation.map(item => item.href).filter(shouldPrefetchImmediately),
+    []
+  );
+  useCriticalRoutePrefetch(criticalRoutes);
+
+  // Reset navigating state when pathname changes
+  useEffect(() => {
+    setNavigatingTo(null);
+    if (navigationTimeoutRef.current) {
+      clearTimeout(navigationTimeoutRef.current);
+    }
+    
+    // Prefetch adjacent routes for instant navigation
+    const currentIndex = navigation.findIndex(item => 
+      pathname === item.href || pathname.startsWith(item.href + '/')
+    );
+    
+    if (currentIndex !== -1) {
+      // Prefetch previous and next routes
+      const prevRoute = navigation[currentIndex - 1];
+      const nextRoute = navigation[currentIndex + 1];
+      
+      if (prevRoute && !prefetchedRoutesRef.current.has(prevRoute.href)) {
+        router.prefetch(prevRoute.href);
+        prefetchedRoutesRef.current.add(prevRoute.href);
+      }
+      
+      if (nextRoute && !prefetchedRoutesRef.current.has(nextRoute.href)) {
+        router.prefetch(nextRoute.href);
+        prefetchedRoutesRef.current.add(nextRoute.href);
+      }
+    }
+  }, [pathname, router]);
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (navigationTimeoutRef.current) {
+        clearTimeout(navigationTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Keyboard navigation support with prefetching
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only handle if not typing in an input
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+
+      // Number keys 1-5 for main navigation (only if not in input/textarea)
+      const numberKey = parseInt(e.key);
+      if (numberKey >= 1 && numberKey <= navigation.length && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        const item = navigation[numberKey - 1];
+        if (item) {
+          // Prefetch before navigation for instant feel
+          if (!prefetchedRoutesRef.current.has(item.href)) {
+            router.prefetch(item.href);
+            prefetchedRoutesRef.current.add(item.href);
+          }
+          
+          if (pathname !== item.href) {
+            setNavigatingTo(item.href);
+            // Use startTransition for non-blocking navigation
+            router.push(item.href);
+          }
+        }
+      }
+
+      // 'S' key for Settings (only if not in input/textarea)
+      if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const settingsItem = secondaryNav[0];
+        if (settingsItem) {
+          if (!prefetchedRoutesRef.current.has(settingsItem.href)) {
+            router.prefetch(settingsItem.href);
+            prefetchedRoutesRef.current.add(settingsItem.href);
+          }
+          
+          if (pathname !== settingsItem.href) {
+            setNavigatingTo(settingsItem.href);
+            router.push(settingsItem.href);
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [router, pathname]);
 
   // Only show loading screen during initial session check
   // Once we know if user exists, render content even if profile is still loading
@@ -58,15 +310,24 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       >
         {/* Logo */}
         <div className="h-16 flex items-center px-4 border-b border-white/[0.06]">
-          <Link href="/dashboard" className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center shadow-lg shadow-accent/20 flex-shrink-0">
+          <Link 
+            href="/dashboard" 
+            className="flex items-center gap-3 group transition-transform hover:scale-105 active:scale-95"
+            prefetch={true}
+            onMouseEnter={() => router.prefetch('/dashboard')}
+          >
+            <motion.div 
+              className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-magenta flex items-center justify-center shadow-lg shadow-accent/20 flex-shrink-0"
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.95 }}
+            >
               <span className="text-xl">🐝</span>
-            </div>
+            </motion.div>
             {!isSidebarCollapsed && (
               <motion.span 
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="font-display font-bold text-lg text-white whitespace-nowrap"
+                className="font-display font-bold text-lg text-white whitespace-nowrap transition-colors group-hover:text-accent"
               >
                 Dream<span className="gradient-text">BeesArt</span>
               </motion.span>
@@ -75,35 +336,33 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto custom-scrollbar">
+        <nav 
+          className="flex-1 p-3 space-y-1 overflow-y-auto custom-scrollbar"
+          role="navigation"
+          aria-label="Main navigation"
+        >
           {navigation.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+            const isNavigating = navigatingTo === item.href;
             
             return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={`
-                  flex items-center gap-3 px-3 py-2.5 rounded-xl
-                  transition-all duration-200
-                  ${isActive 
-                    ? 'bg-accent/10 text-accent' 
-                    : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              <NavItem
+                key={item.href}
+                item={item}
+                isActive={isActive}
+                isNavigating={isNavigating}
+                isSidebarCollapsed={isSidebarCollapsed}
+                onNavigate={(href) => {
+                  setNavigatingTo(href);
+                  if (navigationTimeoutRef.current) {
+                    clearTimeout(navigationTimeoutRef.current);
                   }
-                  ${isSidebarCollapsed ? 'justify-center' : ''}
-                `}
-              >
-                <item.icon className="w-5 h-5 flex-shrink-0" />
-                {!isSidebarCollapsed && (
-                  <span className="font-medium">{item.name}</span>
-                )}
-                {isActive && !isSidebarCollapsed && (
-                  <motion.div
-                    layoutId="activeNav"
-                    className="ml-auto w-1.5 h-1.5 rounded-full bg-accent"
-                  />
-                )}
-              </Link>
+                  navigationTimeoutRef.current = setTimeout(() => {
+                    setNavigatingTo(null);
+                  }, 3000);
+                }}
+                onPrefetch={(href) => router.prefetch(href)}
+              />
             );
           })}
 
@@ -113,26 +372,27 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
           {secondaryNav.map((item) => {
             const isActive = pathname === item.href;
+            const isNavigating = navigatingTo === item.href;
             
             return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={`
-                  flex items-center gap-3 px-3 py-2.5 rounded-xl
-                  transition-all duration-200
-                  ${isActive 
-                    ? 'bg-white/5 text-white' 
-                    : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'
+              <NavItem
+                key={item.href}
+                item={item}
+                isActive={isActive}
+                isNavigating={isNavigating}
+                isSidebarCollapsed={isSidebarCollapsed}
+                isSecondary={true}
+                onNavigate={(href) => {
+                  setNavigatingTo(href);
+                  if (navigationTimeoutRef.current) {
+                    clearTimeout(navigationTimeoutRef.current);
                   }
-                  ${isSidebarCollapsed ? 'justify-center' : ''}
-                `}
-              >
-                <item.icon className="w-5 h-5 flex-shrink-0" />
-                {!isSidebarCollapsed && (
-                  <span className="text-sm">{item.name}</span>
-                )}
-              </Link>
+                  navigationTimeoutRef.current = setTimeout(() => {
+                    setNavigatingTo(null);
+                  }, 3000);
+                }}
+                onPrefetch={(href) => router.prefetch(href)}
+              />
             );
           })}
         </nav>
@@ -190,6 +450,30 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Main content */}
       <div className={`flex-1 flex flex-col transition-all duration-300 ${isSidebarCollapsed ? 'ml-20' : 'ml-64'}`}>
+        {/* Navigation Progress Indicator */}
+        <AnimatePresence>
+          {navigatingTo && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 3 }}
+              exit={{ opacity: 0, height: 0 }}
+              className="fixed top-0 left-0 right-0 z-50 bg-accent/20"
+              style={{ willChange: 'height, opacity' }}
+            >
+              <motion.div
+                className="h-full bg-gradient-to-r from-accent via-magenta to-accent"
+                initial={{ width: '0%' }}
+                animate={{ width: '100%' }}
+                transition={{
+                  duration: 0.3,
+                  ease: 'easeOut',
+                }}
+                style={{ willChange: 'width' }}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Error Banner */}
         {showError && (
           <div className="bg-red-500/10 border-b border-red-500/20 px-6 py-3 flex items-center justify-between">

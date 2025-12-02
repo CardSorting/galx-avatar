@@ -4,6 +4,7 @@ import { GeistMono } from 'geist/font/mono';
 import { Orbitron } from 'next/font/google';
 import './globals.css';
 import Providers from '@/components/providers/Providers';
+import { ResourceHints } from '@/components/navigation/ResourceHints';
 
 const orbitron = Orbitron({
   subsets: ['latin'],
@@ -40,6 +41,7 @@ export default function RootLayout({
       className={`${GeistSans.variable} ${GeistMono.variable} ${orbitron.variable}`}
     >
       <body className="min-h-screen bg-surface text-slate-100 font-sans antialiased">
+        <ResourceHints />
         <Providers>
           {children}
         </Providers>

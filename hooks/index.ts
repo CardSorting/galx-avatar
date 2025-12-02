@@ -42,3 +42,6 @@ export type { UseCandyMachineStateOptions, UseCandyMachineStateReturn } from './
 // Auth state hook
 export { useAuthState } from './use-auth-state';
 
+// Route prefetching hooks
+export { useRoutePrefetch, useCriticalRoutePrefetch } from './use-route-prefetch';
+
