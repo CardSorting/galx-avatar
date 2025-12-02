@@ -529,11 +529,8 @@ export default function DashboardPage() {
           ) : recentAvatars.length > 0 ? (
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-4">
               {recentAvatars.map((avatar, index) => {
-                // Memoize date formatting to avoid recalculation on every render
-                const formattedDate = useMemo(
-                  () => new Date(avatar.created_at || Date.now()).toLocaleDateString(),
-                  [avatar.created_at]
-                );
+                // Format date directly - no need for useMemo inside map
+                const formattedDate = new Date(avatar.created_at || Date.now()).toLocaleDateString();
 
                 return (
                   <motion.div

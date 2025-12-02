@@ -55,7 +55,7 @@ export default function NotificationsPage() {
     };
 
     loadNotifications();
-  }, [profile?.id, supabase, setNotifications, setLoading]);
+  }, [profile?.id, setNotifications, setLoading]); // supabase is a singleton, no need to include in dependencies
 
   // Subscribe to real-time notifications
   useEffect(() => {
@@ -97,7 +97,7 @@ export default function NotificationsPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [profile?.id, supabase, addNotification]);
+  }, [profile?.id, addNotification]); // supabase is a singleton, no need to include in dependencies
 
   // Mark notification as read
   const handleMarkAsRead = useCallback(async (notificationId: string) => {
@@ -107,7 +107,7 @@ export default function NotificationsPage() {
       .from('notifications')
       .update({ read: true })
       .eq('id', notificationId);
-  }, [supabase, markAsRead]);
+  }, [markAsRead]); // supabase is a singleton, no need to include in dependencies
 
   // Mark all as read
   const handleMarkAllAsRead = useCallback(async () => {
@@ -120,7 +120,7 @@ export default function NotificationsPage() {
       .update({ read: true })
       .eq('user_id', profile.id)
       .eq('read', false);
-  }, [profile, supabase, markAllAsRead]);
+  }, [profile, markAllAsRead]); // supabase is a singleton, no need to include in dependencies
 
   const getNotificationContent = (notification: NotificationWithActor) => {
     const actorName = notification.actor?.display_name || notification.actor?.username || 'Someone';

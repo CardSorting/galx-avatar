@@ -109,7 +109,7 @@ export default function SettingsPage() {
         usernameCheckAbortRef.current.abort();
       }
     };
-  }, [username, profile?.id, profile?.username, supabase]);
+  }, [username, profile?.id, profile?.username]); // supabase is a singleton, no need to include in dependencies
 
   const handleSaveProfile = async () => {
     if (!profile) return;

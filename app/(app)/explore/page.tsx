@@ -86,7 +86,7 @@ export default function ExplorePage() {
     };
 
     loadUserData();
-  }, [profile?.id, supabase]);
+  }, [profile?.id]); // supabase is a singleton, no need to include in dependencies
 
   // Search result type
   type SearchResult = {
@@ -107,6 +107,8 @@ export default function ExplorePage() {
     
     const offset = reset ? 0 : pageRef.current * 20;
     setIsSearching(true);
+
+    let resultsCount = 0;
 
     try {
       // Format query for PostgreSQL tsquery (replace spaces with &)
@@ -138,6 +140,7 @@ export default function ExplorePage() {
           .range(offset, offset + 19);
 
         if (fallbackData) {
+          resultsCount = fallbackData.length;
           if (reset) {
             setAvatars(fallbackData as unknown as AvatarWithCreator[]);
             pageRef.current = 1;
@@ -171,6 +174,7 @@ export default function ExplorePage() {
             (id: string) => fullAvatarsTyped.find(a => a.id === id)
           ).filter(Boolean) as AvatarWithCreator[];
 
+          resultsCount = sortedAvatars.length;
           if (reset) {
             setAvatars(sortedAvatars);
             pageRef.current = 1;
@@ -185,17 +189,17 @@ export default function ExplorePage() {
         setHasMore(false);
       }
 
-      // Track search
+      // Track search - use actual results from this search
       track('search_performed', { 
         query, 
-        results_count: reset ? avatars.length : avatars.length 
+        results_count: reset ? resultsCount : resultsCount + (pageRef.current - 1) * 20
       });
     } catch (error) {
       console.error('Search failed:', error);
     } finally {
       setIsSearching(false);
     }
-  }, [supabase, avatars.length]);
+  }, []); // supabase is a singleton, no need to include in dependencies
 
   // Load avatars based on active tab with request deduplication
   const loadAvatars = useCallback(async (reset = false) => {

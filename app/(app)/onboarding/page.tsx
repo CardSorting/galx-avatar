@@ -64,7 +64,7 @@ export default function OnboardingPage() {
     }
 
     checkOnboardingStatus();
-  }, [profile?.id, router, supabase]);
+  }, [profile?.id, router]); // supabase is a singleton, no need to include in dependencies
 
   const validateUsername = (value: string) => {
     if (value.length < 3) return 'Username must be at least 3 characters';
@@ -137,7 +137,7 @@ export default function OnboardingPage() {
         usernameCheckAbortRef.current.abort();
       }
     };
-  }, [username, profile?.id, supabase]);
+  }, [username, profile?.id]); // supabase is a singleton, no need to include in dependencies
 
   const handleUsernameSubmit = async () => {
     if (!profile?.id) return;

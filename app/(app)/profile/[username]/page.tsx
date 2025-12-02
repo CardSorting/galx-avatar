@@ -130,7 +130,7 @@ export default function ProfilePage() {
     };
 
     loadLikedAvatars();
-  }, [activeTab, profileUser, supabase]);
+  }, [activeTab, profileUser]); // supabase is a singleton, no need to include in dependencies
 
   // Handle follow toggle
   const handleFollowToggle = async () => {
