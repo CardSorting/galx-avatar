@@ -6,12 +6,16 @@ import { getSupabaseClient } from '@/lib/supabase/client';
 import { useUserStore } from '@/lib/stores/user-store';
 import { useToast } from '@/lib/stores/ui-store';
 import { track, identify, reset as resetAnalytics } from '@/lib/analytics';
+import { logError } from '@/lib/errors/error-logger';
 import {
   MAX_PROFILE_FETCH_RETRIES,
   RETRY_BASE_DELAY_MS,
   PROFILE_CACHE_TTL_MS,
   SESSION_REFRESH_THRESHOLD_MS,
   PROFILE_REFRESH_DEBOUNCE_MS,
+  PROFILE_FETCH_TIMEOUT_MS,
+  PROFILE_FETCH_SLOW_THRESHOLD_MS,
+  AUTH_SYNC_CHANNEL,
   RETRYABLE_ERROR_PATTERNS,
   NON_CRITICAL_SUPABASE_ERRORS,
 } from '@/lib/constants/auth-config';
@@ -52,6 +56,13 @@ interface AuthContextType {
   refreshProfile: () => Promise<void>;
   /** Clear the current error state */
   clearError: () => void;
+  /** Get performance metrics (for debugging/monitoring) */
+  getPerformanceMetrics: () => {
+    profileFetchCount: number;
+    averageFetchTime: number;
+    errorRate: number;
+    lastFetchTime: number | null;
+  };
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -99,6 +110,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   
   // Session refresh timer
   const sessionRefreshTimerRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // Abort controllers for request cancellation
+  const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
+  
+  // Performance metrics
+  const performanceMetricsRef = useRef<{
+    profileFetchCount: number;
+    profileFetchTotalTime: number;
+    profileFetchErrors: number;
+    lastFetchTime: number | null;
+  }>({
+    profileFetchCount: 0,
+    profileFetchTotalTime: 0,
+    profileFetchErrors: 0,
+    lastFetchTime: null,
+  });
+  
+  // Rate limiting for sign out
+  const lastSignOutTimeRef = useRef<number | null>(null);
 
   /**
    * Check if cached profile data is still valid (within TTL)
@@ -140,6 +170,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * - Parallel fetching for better performance
    * - Automatic retry with exponential backoff
    * - Request deduplication
+   * - Request cancellation support
+   * - Timeout handling
+   * - Performance metrics
+   * - Error logging integration
    * 
    * @param userId - User ID to fetch data for
    * @param retryCount - Current retry attempt (for internal use)
@@ -168,13 +202,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    // Cancel any existing request for this user
+    const existingController = abortControllersRef.current.get(userId);
+    if (existingController) {
+      existingController.abort();
+    }
+
+    // Create new abort controller for this request
+    const abortController = new AbortController();
+    abortControllersRef.current.set(userId, abortController);
+
     fetchingProfileRef.current.add(userId);
     setIsProfileLoading(true);
     setError(null);
 
+    const startTime = performance.now();
+    performanceMetricsRef.current.lastFetchTime = startTime;
+
     try {
+      // Create timeout promise
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        const timeoutId = setTimeout(() => {
+          abortController.abort();
+          reject(new Error('Profile fetch timeout'));
+        }, PROFILE_FETCH_TIMEOUT_MS);
+
+        // Clear timeout if request completes
+        abortController.signal.addEventListener('abort', () => {
+          clearTimeout(timeoutId);
+        });
+      });
+
       // Fetch profile and subscription in parallel for better performance
-      const [profileResult, subscriptionResult] = await Promise.allSettled([
+      const fetchPromise = Promise.allSettled([
         supabase
           .from('profiles')
           .select('*')
@@ -186,6 +246,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .eq('user_id', userId)
           .single(),
       ]);
+
+      // Race between fetch and timeout
+      const [profileResult, subscriptionResult] = await Promise.race([
+        fetchPromise,
+        timeoutPromise,
+      ]) as PromiseSettledResult<any>[];
 
       // Handle profile result
       if (profileResult.status === 'rejected') {
@@ -231,11 +297,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
       }
 
+      // Update performance metrics
+      const fetchTime = performance.now() - startTime;
+      performanceMetricsRef.current.profileFetchCount++;
+      performanceMetricsRef.current.profileFetchTotalTime += fetchTime;
+
+      // Log slow fetches
+      if (fetchTime > PROFILE_FETCH_SLOW_THRESHOLD_MS) {
+        console.warn(`Slow profile fetch detected: ${fetchTime.toFixed(2)}ms for user ${userId}`);
+      }
+
       // Clear retry count on success
       fetchRetryCountRef.current.delete(userId);
+      abortControllersRef.current.delete(userId);
     } catch (error) {
+      // Check if request was aborted
+      if (abortController.signal.aborted) {
+        // Request was cancelled, don't treat as error
+        return;
+      }
+
       const err = error instanceof Error ? error : new Error('Unknown error fetching user data');
-      console.error('Error fetching user data:', err);
+      
+      // Update error metrics
+      performanceMetricsRef.current.profileFetchErrors++;
+      
+      // Log error with context
+      logError(err, {
+        userId,
+        retryCount,
+        forceRefresh,
+        component: 'AuthProvider',
+        operation: 'fetchUserData',
+      });
 
       // Retry logic for transient failures
       const currentRetryCount = fetchRetryCountRef.current.get(userId) || 0;
@@ -266,6 +360,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       fetchingProfileRef.current.delete(userId);
       setIsProfileLoading(false);
+      // Clean up abort controller
+      abortControllersRef.current.delete(userId);
     }
   }, [supabase, setUser, setSubscription, getCachedProfile, cacheProfile, toast]);
 
@@ -344,7 +440,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // If we have a user but no profile, try to fetch when coming back online
       if (authUser && !profile) {
         fetchUserData(authUser.id).catch((error) => {
-          console.error('Failed to fetch profile after coming online:', error);
+          logError(error, {
+            component: 'AuthProvider',
+            operation: 'handleOnline',
+            userId: authUser.id,
+          });
         });
       }
     };
@@ -365,6 +465,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('offline', handleOffline);
     };
   }, [authUser, profile, fetchUserData, toast]);
+
+  // Multi-tab synchronization
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('BroadcastChannel' in window)) {
+      return; // Browser doesn't support BroadcastChannel
+    }
+
+    const channel = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+
+    // Listen for auth state changes from other tabs
+    channel.onmessage = (event) => {
+      const { type, payload } = event.data;
+
+      if (type === 'SIGNED_OUT') {
+        // Another tab signed out, sync state
+        setAuthUser(null);
+        setProfile(null);
+        setSubscriptionState(null);
+        currentUserIdRef.current = null;
+        clear();
+        resetAnalytics();
+      } else if (type === 'PROFILE_UPDATED' && payload?.userId === currentUserIdRef.current) {
+        // Another tab updated profile, refresh
+        if (authUser) {
+          fetchUserData(authUser.id, 0, true).catch((error) => {
+            logError(error, {
+              component: 'AuthProvider',
+              operation: 'multiTabSync',
+            });
+          });
+        }
+      }
+    };
+
+    // Broadcast auth events to other tabs
+    const broadcastAuthEvent = (type: string, payload?: unknown) => {
+      channel.postMessage({ type, payload, timestamp: Date.now() });
+    };
+
+    // Store broadcast function for use in auth state change handler
+    const broadcastRef = { current: broadcastAuthEvent };
+
+    return () => {
+      channel.close();
+    };
+  }, [authUser, fetchUserData, clear]);
 
   useEffect(() => {
     let isMounted = true;
@@ -466,6 +612,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Clear cache
           profileCacheRef.current.clear();
           
+          // Cancel all in-flight requests
+          abortControllersRef.current.forEach((controller) => {
+            controller.abort();
+          });
+          abortControllersRef.current.clear();
+          
           // Clear timers
           if (sessionRefreshTimerRef.current) {
             clearTimeout(sessionRefreshTimerRef.current);
@@ -478,6 +630,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           resetAnalytics();
           track('user_logged_out');
           toast.info('Signed out successfully');
+          
+          // Broadcast to other tabs
+          if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+            try {
+              const channel = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+              channel.postMessage({ type: 'SIGNED_OUT', timestamp: Date.now() });
+              channel.close();
+            } catch (error) {
+              // Ignore broadcast errors
+            }
+          }
         } else if (event === 'TOKEN_REFRESHED' && session?.user) {
           setAuthUser(session.user);
           // Token refreshed - update ref but don't refetch profile
@@ -498,8 +661,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // User metadata updated, refresh profile to get latest data
           // Force refresh to get updated data
           fetchUserData(session.user.id, 0, true).catch((error) => {
-            console.error('Background profile refresh failed:', error);
+            logError(error, {
+              component: 'AuthProvider',
+              operation: 'USER_UPDATED',
+              userId: session.user.id,
+            });
           });
+          
+          // Broadcast profile update to other tabs
+          if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+            try {
+              const channel = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+              channel.postMessage({
+                type: 'PROFILE_UPDATED',
+                payload: { userId: session.user.id },
+                timestamp: Date.now(),
+              });
+              channel.close();
+            } catch (error) {
+              // Ignore broadcast errors
+            }
+          }
         }
       }
     );
@@ -518,6 +700,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (refreshDebounceTimerRef.current) {
         clearTimeout(refreshDebounceTimerRef.current);
       }
+      // Cancel all in-flight requests
+      abortControllersRef.current.forEach((controller) => {
+        controller.abort();
+      });
+      abortControllersRef.current.clear();
     };
   }, [supabase, fetchUserData, setLoading, clear, scheduleSessionRefresh]);
 
@@ -528,6 +715,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       fetchingProfileRef.current.clear();
       fetchRetryCountRef.current.clear();
       
+      // Cancel all in-flight requests
+      abortControllersRef.current.forEach((controller) => {
+        controller.abort();
+      });
+      abortControllersRef.current.clear();
+      
+      // Rate limiting: Prevent rapid sign-out attempts
+      const now = Date.now();
+      if (lastSignOutTimeRef.current && now - lastSignOutTimeRef.current < 1000) {
+        // Too soon, ignore
+        return;
+      }
+      lastSignOutTimeRef.current = now;
+      
       await supabase.auth.signOut();
       clear();
       
@@ -535,7 +736,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       router.push('/');
     } catch (error) {
       const err = error instanceof Error ? error : new Error('Failed to sign out');
-      console.error('Error signing out:', err);
+      logError(err, {
+        component: 'AuthProvider',
+        operation: 'signOut',
+      });
       setError(err);
       // Still clear local state even if sign out fails
       setAuthUser(null);
@@ -569,6 +773,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return 'An error occurred. Please try again.';
   }, []);
 
+  /**
+   * Get performance metrics for monitoring
+   */
+  const getPerformanceMetrics = useCallback(() => {
+    const metrics = performanceMetricsRef.current;
+    const averageFetchTime = metrics.profileFetchCount > 0
+      ? metrics.profileFetchTotalTime / metrics.profileFetchCount
+      : 0;
+    const errorRate = metrics.profileFetchCount > 0
+      ? (metrics.profileFetchErrors / metrics.profileFetchCount) * 100
+      : 0;
+
+    return {
+      profileFetchCount: metrics.profileFetchCount,
+      averageFetchTime,
+      errorRate,
+      lastFetchTime: metrics.lastFetchTime,
+    };
+  }, []);
+
   // Memoize context value to prevent unnecessary re-renders of all consumers
   // Only recreate when actual values change, not on every render
   // isLoading should be false once we know if user exists or not (not waiting for profile)
@@ -583,7 +807,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signOut,
     refreshProfile,
     clearError,
-  }), [authUser, profile, subscription, isInitializing, isProfileLoading, error, isOnline, signOut, refreshProfile, clearError]);
+    getPerformanceMetrics,
+  }), [authUser, profile, subscription, isInitializing, isProfileLoading, error, isOnline, signOut, refreshProfile, clearError, getPerformanceMetrics]);
 
   return (
     <AuthContext.Provider value={contextValue}>

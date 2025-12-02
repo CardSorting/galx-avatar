@@ -32,6 +32,23 @@ export const SESSION_REFRESH_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes before e
 export const PROFILE_REFRESH_DEBOUNCE_MS = 500;
 
 /**
+ * Request timeout for profile fetch operations (in milliseconds)
+ * Fails the request if it takes longer than this
+ */
+export const PROFILE_FETCH_TIMEOUT_MS = 10 * 1000; // 10 seconds
+
+/**
+ * Multi-tab synchronization channel name
+ */
+export const AUTH_SYNC_CHANNEL = 'auth-sync';
+
+/**
+ * Performance metrics threshold (in milliseconds)
+ * Logs warning if profile fetch takes longer than this
+ */
+export const PROFILE_FETCH_SLOW_THRESHOLD_MS = 3 * 1000; // 3 seconds
+
+/**
  * Error messages that indicate retryable failures
  */
 export const RETRYABLE_ERROR_PATTERNS = [
