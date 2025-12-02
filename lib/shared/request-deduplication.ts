@@ -102,3 +102,17 @@ export function clearAllCachedRequests(): void {
   }
   requestCache.clear();
 }
+
+/**
+ * Creates a unique request key from a prefix and parameters
+ * @param prefix - Prefix for the key
+ * @param params - Parameters to include in the key
+ * @returns Unique string key
+ */
+export function createRequestKey(prefix: string, params: Record<string, any>): string {
+  const sortedParams = Object.keys(params)
+    .sort()
+    .map(key => `${key}:${JSON.stringify(params[key])}`)
+    .join('|');
+  return `${prefix}:${sortedParams}`;
+}

@@ -23,11 +23,10 @@ export async function GET() {
   };
 
   try {
-    // Check required environment variables
+    // Check required environment variables (public only - secrets are checked separately)
     const requiredEnvVars = [
       'NEXT_PUBLIC_SUPABASE_URL',
       'NEXT_PUBLIC_SUPABASE_ANON_KEY',
-      'GEMINI_API_KEY',
     ];
 
     const missingEnvVars = requiredEnvVars.filter((key) => !process.env[key]);
