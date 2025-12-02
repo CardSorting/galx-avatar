@@ -30,7 +30,7 @@ export enum TraitCategory {
   ATMOSPHERE = 'Atmosphere'
 }
 
-export type LoadingState = 'idle' | 'generating' | 'editing' | 'error';
+export type LoadingState = 'idle' | 'generating' | 'editing' | 'importing' | 'error';
 
 // Centralized State Shape
 export interface AvatarState {
@@ -52,5 +52,8 @@ export type AvatarAction =
   | { type: 'DELETE_AVATAR'; payload: string }
   | { type: 'DELETE_ALL' }
   | { type: 'DISMISS_ERROR' }
-  | { type: 'LOAD_SUCCESS'; payload: Avatar[] };
+  | { type: 'LOAD_SUCCESS'; payload: Avatar[] }
+  | { type: 'IMPORT_AVATARS'; payload: Avatar[] }
+  | { type: 'IMPORT_START' }
+  | { type: 'IMPORT_FAILURE'; payload: string };
 

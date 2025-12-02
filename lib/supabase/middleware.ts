@@ -66,10 +66,48 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  // Refresh the session
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Get session (faster than getUser - reads from cookies)
+  // Only validate with server if we need to check user details
+  try {
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+    
+    // If session error, treat as no user (session might be invalid)
+    if (sessionError) {
+      console.warn('Session error in middleware:', sessionError.message);
+    }
+    
+    const user = session?.user ?? null;
+    
+    // Validate session expiration
+    if (session && session.expires_at) {
+      const expiresAt = session.expires_at * 1000; // Convert to milliseconds
+      if (expiresAt < Date.now()) {
+        // Session expired, clear it
+        await supabase.auth.signOut();
+        // Continue with no user
+        return handleRouteProtection(request, null, supabaseResponse);
+      }
+    }
+    
+    return handleRouteProtection(request, user, supabaseResponse);
+  } catch (error) {
+    // If session check fails, treat as unauthenticated
+    console.error('Error checking session in middleware:', error);
+    return handleRouteProtection(request, null, supabaseResponse);
+  }
+}
+
+/**
+ * Handles route protection logic based on user authentication state
+ */
+function handleRouteProtection(
+  request: NextRequest,
+  user: { id: string } | null,
+  response: NextResponse
+): NextResponse {
 
   // Define protected routes
   const protectedRoutes = [
@@ -122,6 +160,6 @@ export async function updateSession(request: NextRequest) {
     return addSecurityHeaders(redirectResponse);
   }
 
-  return supabaseResponse;
+  return response;
 }
 

@@ -13,6 +13,7 @@ import type { Collection } from '@/types/database';
 interface SaveToVaultPanelProps {
   avatars: Avatar[];
   onSuccess?: () => void;
+  onReloadAvatars?: () => Promise<void>;
 }
 
 /**
@@ -21,6 +22,7 @@ interface SaveToVaultPanelProps {
 export const SaveToVaultPanel: React.FC<SaveToVaultPanelProps> = ({
   avatars,
   onSuccess,
+  onReloadAvatars,
 }) => {
   const { user } = useAuth();
   const toast = useToast();
@@ -126,6 +128,10 @@ export const SaveToVaultPanel: React.FC<SaveToVaultPanelProps> = ({
       
       toast.success(`Added ${dbAvatarIds.length} avatar(s) to collection`);
       await refetchCollections();
+      // Reload avatars to ensure state is in sync
+      if (onReloadAvatars) {
+        await onReloadAvatars();
+      }
       onSuccess?.();
     } catch (error) {
       console.error('Failed to save avatars to collection:', error);
@@ -165,6 +171,10 @@ export const SaveToVaultPanel: React.FC<SaveToVaultPanelProps> = ({
       setSelectedCollectionId(newCollection.id);
       setShowCreateModal(false);
       toast.success('Collection created and avatars added');
+      // Reload avatars to ensure state is in sync
+      if (onReloadAvatars) {
+        await onReloadAvatars();
+      }
       onSuccess?.();
     } catch (error) {
       console.error('Failed to create collection:', error);

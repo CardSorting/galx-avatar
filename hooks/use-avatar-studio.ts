@@ -4,9 +4,11 @@ import { useReducer, useCallback, useEffect, useMemo } from 'react';
 import { avatarStorage } from '@/lib/client/storage';
 import { apiClient } from '@/lib/client/api';
 import { createAvatar } from '@/lib/client/avatar';
+import { convertDBAvatarToAvatar, convertDBAvatarsToAvatars } from '@/lib/client/avatar-converter';
 import { avatarStorageService } from '@/lib/supabase/storage';
 import { useAuth } from '@/components/providers/AuthProvider';
 import type { Avatar, AvatarState, AvatarAction } from '@/types/avatar';
+import type { DBAvatar } from '@/types/database';
 
 const initialState: AvatarState = {
   avatars: [],
@@ -63,7 +65,47 @@ function avatarReducer(state: AvatarState, action: AvatarAction): AvatarState {
       return { ...state, error: null };
 
     case 'LOAD_SUCCESS':
-      return { ...state, avatars: action.payload };
+      // Merge loaded avatars with existing state, avoiding duplicates
+      const existingIds = new Set(state.avatars.map(a => a.id));
+      const newAvatars = action.payload.filter(a => !existingIds.has(a.id));
+      const mergedAvatars = [...state.avatars, ...newAvatars].sort((a, b) => b.createdAt - a.createdAt);
+      
+      // Preserve selectedAvatarId if it still exists in merged list
+      const selectedStillExists = mergedAvatars.some(a => a.id === state.selectedAvatarId);
+      const preservedSelectedId = selectedStillExists ? state.selectedAvatarId : null;
+      
+      return { 
+        ...state, 
+        avatars: mergedAvatars,
+        selectedAvatarId: preservedSelectedId
+      };
+
+    case 'IMPORT_START':
+      return { ...state, loadingState: 'importing', error: null };
+
+    case 'IMPORT_AVATARS':
+      // Merge imported avatars with existing state, avoiding duplicates
+      const existingImportIds = new Set(state.avatars.map(a => a.id));
+      const importedAvatars = action.payload.filter(a => !existingImportIds.has(a.id));
+      const mergedImported = [...state.avatars, ...importedAvatars].sort((a, b) => b.createdAt - a.createdAt);
+      
+      // Save imported avatars to IndexedDB
+      importedAvatars.forEach(avatar => {
+        avatarStorage.saveAvatar(avatar).catch(err => 
+          console.error('Failed to save imported avatar to IndexedDB:', err)
+        );
+      });
+      
+      return {
+        ...state,
+        loadingState: 'idle',
+        avatars: mergedImported,
+        // Select first imported avatar if none selected
+        selectedAvatarId: state.selectedAvatarId || (importedAvatars.length > 0 ? importedAvatars[0].id : null),
+      };
+
+    case 'IMPORT_FAILURE':
+      return { ...state, loadingState: 'idle', error: action.payload };
 
     default:
       return state;
@@ -240,6 +282,144 @@ export const useAvatarStudio = () => {
     dispatch({ type: 'DISMISS_ERROR' });
   }, []);
 
+  const reloadAvatars = useCallback(async () => {
+    try {
+      const savedAvatars = await avatarStorage.getAllAvatars();
+      if (savedAvatars && savedAvatars.length > 0) {
+        dispatch({ type: 'LOAD_SUCCESS', payload: savedAvatars });
+      }
+    } catch (error) {
+      console.error('Failed to reload avatars:', error);
+    }
+  }, []);
+
+  /**
+   * Import a single avatar from vault (Supabase) into studio
+   */
+  const importAvatarFromVault = useCallback(async (avatarId: string): Promise<Avatar | null> => {
+    if (!user?.id) {
+      throw new Error('User must be authenticated to import avatars from vault');
+    }
+
+    dispatch({ type: 'IMPORT_START' });
+
+    try {
+      // Fetch avatar from Supabase
+      const dbAvatar = await avatarStorageService.getAvatar(avatarId);
+      if (!dbAvatar) {
+        throw new Error('Avatar not found');
+      }
+
+      // Verify ownership
+      if (dbAvatar.user_id !== user.id) {
+        throw new Error('You do not have permission to import this avatar');
+      }
+
+      // Convert to studio format
+      const avatar = await convertDBAvatarToAvatar(dbAvatar);
+      
+      // Save to IndexedDB
+      await avatarStorage.saveAvatar(avatar);
+      
+      // Add to state
+      dispatch({ type: 'IMPORT_AVATARS', payload: [avatar] });
+      
+      return avatar;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to import avatar';
+      dispatch({ type: 'IMPORT_FAILURE', payload: message });
+      console.error('Import failed:', error);
+      return null;
+    }
+  }, [user]);
+
+  /**
+   * Import multiple avatars from vault (Supabase) into studio
+   */
+  const importAvatarsFromVault = useCallback(async (avatarIds: string[]): Promise<Avatar[]> => {
+    if (!user?.id) {
+      throw new Error('User must be authenticated to import avatars from vault');
+    }
+
+    if (avatarIds.length === 0) {
+      return [];
+    }
+
+    dispatch({ type: 'IMPORT_START' });
+
+    try {
+      // Fetch all avatars from Supabase
+      const dbAvatars: DBAvatar[] = [];
+      for (const avatarId of avatarIds) {
+        try {
+          const dbAvatar = await avatarStorageService.getAvatar(avatarId);
+          if (dbAvatar && dbAvatar.user_id === user.id) {
+            dbAvatars.push(dbAvatar);
+          }
+        } catch (err) {
+          console.warn(`Failed to fetch avatar ${avatarId}:`, err);
+        }
+      }
+
+      if (dbAvatars.length === 0) {
+        throw new Error('No avatars found or you do not have permission');
+      }
+
+      // Convert to studio format
+      const avatars = await convertDBAvatarsToAvatars(dbAvatars);
+      
+      // Save to IndexedDB
+      await Promise.all(avatars.map(avatar => avatarStorage.saveAvatar(avatar)));
+      
+      // Add to state
+      dispatch({ type: 'IMPORT_AVATARS', payload: avatars });
+      
+      return avatars;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to import avatars';
+      dispatch({ type: 'IMPORT_FAILURE', payload: message });
+      console.error('Import failed:', error);
+      return [];
+    }
+  }, [user]);
+
+  /**
+   * Import all user avatars from vault into studio
+   */
+  const importAllFromVault = useCallback(async (): Promise<Avatar[]> => {
+    if (!user?.id) {
+      throw new Error('User must be authenticated to import avatars from vault');
+    }
+
+    dispatch({ type: 'IMPORT_START' });
+
+    try {
+      // Fetch all user avatars from Supabase
+      const dbAvatars = await avatarStorageService.getUserAvatars(user.id);
+      
+      if (dbAvatars.length === 0) {
+        dispatch({ type: 'IMPORT_FAILURE', payload: 'No avatars found in vault' });
+        return [];
+      }
+
+      // Convert to studio format
+      const avatars = await convertDBAvatarsToAvatars(dbAvatars);
+      
+      // Save to IndexedDB
+      await Promise.all(avatars.map(avatar => avatarStorage.saveAvatar(avatar)));
+      
+      // Add to state
+      dispatch({ type: 'IMPORT_AVATARS', payload: avatars });
+      
+      return avatars;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to import avatars';
+      dispatch({ type: 'IMPORT_FAILURE', payload: message });
+      console.error('Import failed:', error);
+      return [];
+    }
+  }, [user]);
+
   return {
     state,
     selectedAvatar,
@@ -251,6 +431,10 @@ export const useAvatarStudio = () => {
       deleteAvatar,
       deleteAll,
       dismissError,
+      reloadAvatars,
+      importAvatarFromVault,
+      importAvatarsFromVault,
+      importAllFromVault,
     },
   };
 };

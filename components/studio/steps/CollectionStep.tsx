@@ -7,6 +7,7 @@ import { AvatarDetailsModal } from '@/components/avatar/AvatarDetailsModal';
 import { Pagination } from '@/components/ui/Pagination';
 import { GalleryGrid } from '@/components/avatar/GalleryGrid';
 import { InspectorPanel } from '@/components/avatar/InspectorPanel';
+import { ImportFromVaultPanel } from '@/components/studio/ImportFromVaultPanel';
 
 interface CollectionStepProps {
   avatars: Avatar[];
@@ -15,6 +16,10 @@ interface CollectionStepProps {
   onDeleteAll: () => void;
   onNavigateToEditor: () => void;
   onDeleteAvatar?: (id: string) => void;
+  onReloadAvatars?: () => Promise<void>;
+  onImportAvatars?: (avatarIds: string[]) => Promise<unknown>;
+  onImportAll?: () => Promise<unknown>;
+  isImporting?: boolean;
 }
 
 const ITEMS_PER_PAGE = 12;
@@ -25,7 +30,11 @@ export const CollectionStep: React.FC<CollectionStepProps> = ({
   onSelect, 
   onDeleteAll,
   onNavigateToEditor,
-  onDeleteAvatar
+  onDeleteAvatar,
+  onReloadAvatars,
+  onImportAvatars,
+  onImportAll,
+  isImporting = false,
 }) => {
   // State
   const [currentPage, setCurrentPage] = useState(1);
@@ -114,6 +123,21 @@ export const CollectionStep: React.FC<CollectionStepProps> = ({
 
   const activeAvatarForModal = selectedAvatars.length === 1 ? selectedAvatars[0] : null;
 
+  const handleImport = async (avatarIds: string[]) => {
+    try {
+      if (avatarIds.length === 0) {
+        // Empty array means import all
+        if (onImportAll) {
+          await onImportAll();
+        }
+      } else if (onImportAvatars) {
+        await onImportAvatars(avatarIds);
+      }
+    } catch (error) {
+      console.error('Import failed:', error);
+    }
+  };
+
   return (
     <div className="flex flex-col-reverse lg:flex-row gap-8 items-start animate-fade-in pb-12 w-full">
       
@@ -153,7 +177,7 @@ export const CollectionStep: React.FC<CollectionStepProps> = ({
         />
       </div>
 
-      {/* RIGHT COLUMN: Inspector Panel (Sticky) */}
+      {/* RIGHT COLUMN: Inspector Panel & Import Panel (Sticky) */}
       <div className="w-full lg:w-[380px] lg:sticky lg:top-24 shrink-0 flex flex-col gap-4">
         <InspectorPanel 
           selectedAvatars={selectedAvatars}
@@ -169,7 +193,15 @@ export const CollectionStep: React.FC<CollectionStepProps> = ({
             if (!selectedIds.includes(a.id)) onSelect(a.id);
             setIsDetailsOpen(true);
           }}
+          onReloadAvatars={onReloadAvatars}
         />
+        
+        {(onImportAvatars || onImportAll) && (
+          <ImportFromVaultPanel
+            onImport={handleImport}
+            isImporting={isImporting}
+          />
+        )}
       </div>
 
       <AvatarDetailsModal 

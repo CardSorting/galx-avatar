@@ -1,32 +1,91 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAvatarStudio } from '@/hooks/use-avatar-studio';
 import { StudioStepper, IdeationStep, CollectionStep, EditorStep } from '@/components/studio';
 import { ErrorToast } from '@/components/layout/ErrorToast';
+import { saveStudioSession, loadStudioSession, clearStudioSession } from '@/lib/client/studio-session';
 
 const STEPS = ['Ideation', 'Collection', 'Edit'];
 
 export default function StudioPage() {
   const { state, selectedAvatar, actions } = useAvatarStudio();
+  const searchParams = useSearchParams();
   const [currentStep, setCurrentStep] = useState(1);
   const prevAvatarIdRef = useRef<string | null>(null);
+  const hasInitializedRef = useRef(false);
 
-  // Check for avatar ID from dashboard navigation
+  // Initialize session and handle URL params
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const storedAvatarId = sessionStorage.getItem('studioSelectedAvatarId');
-      if (storedAvatarId && state.avatars.length > 0) {
-        // Check if the avatar exists in the loaded avatars
-        const avatarExists = state.avatars.some(a => a.id === storedAvatarId);
+    if (hasInitializedRef.current) return;
+    hasInitializedRef.current = true;
+
+    const initializeSession = async () => {
+      // Check for avatar ID from URL (vault navigation)
+      const avatarIdFromUrl = searchParams.get('id');
+      
+      // Check for avatar ID from sessionStorage (legacy dashboard navigation)
+      const storedAvatarId = typeof window !== 'undefined' 
+        ? sessionStorage.getItem('studioSelectedAvatarId')
+        : null;
+
+      const targetAvatarId = avatarIdFromUrl || storedAvatarId;
+
+      if (targetAvatarId) {
+        // Check if avatar exists in local state
+        const avatarExists = state.avatars.some(a => a.id === targetAvatarId);
+        
         if (avatarExists) {
-          actions.selectAvatar(storedAvatarId);
-          setCurrentStep(2); // Navigate to Collection step
-          sessionStorage.removeItem('studioSelectedAvatarId'); // Clear after use
+          // Avatar already in studio, select it
+          actions.selectAvatar(targetAvatarId);
+          setCurrentStep(2);
+          if (storedAvatarId) {
+            sessionStorage.removeItem('studioSelectedAvatarId');
+          }
+        } else {
+          // Avatar not in studio, try to import from vault
+          try {
+            const imported = await actions.importAvatarFromVault(targetAvatarId);
+            if (imported) {
+              actions.selectAvatar(imported.id);
+              setCurrentStep(2);
+            }
+          } catch (error) {
+            console.error('Failed to import avatar from vault:', error);
+          }
+          if (storedAvatarId) {
+            sessionStorage.removeItem('studioSelectedAvatarId');
+          }
+        }
+      } else {
+        // No specific avatar, try to restore session
+        const savedSession = loadStudioSession();
+        if (savedSession) {
+          setCurrentStep(savedSession.currentStep);
+          if (savedSession.selectedAvatarId) {
+            const avatarExists = state.avatars.some(a => a.id === savedSession.selectedAvatarId);
+            if (avatarExists) {
+              actions.selectAvatar(savedSession.selectedAvatarId);
+            }
+          }
         }
       }
+    };
+
+    initializeSession();
+  }, [searchParams, state.avatars, actions]);
+
+  // Persist session state
+  useEffect(() => {
+    if (hasInitializedRef.current) {
+      saveStudioSession({
+        currentStep,
+        selectedAvatarId: state.selectedAvatarId,
+        lastUpdated: Date.now(),
+      });
     }
-  }, [state.avatars, actions]);
+  }, [currentStep, state.selectedAvatarId]);
 
   // Auto-navigation logic
   useEffect(() => {
@@ -38,9 +97,19 @@ export default function StudioPage() {
       }
     }
     
+    // If we lose the selected avatar while on Collection or Editor step, don't reset to step 1
+    // Only reset if we're explicitly navigating away
+    if (!state.selectedAvatarId && currentStep > 1 && prevAvatarIdRef.current) {
+      // Avatar was deselected, but stay on current step if there are avatars available
+      if (state.avatars.length === 0) {
+        // Only reset if there are no avatars at all
+        setCurrentStep(1);
+      }
+    }
+    
     // Update ref
     prevAvatarIdRef.current = state.selectedAvatarId;
-  }, [state.selectedAvatarId, currentStep]);
+  }, [state.selectedAvatarId, state.avatars.length, currentStep]);
 
   const handleStepClick = (step: number) => {
     // Prevent entering Editor(3) if no avatar is selected
@@ -64,15 +133,21 @@ export default function StudioPage() {
             <h1 className="text-3xl font-display font-bold text-white mb-2">Avatar Studio</h1>
             <p className="text-slate-400">Create, collect, and edit your AI avatars</p>
           </div>
-          <button 
-            onClick={() => setCurrentStep(1)}
-            className="hidden sm:flex items-center gap-2 px-4 py-2 text-sm text-slate-400 hover:text-white hover:bg-white/5 rounded-lg transition-colors border border-white/[0.06]"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            Reset Workflow
-          </button>
+          <div className="flex items-center gap-2">
+            <button 
+              onClick={() => {
+                clearStudioSession();
+                setCurrentStep(1);
+                actions.selectAvatar('');
+              }}
+              className="hidden sm:flex items-center gap-2 px-4 py-2 text-sm text-slate-400 hover:text-white hover:bg-white/5 rounded-lg transition-colors border border-white/[0.06]"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Reset Session
+            </button>
+          </div>
         </div>
       </div>
 
@@ -104,6 +179,10 @@ export default function StudioPage() {
             onDeleteAll={actions.deleteAll}
             onDeleteAvatar={actions.deleteAvatar}
             onNavigateToEditor={() => setCurrentStep(3)}
+            onReloadAvatars={actions.reloadAvatars}
+            onImportAvatars={actions.importAvatarsFromVault}
+            onImportAll={actions.importAllFromVault}
+            isImporting={state.loadingState === 'importing'}
           />
         )}
 

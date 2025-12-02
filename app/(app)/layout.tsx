@@ -24,10 +24,12 @@ const secondaryNav = [
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { profile, subscription, isLoading } = useAuth();
+  const { user, profile, subscription, isLoading, isProfileLoading, error, clearError } = useAuth();
   const { isSidebarCollapsed, setSidebarCollapsed } = useUIStore();
 
-  if (isLoading) {
+  // Only show loading screen during initial session check
+  // Once we know if user exists, render content even if profile is still loading
+  if (isLoading && !user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface">
         <div className="flex flex-col items-center gap-4">
@@ -39,6 +41,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
+
+  // Show error banner if there's an auth error
+  const showError = error && user; // Only show errors if user is logged in (not blocking)
 
   return (
     <div className="min-h-screen flex">
@@ -148,17 +153,19 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <div className={`flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 cursor-pointer transition-colors ${isSidebarCollapsed ? 'justify-center' : ''}`}>
             <UserAvatar
               src={profile?.avatar_url}
-              username={profile?.username}
-              displayName={profile?.display_name}
+              username={profile?.username || user?.email?.split('@')[0] || 'User'}
+              displayName={profile?.display_name || user?.email?.split('@')[0] || 'User'}
               size="sm"
               isPro={subscription?.tier !== 'free'}
             />
             {!isSidebarCollapsed && (
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-white truncate">
-                  {profile?.display_name || profile?.username}
+                  {profile?.display_name || profile?.username || user?.email?.split('@')[0] || 'User'}
                 </p>
-                <p className="text-xs text-slate-500 truncate">@{profile?.username}</p>
+                <p className="text-xs text-slate-500 truncate">
+                  @{profile?.username || user?.email?.split('@')[0] || 'user'}
+                </p>
               </div>
             )}
           </div>
@@ -183,6 +190,41 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Main content */}
       <div className={`flex-1 flex flex-col transition-all duration-300 ${isSidebarCollapsed ? 'ml-20' : 'ml-64'}`}>
+        {/* Error Banner */}
+        {showError && (
+          <div className="bg-red-500/10 border-b border-red-500/20 px-6 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <p className="text-sm text-red-400">
+                {error.message || 'An authentication error occurred'}
+              </p>
+            </div>
+            <button
+              onClick={clearError}
+              className="text-red-400 hover:text-red-300 transition-colors"
+              aria-label="Dismiss error"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        )}
+
+        {/* Profile Loading Indicator */}
+        {isProfileLoading && user && !profile && (
+          <div className="bg-amber-500/10 border-b border-amber-500/20 px-6 py-2">
+            <div className="flex items-center gap-2 text-sm text-amber-400">
+              <svg className="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Loading profile...</span>
+            </div>
+          </div>
+        )}
+
         {/* Top bar */}
         <header className="h-16 border-b border-white/[0.06] bg-surface/80 backdrop-blur-xl sticky top-0 z-30">
           <div className="h-full max-w-7xl mx-auto px-6 flex items-center justify-between">

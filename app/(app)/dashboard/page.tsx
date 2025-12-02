@@ -11,7 +11,7 @@ import { avatarStorageService } from '@/lib/supabase/storage';
 import type { DBAvatar, AvatarWithCreator } from '@/types/database';
 
 export default function DashboardPage() {
-  const { profile, subscription } = useAuth();
+  const { user, profile, subscription } = useAuth();
   const [recentAvatars, setRecentAvatars] = useState<DBAvatar[]>([]);
   const [trendingAvatars, setTrendingAvatars] = useState<AvatarWithCreator[]>([]);
   const [usageStats, setUsageStats] = useState<{
@@ -22,11 +22,13 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const loadDashboardData = async () => {
-      if (!profile?.id) return;
+      // Wait for user to be available (from session), profile can load later
+      const userId = profile?.id || user?.id;
+      if (!userId) return;
 
       try {
         // Load recent user avatars
-        const userAvatars = await avatarStorageService.getUserAvatars(profile.id);
+        const userAvatars = await avatarStorageService.getUserAvatars(userId);
         setRecentAvatars(userAvatars.slice(0, 6));
 
         // Load trending from community
@@ -38,7 +40,7 @@ export default function DashboardPage() {
 
         // Load usage stats
         const tier = subscription?.tier || 'free';
-        const stats = await usageService.getUsageStats(profile.id, tier);
+        const stats = await usageService.getUsageStats(userId, tier);
         setUsageStats(stats);
       } catch (error) {
         console.error('Failed to load dashboard data:', error);
@@ -48,7 +50,7 @@ export default function DashboardPage() {
     };
 
     loadDashboardData();
-  }, [profile?.id, subscription?.tier]); // Only depend on IDs/tier, not entire objects
+  }, [profile?.id, user?.id, subscription?.tier]); // Use user.id as fallback if profile not loaded yet
 
   const greeting = () => {
     const hour = new Date().getHours();
@@ -79,7 +81,7 @@ export default function DashboardPage() {
             </div>
             <div className="space-y-2">
               <h1 className="text-4xl md:text-5xl font-display font-bold text-white leading-tight">
-                {greeting()}, {profile?.display_name || profile?.username || 'Creator'}.
+                {greeting()}, {profile?.display_name || profile?.username || user?.email?.split('@')[0] || 'Creator'}.
               </h1>
               <p className="text-lg text-slate-300 max-w-2xl">
                 Everything you need to design, refine, and ship your next avatar drop.

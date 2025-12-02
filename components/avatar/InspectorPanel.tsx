@@ -12,6 +12,7 @@ interface InspectorPanelProps {
   onDelete: (ids: string[]) => void;
   onDownload: (avatars: Avatar[]) => void;
   onViewDetails: (avatar: Avatar) => void;
+  onReloadAvatars?: () => Promise<void>;
 }
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
@@ -21,6 +22,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onDelete,
   onDownload,
   onViewDetails,
+  onReloadAvatars,
 }) => {
   const count = selectedAvatars.length;
   const isBatch = count > 1;
@@ -85,7 +87,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
              </div>
 
              <div className="p-5 border-t border-slate-700/50">
-                <SaveToVaultPanel avatars={selectedAvatars} />
+                <SaveToVaultPanel avatars={selectedAvatars} onReloadAvatars={onReloadAvatars} />
              </div>
         </div>
       );
@@ -155,7 +157,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
 
             <div className="pt-4 border-t border-slate-700/30">
-                <SaveToVaultPanel avatars={[primaryAvatar]} />
+                <SaveToVaultPanel avatars={[primaryAvatar]} onReloadAvatars={onReloadAvatars} />
             </div>
         </div>
     </div>

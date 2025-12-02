@@ -39,3 +39,6 @@ export type { UseCandyMachineBlockchainReturn } from './use-candy-machine-blockc
 export { useCandyMachineState } from './use-candy-machine-state';
 export type { UseCandyMachineStateOptions, UseCandyMachineStateReturn } from './use-candy-machine-state';
 
+// Auth state hook
+export { useAuthState } from './use-auth-state';
+
