@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useCallback } from 'react';
 import type { Avatar } from '@/types/avatar';
 import { AvatarCard } from './AvatarCard';
 
@@ -11,12 +11,21 @@ interface GalleryGridProps {
   onToggleSelect: (id: string) => void;
 }
 
-export const GalleryGrid: React.FC<GalleryGridProps> = ({ 
+export const GalleryGrid: React.FC<GalleryGridProps> = React.memo(({ 
   avatars, 
   selectedIds, 
   isMultiSelectMode, 
   onToggleSelect 
 }) => {
+  // Memoize selected IDs set for O(1) lookup
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  
+  const isSelected = useCallback((id: string) => selectedSet.has(id), [selectedSet]);
+  
+  const handleToggle = useCallback((id: string) => {
+    onToggleSelect(id);
+  }, [onToggleSelect]);
+
   if (avatars.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center border-2 border-dashed border-slate-800 rounded-3xl bg-slate-900/50">
@@ -35,12 +44,28 @@ export const GalleryGrid: React.FC<GalleryGridProps> = ({
         <AvatarCard
           key={avatar.id}
           avatar={avatar}
-          isSelected={selectedIds.includes(avatar.id)}
+          isSelected={isSelected(avatar.id)}
           isMultiSelectMode={isMultiSelectMode}
-          onClick={() => onToggleSelect(avatar.id)}
+          onClick={() => handleToggle(avatar.id)}
         />
       ))}
     </div>
   );
-};
+}, (prevProps, nextProps) => {
+  // Custom comparison for better memoization
+  if (prevProps.avatars.length !== nextProps.avatars.length) return false;
+  if (prevProps.selectedIds.length !== nextProps.selectedIds.length) return false;
+  
+  const prevIds = prevProps.avatars.map(a => a.id).join(',');
+  const nextIds = nextProps.avatars.map(a => a.id).join(',');
+  if (prevIds !== nextIds) return false;
+  
+  const prevSelected = prevProps.selectedIds.join(',');
+  const nextSelected = nextProps.selectedIds.join(',');
+  if (prevSelected !== nextSelected) return false;
+  
+  return true;
+});
+
+GalleryGrid.displayName = 'GalleryGrid';
 

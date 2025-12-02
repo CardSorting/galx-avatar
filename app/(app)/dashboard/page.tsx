@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -8,6 +8,7 @@ import { UsageBar } from '@/components/ui/UsageBar';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { usageService } from '@/lib/supabase/usage';
 import { avatarStorageService } from '@/lib/supabase/storage';
+import { deduplicateRequest } from '@/lib/shared/request-deduplication';
 import type { DBAvatar, AvatarWithCreator } from '@/types/database';
 
 export default function DashboardPage() {
@@ -26,22 +27,48 @@ export default function DashboardPage() {
       const userId = profile?.id || user?.id;
       if (!userId) return;
 
+      setIsLoading(true);
+
       try {
-        // Load recent user avatars
-        const userAvatars = await avatarStorageService.getUserAvatars(userId);
-        setRecentAvatars(userAvatars.slice(0, 6));
-
-        // Load trending from community
-        const trending = await avatarStorageService.getPublicAvatars({
-          limit: 8,
-          orderBy: 'likes_count',
-        });
-        setTrendingAvatars(trending);
-
-        // Load usage stats
+        // Load all data in parallel for maximum performance with request deduplication
         const tier = subscription?.tier || 'free';
-        const stats = await usageService.getUsageStats(userId, tier);
-        setUsageStats(stats);
+        
+        const [userAvatarsResult, trendingResult, statsResult] = await Promise.allSettled([
+          deduplicateRequest(
+            `user-avatars-${userId}`,
+            () => avatarStorageService.getUserAvatars(userId)
+          ),
+          deduplicateRequest(
+            'trending-avatars',
+            () => avatarStorageService.getPublicAvatars({
+              limit: 8,
+              orderBy: 'likes_count',
+            })
+          ),
+          deduplicateRequest(
+            `usage-stats-${userId}-${tier}`,
+            () => usageService.getUsageStats(userId, tier)
+          ),
+        ]);
+
+        // Handle results independently - don't fail all if one fails
+        if (userAvatarsResult.status === 'fulfilled') {
+          setRecentAvatars(userAvatarsResult.value.slice(0, 6));
+        } else {
+          console.error('Failed to load user avatars:', userAvatarsResult.reason);
+        }
+
+        if (trendingResult.status === 'fulfilled') {
+          setTrendingAvatars(trendingResult.value);
+        } else {
+          console.error('Failed to load trending avatars:', trendingResult.reason);
+        }
+
+        if (statsResult.status === 'fulfilled') {
+          setUsageStats(statsResult.value);
+        } else {
+          console.error('Failed to load usage stats:', statsResult.reason);
+        }
       } catch (error) {
         console.error('Failed to load dashboard data:', error);
       } finally {
@@ -52,12 +79,13 @@ export default function DashboardPage() {
     loadDashboardData();
   }, [profile?.id, user?.id, subscription?.tier]); // Use user.id as fallback if profile not loaded yet
 
-  const greeting = () => {
+  // Memoize greeting to avoid recalculation
+  const greeting = useMemo(() => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good morning';
     if (hour < 18) return 'Good afternoon';
     return 'Good evening';
-  };
+  }, []); // Only calculate once per mount
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8">
@@ -81,7 +109,7 @@ export default function DashboardPage() {
             </div>
             <div className="space-y-2">
               <h1 className="text-4xl md:text-5xl font-display font-bold text-white leading-tight">
-                {greeting()}, {profile?.display_name || profile?.username || user?.email?.split('@')[0] || 'Creator'}.
+                {greeting}, {profile?.display_name || profile?.username || user?.email?.split('@')[0] || 'Creator'}.
               </h1>
               <p className="text-lg text-slate-300 max-w-2xl">
                 Everything you need to design, refine, and ship your next avatar drop.

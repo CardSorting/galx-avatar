@@ -1,106 +1,104 @@
 /**
- * Request Deduplication Utility
- * Prevents duplicate requests for the same data
- * Returns the same promise for concurrent requests with the same key
+ * Request deduplication utility
+ * Prevents duplicate requests for the same data within a time window
  */
 
-type RequestKey = string;
-
-interface PendingRequest<T> {
+interface RequestCacheEntry<T> {
   promise: Promise<T>;
   timestamp: number;
+  abortController?: AbortController;
 }
 
-// Cache of in-flight requests
-const pendingRequests = new Map<RequestKey, PendingRequest<any>>();
+const requestCache = new Map<string, RequestCacheEntry<any>>();
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+const CLEANUP_INTERVAL = 60 * 1000; // Clean up every minute
 
-// Cleanup old requests after 5 minutes
-const REQUEST_TIMEOUT = 5 * 60 * 1000;
+// Cleanup old entries periodically
+if (typeof window !== 'undefined') {
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of requestCache.entries()) {
+      if (now - entry.timestamp > CACHE_TTL) {
+        requestCache.delete(key);
+      }
+    }
+  }, CLEANUP_INTERVAL);
+}
 
 /**
- * Deduplicates requests by key
- * If a request with the same key is already in flight, returns the existing promise
- * Otherwise, executes the request function and caches the promise
+ * Deduplicates requests by caching in-flight promises
+ * If the same request is made multiple times, returns the same promise
  * 
- * @param key - Unique identifier for the request
+ * @param key - Unique key for the request
  * @param requestFn - Function that returns a promise
- * @returns Promise that resolves/rejects with the same result as requestFn
+ * @param options - Optional configuration
+ * @returns Promise that resolves to the request result
  */
 export async function deduplicateRequest<T>(
-  key: RequestKey,
-  requestFn: () => Promise<T>
+  key: string,
+  requestFn: (signal?: AbortSignal) => Promise<T>,
+  options: {
+    ttl?: number;
+    abortController?: AbortController;
+  } = {}
 ): Promise<T> {
-  // Check if request is already in flight
-  const existing = pendingRequests.get(key);
-  
-  if (existing) {
-    // Check if request is still valid (not too old)
-    const age = Date.now() - existing.timestamp;
-    if (age < REQUEST_TIMEOUT) {
-      return existing.promise;
-    } else {
-      // Request is too old, remove it
-      pendingRequests.delete(key);
-    }
+  const cacheKey = key;
+  const existing = requestCache.get(cacheKey);
+  const now = Date.now();
+
+  // Return existing promise if it's still valid
+  if (existing && (now - existing.timestamp < (options.ttl || CACHE_TTL))) {
+    return existing.promise;
   }
 
   // Create new request
-  const promise = requestFn()
-    .then(result => {
-      // Remove from cache on success
-      pendingRequests.delete(key);
+  const abortController = options.abortController || new AbortController();
+  const promise = requestFn(abortController.signal)
+    .then((result) => {
+      // Keep result in cache for a short time
       return result;
     })
-    .catch(error => {
-      // Remove from cache on error
-      pendingRequests.delete(key);
+    .catch((error) => {
+      // Remove from cache on error so it can be retried
+      requestCache.delete(cacheKey);
       throw error;
+    })
+    .finally(() => {
+      // Clean up after TTL expires
+      setTimeout(() => {
+        requestCache.delete(cacheKey);
+      }, options.ttl || CACHE_TTL);
     });
 
   // Cache the promise
-  pendingRequests.set(key, {
+  requestCache.set(cacheKey, {
     promise,
-    timestamp: Date.now(),
+    timestamp: now,
+    abortController,
   });
 
   return promise;
 }
 
 /**
- * Creates a deduplication key from parameters
- * Useful for creating consistent keys from query parameters
+ * Clear a specific cached request
  */
-export function createRequestKey(prefix: string, params: Record<string, unknown>): string {
-  const sortedParams = Object.keys(params)
-    .sort()
-    .map(key => `${key}:${JSON.stringify(params[key])}`)
-    .join('|');
-  return `${prefix}|${sortedParams}`;
+export function clearCachedRequest(key: string): void {
+  const entry = requestCache.get(key);
+  if (entry?.abortController) {
+    entry.abortController.abort();
+  }
+  requestCache.delete(key);
 }
 
 /**
- * Clears all pending requests
- * Useful for cleanup or testing
+ * Clear all cached requests
  */
-export function clearPendingRequests(): void {
-  pendingRequests.clear();
-}
-
-/**
- * Cleans up old requests (older than REQUEST_TIMEOUT)
- * Should be called periodically
- */
-export function cleanupOldRequests(): void {
-  const now = Date.now();
-  for (const [key, request] of pendingRequests.entries()) {
-    if (now - request.timestamp > REQUEST_TIMEOUT) {
-      pendingRequests.delete(key);
+export function clearAllCachedRequests(): void {
+  for (const entry of requestCache.values()) {
+    if (entry.abortController) {
+      entry.abortController.abort();
     }
   }
+  requestCache.clear();
 }
-
-// Auto-cleanup every minute
-if (typeof window !== 'undefined') {
-  setInterval(cleanupOldRequests, 60 * 1000);
-}
-

@@ -10,7 +10,9 @@ const orbitron = Orbitron({
   subsets: ['latin'],
   variable: '--font-orbitron',
   weight: ['500', '700'],
-  display: 'swap',
+  display: 'swap', // Optimize font loading - show fallback immediately
+  preload: true, // Preload critical font
+  fallback: ['system-ui', 'arial'], // Fast fallback fonts
 });
 
 export const metadata: Metadata = {

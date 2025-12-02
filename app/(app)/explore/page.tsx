@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import Image from 'next/image';
+import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -9,8 +11,18 @@ import { LikeButton } from '@/components/ui/LikeButton';
 import { avatarStorageService } from '@/lib/supabase/storage';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { track } from '@/lib/analytics';
+import { deduplicateRequest } from '@/lib/shared/request-deduplication';
 import type { AvatarWithCreator, Database } from '@/types/database';
 import type { SupabaseClient } from '@supabase/supabase-js';
+
+// Lazy load modal component for better code splitting
+const AvatarDetailModal = dynamic(
+  () => import('./AvatarDetailModal').then(mod => ({ default: mod.AvatarDetailModal })),
+  { 
+    loading: () => null,
+    ssr: false,
+  }
+);
 
 type FilterTab = 'trending' | 'new' | 'following' | 'search';
 
@@ -35,30 +47,38 @@ export default function ExplorePage() {
   const pageRef = useRef(0);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Load user's likes and following list
+  // Load user's likes and following list with request deduplication
   useEffect(() => {
     const loadUserData = async () => {
       if (!profile?.id) return;
 
       try {
-        // Get likes
-        const { data: likes } = await supabase
-          .from('likes')
-          .select('avatar_id')
-          .eq('user_id', profile.id) as { data: { avatar_id: string }[] | null };
-        
-        if (likes) {
-          setLikedAvatars(new Set(likes.map(l => l.avatar_id)));
+        // Use request deduplication to prevent duplicate requests
+        const [likesResult, followsResult] = await Promise.allSettled([
+          deduplicateRequest(
+            `user-likes-${profile.id}`,
+            () => supabase
+              .from('likes')
+              .select('avatar_id')
+              .eq('user_id', profile.id)
+              .then(({ data }) => ({ data })) as Promise<{ data: { avatar_id: string }[] | null }>
+          ),
+          deduplicateRequest(
+            `user-following-${profile.id}`,
+            () => supabase
+              .from('follows')
+              .select('following_id')
+              .eq('follower_id', profile.id)
+              .then(({ data }) => ({ data })) as Promise<{ data: { following_id: string }[] | null }>
+          ),
+        ]);
+
+        if (likesResult.status === 'fulfilled' && likesResult.value.data) {
+          setLikedAvatars(new Set(likesResult.value.data.map(l => l.avatar_id)));
         }
 
-        // Get following
-        const { data: follows } = await supabase
-          .from('follows')
-          .select('following_id')
-          .eq('follower_id', profile.id) as { data: { following_id: string }[] | null };
-        
-        if (follows) {
-          setFollowing(follows.map(f => f.following_id));
+        if (followsResult.status === 'fulfilled' && followsResult.value.data) {
+          setFollowing(followsResult.value.data.map(f => f.following_id));
         }
       } catch (error) {
         console.error('Failed to load user data:', error);
@@ -177,7 +197,7 @@ export default function ExplorePage() {
     }
   }, [supabase, avatars.length]);
 
-  // Load avatars based on active tab
+  // Load avatars based on active tab with request deduplication
   const loadAvatars = useCallback(async (reset = false) => {
     if (!hasMore && !reset) return;
 
@@ -201,7 +221,12 @@ export default function ExplorePage() {
         options.following = following;
       }
 
-      const newAvatars = await avatarStorageService.getPublicAvatars(options);
+      // Use request deduplication to prevent duplicate requests
+      const cacheKey = `public-avatars-${activeTab}-${offset}-${following.join(',')}`;
+      const newAvatars = await deduplicateRequest(
+        cacheKey,
+        () => avatarStorageService.getPublicAvatars(options)
+      );
       
       if (reset) {
         setAvatars(newAvatars);
@@ -531,11 +556,6 @@ export default function ExplorePage() {
       ) : (
         <div className="masonry-grid">
           {avatars.map((avatar, index) => {
-            // Memoize expensive computations
-            const isLiked = likedAvatars.has(avatar.id);
-            const handleLike = () => handleLikeToggle(avatar.id);
-            const handleClick = () => setSelectedAvatar(avatar);
-            
             return (
             <motion.div
               key={avatar.id}
@@ -544,51 +564,13 @@ export default function ExplorePage() {
               transition={{ delay: Math.min(index * 0.05, 0.5) }} // Cap delay at 0.5s
               className="masonry-item"
             >
-              <div
-                onClick={handleClick}
-                className="group relative rounded-xl overflow-hidden bg-surface-100 border border-white/[0.06] cursor-pointer hover:border-accent/30 hover:shadow-glow-sm transition-all duration-300"
-              >
-                <img
-                  src={avatar.image_url}
-                  alt={avatar.prompt}
-                  className="w-full h-auto object-cover"
-                  loading="lazy"
-                />
-                
-                {/* Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                  {/* Top actions */}
-                  <div className="absolute top-3 right-3" onClick={e => e.stopPropagation()}>
-                    <LikeButton
-                      isLiked={isLiked}
-                      count={avatar.likes_count}
-                      onToggle={handleLike}
-                      size="sm"
-                    />
-                  </div>
-
-                  {/* Bottom info */}
-                  <div className="absolute bottom-0 inset-x-0 p-4">
-                    <a
-                      href={`/profile/${avatar.creator?.username}`}
-                      onClick={e => e.stopPropagation()}
-                      className="flex items-center gap-2 hover:opacity-80 transition-opacity"
-                    >
-                      <UserAvatar
-                        src={avatar.creator?.avatar_url}
-                        username={avatar.creator?.username}
-                        size="sm"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-white truncate">
-                          {avatar.creator?.display_name || avatar.creator?.username}
-                        </p>
-                        <p className="text-xs text-slate-400">@{avatar.creator?.username}</p>
-                      </div>
-                    </a>
-                  </div>
-                </div>
-              </div>
+              <AvatarCard
+                avatar={avatar}
+                index={index}
+                isLiked={likedAvatars.has(avatar.id)}
+                onLike={() => handleLikeToggle(avatar.id)}
+                onClick={() => setSelectedAvatar(avatar)}
+              />
             </motion.div>
             );
           })}
@@ -623,98 +605,72 @@ export default function ExplorePage() {
   );
 }
 
-// Avatar Detail Modal Component
-function AvatarDetailModal({
-  avatar,
-  isLiked,
-  onLikeToggle,
-  onClose,
-}: {
+// Memoized avatar card component for better performance
+const AvatarCard = React.memo<{
   avatar: AvatarWithCreator;
+  index: number;
   isLiked: boolean;
-  onLikeToggle: () => void;
-  onClose: () => void;
-}) {
+  onLike: () => void;
+  onClick: () => void;
+}>(({ avatar, isLiked, onLike, onClick }) => {
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+    <div
+      onClick={onClick}
+      className="group relative rounded-xl overflow-hidden bg-surface-100 border border-white/[0.06] cursor-pointer hover:border-accent/30 hover:shadow-glow-sm transition-all duration-300 aspect-square"
     >
-      <motion.div
-        initial={{ scale: 0.95, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.95, opacity: 0 }}
-        onClick={e => e.stopPropagation()}
-        className="relative max-w-4xl w-full max-h-[90vh] bg-surface-50 border border-white/10 rounded-2xl overflow-hidden flex flex-col md:flex-row"
-      >
-        {/* Close button */}
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 z-10 p-2 bg-black/50 hover:bg-black/70 rounded-full text-white transition-colors"
-        >
-          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-
-        {/* Image */}
-        <div className="flex-1 bg-surface-100">
-          <img
-            src={avatar.image_url}
-            alt={avatar.prompt}
-            className="w-full h-full object-contain"
+      <Image
+        src={avatar.image_url}
+        alt={avatar.prompt}
+        fill
+        sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+        className="object-cover"
+        loading="lazy"
+        placeholder="blur"
+        blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAIAAoDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAhEAACAQMDBQAAAAAAAAAAAAABAgMABAUGIWGRkqGx0f/EABUBAQEAAAAAAAAAAAAAAAAAAAMF/8QAGhEAAgIDAAAAAAAAAAAAAAAAAAECEgMRkf/aAAwDAQACEQADAD8AltJagyeH0AthI5xdrLcNM91BF5pX2HaH9bcfaSXWGaRmknyJckliyjqTzSlT54b6bk+h0R//2Q=="
+      />
+      
+      {/* Overlay */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+        {/* Top actions */}
+        <div className="absolute top-3 right-3" onClick={e => e.stopPropagation()}>
+          <LikeButton
+            isLiked={isLiked}
+            count={avatar.likes_count}
+            onToggle={onLike}
+            size="sm"
           />
         </div>
 
-        {/* Details */}
-        <div className="w-full md:w-80 p-6 flex flex-col">
-          {/* Creator */}
+        {/* Bottom info */}
+        <div className="absolute bottom-0 inset-x-0 p-4">
           <a
             href={`/profile/${avatar.creator?.username}`}
-            className="flex items-center gap-3 mb-6 hover:opacity-80 transition-opacity"
+            onClick={e => e.stopPropagation()}
+            className="flex items-center gap-2 hover:opacity-80 transition-opacity"
           >
             <UserAvatar
               src={avatar.creator?.avatar_url}
               username={avatar.creator?.username}
-              size="md"
+              size="sm"
             />
-            <div>
-              <p className="font-medium text-white">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-white truncate">
                 {avatar.creator?.display_name || avatar.creator?.username}
               </p>
-              <p className="text-sm text-slate-400">@{avatar.creator?.username}</p>
+              <p className="text-xs text-slate-400">@{avatar.creator?.username}</p>
             </div>
           </a>
-
-          {/* Prompt */}
-          <div className="flex-1 mb-6">
-            <h4 className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-2">
-              Prompt
-            </h4>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              {avatar.prompt}
-            </p>
-          </div>
-
-          {/* Actions */}
-          <div className="flex items-center gap-3 pt-4 border-t border-white/10">
-            <LikeButton
-              isLiked={isLiked}
-              count={avatar.likes_count}
-              onToggle={onLikeToggle}
-              size="lg"
-            />
-            
-            <button className="flex-1 py-2.5 bg-surface-100 border border-white/10 rounded-xl text-sm font-medium text-slate-300 hover:bg-surface-200 transition-colors">
-              Share
-            </button>
-          </div>
         </div>
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   );
-}
+}, (prevProps, nextProps) => {
+  return (
+    prevProps.avatar.id === nextProps.avatar.id &&
+    prevProps.isLiked === nextProps.isLiked &&
+    prevProps.avatar.image_url === nextProps.avatar.image_url
+  );
+});
+
+AvatarCard.displayName = 'AvatarCard';
 

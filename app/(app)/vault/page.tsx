@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
@@ -10,7 +11,6 @@ import { useToast } from '@/lib/stores/ui-store';
 import { useAvatars, useCollections, useBulkOperations, useSelection, useVaultFilters } from '@/hooks';
 import {
   EmptyState,
-  CollectionFormModal,
   VaultToolbar,
   BulkActionsBar,
   AvatarGrid,
@@ -19,6 +19,15 @@ import {
 } from '@/components/vault';
 import { executeBulkOperation } from '@/lib/vault/operations';
 import type { DBAvatar } from '@/types/database';
+
+// Dynamically import heavy modal components for better code splitting
+const CollectionFormModal = dynamic(
+  () => import('@/components/vault').then(mod => mod.CollectionFormModal),
+  { 
+    loading: () => null, // No loading state needed for modals
+    ssr: false, // Modals don't need SSR
+  }
+);
 
 export default function VaultPage() {
   const router = useRouter();
@@ -73,7 +82,7 @@ export default function VaultPage() {
     }
   }, [filters.viewMode, filters.searchQuery, filters.privacyFilter, filters.collectionSort, updateCollectionOptions]);
 
-  // Load avatars for collections to generate thumbnails
+  // Load avatars for collections to generate thumbnails (parallel loading for better performance)
   useEffect(() => {
     const loadCollectionAvatars = async () => {
       if (!collections.length || filters.viewMode !== 'collections') {
@@ -81,21 +90,31 @@ export default function VaultPage() {
         return;
       }
 
-      const avatarsMap: Record<string, DBAvatar[]> = {};
-      for (const collection of collections) {
+      // Load all collections in parallel for better performance
+      const avatarPromises = collections.map(async (collection) => {
         try {
           const collectionData = await collectionStorageService.getCollectionWithAvatars(collection.id);
           if (collectionData) {
-            avatarsMap[collection.id] = collectionData.avatars;
-            // Update thumbnail if collection doesn't have one
+            // Update thumbnail if collection doesn't have one (non-blocking)
             if (!collection.cover_url && collectionData.avatars.length > 0) {
-              await collectionStorageService.updateCollectionThumbnail(collection.id);
+              collectionStorageService.updateCollectionThumbnail(collection.id).catch(err => 
+                console.error(`Failed to update thumbnail for collection ${collection.id}:`, err)
+              );
             }
+            return { collectionId: collection.id, avatars: collectionData.avatars };
           }
+          return { collectionId: collection.id, avatars: [] };
         } catch (error) {
           console.error(`Failed to load avatars for collection ${collection.id}:`, error);
+          return { collectionId: collection.id, avatars: [] };
         }
-      }
+      });
+
+      const results = await Promise.all(avatarPromises);
+      const avatarsMap: Record<string, DBAvatar[]> = {};
+      results.forEach(({ collectionId, avatars }) => {
+        avatarsMap[collectionId] = avatars;
+      });
       setCollectionAvatarsMap(avatarsMap);
     };
 
