@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { Avatar } from '@/types/avatar';
 import { Button } from '@/components/ui/Button';
 import { AvatarDetailsModal } from '@/components/avatar/AvatarDetailsModal';
@@ -63,8 +63,8 @@ export const CollectionStep: React.FC<CollectionStepProps> = ({
     return avatars.filter(a => selectedIds.includes(a.id));
   }, [avatars, selectedIds]);
 
-  // Handlers
-  const handleToggleSelect = (id: string) => {
+  // Memoized handlers to prevent unnecessary re-renders
+  const handleToggleSelect = useCallback((id: string) => {
     if (isMultiSelectMode) {
       setSelectedIds(prev => {
         if (prev.includes(id)) {
@@ -80,18 +80,18 @@ export const CollectionStep: React.FC<CollectionStepProps> = ({
       // Single select mode: simply notify parent
       onSelect(id);
     }
-  };
+  }, [isMultiSelectMode, onSelect]);
 
-  const handleModeToggle = () => {
+  const handleModeToggle = useCallback(() => {
     const newMode = !isMultiSelectMode;
     setIsMultiSelectMode(newMode);
     // If turning on, keep current selection. If turning off, keep only the first selection
     if (!newMode && selectedIds.length > 0) {
       onSelect(selectedIds[0]);
     }
-  };
+  }, [isMultiSelectMode, selectedIds, onSelect]);
 
-  const handleBatchDownload = (targets: Avatar[]) => {
+  const handleBatchDownload = useCallback((targets: Avatar[]) => {
     // Simple staggered download loop
     targets.forEach((avatar, index) => {
       setTimeout(() => {
@@ -103,9 +103,9 @@ export const CollectionStep: React.FC<CollectionStepProps> = ({
         document.body.removeChild(link);
       }, index * 500); // 500ms delay to prevent browser throttling
     });
-  };
+  }, []);
 
-  const handleBatchDelete = (ids: string[]) => {
+  const handleBatchDelete = useCallback((ids: string[]) => {
     // If we are deleting everything, use the optimized deleteAll
     if (ids.length === avatars.length) {
       onDeleteAll();
@@ -119,11 +119,11 @@ export const CollectionStep: React.FC<CollectionStepProps> = ({
     }
     setSelectedIds([]);
     onSelect(''); // Clear parent selection
-  };
+  }, [avatars.length, onDeleteAll, onDeleteAvatar, onSelect]);
 
   const activeAvatarForModal = selectedAvatars.length === 1 ? selectedAvatars[0] : null;
 
-  const handleImport = async (avatarIds: string[]) => {
+  const handleImport = useCallback(async (avatarIds: string[]) => {
     try {
       if (avatarIds.length === 0) {
         // Empty array means import all
@@ -136,7 +136,7 @@ export const CollectionStep: React.FC<CollectionStepProps> = ({
     } catch (error) {
       console.error('Import failed:', error);
     }
-  };
+  }, [onImportAll, onImportAvatars]);
 
   return (
     <div className="flex flex-col-reverse lg:flex-row gap-8 items-start animate-fade-in pb-12 w-full">

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense, startTransition } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useToast } from '@/lib/stores/ui-store';
 import { collectionStorageService } from '@/lib/supabase/storage';
@@ -18,14 +19,27 @@ import {
 } from '@/hooks';
 import {
   EmptyState,
-  CollectionFormModal,
   Pagination,
   CollectionHeader,
   CollectionToolbar,
-  CoverSelectionModal,
-  DeleteCollectionModal,
 } from '@/components/vault';
 import { DEFAULT_PAGE_SIZE } from '@/lib/vault/constants';
+
+// Lazy load heavy modal components for better code splitting
+const CollectionFormModal = dynamic(
+  () => import('@/components/vault').then(mod => mod.CollectionFormModal),
+  { loading: () => null, ssr: false }
+);
+
+const CoverSelectionModal = dynamic(
+  () => import('@/components/vault').then(mod => mod.CoverSelectionModal),
+  { loading: () => null, ssr: false }
+);
+
+const DeleteCollectionModal = dynamic(
+  () => import('@/components/vault').then(mod => mod.DeleteCollectionModal),
+  { loading: () => null, ssr: false }
+);
 
 /**
  * Collection Detail Page
@@ -87,10 +101,13 @@ export default function CollectionDetailPage() {
   });
 
   // Update avatar options when debounced search or filters change
+  // Use startTransition for non-urgent filter updates to keep UI responsive
   useEffect(() => {
-    updateAvatarOptions({
-      ...filters.queryOptions,
-      search: debouncedSearch || undefined,
+    startTransition(() => {
+      updateAvatarOptions({
+        ...filters.queryOptions,
+        search: debouncedSearch || undefined,
+      });
     });
   }, [debouncedSearch, filters.queryOptions, updateAvatarOptions]);
 
@@ -251,13 +268,17 @@ export default function CollectionDetailPage() {
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {avatars.map((avatar, i) => {
                 const isDragging = dragAndDrop.draggedAvatarId === avatar.id;
+                const isSelected = selection.isSelected(avatar.id);
+                const showReorderButtons = filters.sortBy === 'order_index';
+                const canMoveUp = i > 0;
+                const canMoveDown = i < avatars.length - 1;
 
                 return (
                   <DraggableAvatar
                     key={avatar.id}
                     avatar={avatar}
                     index={i}
-                    isSelected={selection.isSelected(avatar.id)}
+                    isSelected={isSelected}
                     isMultiSelect={selection.isMultiSelect}
                     onToggleSelect={selection.toggleSelect}
                     onDragStart={dragAndDrop.handleDragStart}
@@ -266,10 +287,10 @@ export default function CollectionDetailPage() {
                     onDragEnd={dragAndDrop.handleDragEnd}
                     isDragging={isDragging}
                     dragOverIndex={dragAndDrop.dragOverIndex}
-                    showReorderButtons={filters.sortBy === 'order_index'}
+                    showReorderButtons={showReorderButtons}
                     onReorder={handleReorder}
-                    canMoveUp={i > 0}
-                    canMoveDown={i < avatars.length - 1}
+                    canMoveUp={canMoveUp}
+                    canMoveDown={canMoveDown}
                   />
                 );
               })}

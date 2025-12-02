@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, startTransition } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -71,16 +71,19 @@ export default function VaultPage() {
   });
 
   // Update collection options when filters change
+  // Use startTransition for non-urgent filter updates to keep UI responsive
   useEffect(() => {
     if (filters.viewMode === 'collections') {
-      updateCollectionOptions({
-        search: filters.searchQuery || undefined,
-        filter: filters.privacyFilter === 'all' ? undefined : { isPublic: filters.privacyFilter === 'public' },
-        sortBy: filters.collectionSort.sortBy,
-        sortOrder: filters.collectionSort.sortOrder,
+      startTransition(() => {
+        updateCollectionOptions({
+          search: filters.searchQuery || undefined,
+          filter: filters.privacyFilter === 'all' ? undefined : { isPublic: filters.privacyFilter === 'public' },
+          sortBy: filters.collectionSort.sortBy,
+          sortOrder: filters.collectionSort.sortOrder,
+        });
       });
     }
-  }, [filters.viewMode, filters.searchQuery, filters.privacyFilter, filters.collectionSort, updateCollectionOptions]);
+  }, [filters.viewMode, filters.searchQuery, filters.privacyFilter, filters.collectionSort.sortBy, filters.collectionSort.sortOrder, updateCollectionOptions]);
 
   // Load avatars for collections to generate thumbnails (parallel loading for better performance)
   useEffect(() => {
