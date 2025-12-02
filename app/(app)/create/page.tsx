@@ -13,6 +13,7 @@ import { avatarStorageService } from '@/lib/supabase/storage';
 import { usageService } from '@/lib/supabase/usage';
 import { apiClient } from '@/lib/client/api';
 import { track } from '@/lib/analytics';
+import { deduplicateRequest } from '@/lib/shared/request-deduplication';
 
 export default function CreatePage() {
   const router = useRouter();
@@ -33,24 +34,8 @@ export default function CreatePage() {
     canGenerate: boolean;
   } | null>(null);
 
-  // Load usage stats - only reload when profile ID or subscription tier changes
-  useEffect(() => {
-    const loadUsage = async () => {
-      if (!profile?.id || !subscription?.tier) return;
-      
-      const result = await usageService.canGenerate(profile.id, subscription.tier);
-      setUsageStats({
-        used: result.used,
-        limit: result.limit,
-        remaining: result.remaining,
-        canGenerate: result.allowed,
-      });
-    };
-
-    loadUsage();
-  }, [profile?.id, subscription?.tier]); // Only depend on IDs/tier, not entire objects
-
-  const handleGenerate = async () => {
+  // Memoize handlers to prevent unnecessary re-renders
+  const handleGenerate = useCallback(async () => {
     if (!profile || !prompt.trim() || isGenerating) return;
 
     // If can't generate, show upgrade modal instead of error
@@ -108,9 +93,9 @@ export default function CreatePage() {
     } finally {
       setIsGenerating(false);
     }
-  };
+  }, [profile, prompt, isGenerating, usageStats, subscription?.tier, router]);
 
-  const handleTransform = async (imageData: string, stylePrompt: string) => {
+  const handleTransform = useCallback(async (imageData: string, stylePrompt: string) => {
     if (!profile || isTransforming) return;
 
     // If can't generate, show upgrade modal instead of error
@@ -169,7 +154,30 @@ export default function CreatePage() {
     } finally {
       setIsTransforming(false);
     }
-  };
+  }, [profile, isTransforming, usageStats, subscription?.tier, router]);
+
+  // Load usage stats - only reload when profile ID or subscription tier changes
+  // Use request deduplication to prevent duplicate requests
+  useEffect(() => {
+    const loadUsage = async () => {
+      if (!profile?.id || !subscription?.tier) return;
+      
+      const result = await deduplicateRequest(
+        `usage-stats-${profile.id}-${subscription.tier}`,
+        () => usageService.canGenerate(profile.id, subscription.tier)
+      );
+      
+      setUsageStats({
+        used: result.used,
+        limit: result.limit,
+        remaining: result.remaining,
+        canGenerate: result.allowed,
+      });
+    };
+
+    loadUsage();
+  }, [profile?.id, subscription?.tier]); // Only depend on IDs/tier, not entire objects
+
 
   return (
     <div className="max-w-4xl mx-auto px-6 py-8">

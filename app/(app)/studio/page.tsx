@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAvatarStudio } from '@/hooks/use-avatar-studio';
 import { StudioStepper, IdeationStep, CollectionStep, EditorStep } from '@/components/studio';
@@ -17,14 +17,16 @@ export default function StudioPage() {
   const hasInitializedRef = useRef(false);
 
   // Initialize session and handle URL params
+  // Use avatar IDs array for comparison instead of full state object
+  const avatarIds = useMemo(() => state.avatars.map(a => a.id), [state.avatars]);
+  const avatarIdFromUrl = searchParams.get('id');
+  
   useEffect(() => {
     if (hasInitializedRef.current) return;
     hasInitializedRef.current = true;
 
     const initializeSession = async () => {
       // Check for avatar ID from URL (vault navigation)
-      const avatarIdFromUrl = searchParams.get('id');
-      
       // Check for avatar ID from sessionStorage (legacy dashboard navigation)
       const storedAvatarId = typeof window !== 'undefined' 
         ? sessionStorage.getItem('studioSelectedAvatarId')
@@ -33,8 +35,8 @@ export default function StudioPage() {
       const targetAvatarId = avatarIdFromUrl || storedAvatarId;
 
       if (targetAvatarId) {
-        // Check if avatar exists in local state
-        const avatarExists = state.avatars.some(a => a.id === targetAvatarId);
+        // Check if avatar exists in local state using memoized IDs
+        const avatarExists = avatarIds.includes(targetAvatarId);
         
         if (avatarExists) {
           // Avatar already in studio, select it
@@ -64,7 +66,7 @@ export default function StudioPage() {
         if (savedSession) {
           setCurrentStep(savedSession.currentStep);
           if (savedSession.selectedAvatarId) {
-            const avatarExists = state.avatars.some(a => a.id === savedSession.selectedAvatarId);
+            const avatarExists = avatarIds.includes(savedSession.selectedAvatarId);
             if (avatarExists) {
               actions.selectAvatar(savedSession.selectedAvatarId);
             }
@@ -74,7 +76,9 @@ export default function StudioPage() {
     };
 
     initializeSession();
-  }, [searchParams, state.avatars, actions]);
+    // Only depend on avatarIds (memoized) and avatarIdFromUrl, not full state/actions objects
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [avatarIdFromUrl, avatarIds]);
 
   // Persist session state
   useEffect(() => {

@@ -140,28 +140,38 @@ export const AvatarGrid: React.FC<AvatarGridProps> = React.memo(({
 
   const isSelected = useCallback((id: string) => selectedSet.has(id), [selectedSet]);
 
-  const handleClick = useCallback((avatar: DBAvatar) => {
-    if (isMultiSelect && onToggleSelect) {
-      onToggleSelect(avatar.id);
-    } else {
-      onAvatarClick?.(avatar);
-    }
-  }, [isMultiSelect, onToggleSelect, onAvatarClick]);
+  // Memoize click handlers per avatar to prevent re-renders
+  const clickHandlers = useMemo(() => {
+    const handlers = new Map<string, () => void>();
+    avatars.forEach((avatar) => {
+      handlers.set(avatar.id, () => {
+        if (isMultiSelect && onToggleSelect) {
+          onToggleSelect(avatar.id);
+        } else {
+          onAvatarClick?.(avatar);
+        }
+      });
+    });
+    return handlers;
+  }, [avatars, isMultiSelect, onToggleSelect, onAvatarClick]);
 
   return (
     <div className={`grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 ${className}`}>
-      {avatars.map((avatar, i) => (
-        <AvatarCard
-          key={avatar.id}
-          avatar={avatar}
-          index={i}
-          isSelected={isSelected(avatar.id)}
-          isMultiSelect={isMultiSelect}
-          showPrivacyBadge={showPrivacyBadge}
-          showLikesCount={showLikesCount}
-          onClick={() => handleClick(avatar)}
-        />
-      ))}
+      {avatars.map((avatar, i) => {
+        const clickHandler = clickHandlers.get(avatar.id);
+        return (
+          <AvatarCard
+            key={avatar.id}
+            avatar={avatar}
+            index={i}
+            isSelected={isSelected(avatar.id)}
+            isMultiSelect={isMultiSelect}
+            showPrivacyBadge={showPrivacyBadge}
+            showLikesCount={showLikesCount}
+            onClick={clickHandler || (() => {})}
+          />
+        );
+      })}
     </div>
   );
 }, (prevProps, nextProps) => {

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { collectionStorageService } from '@/lib/supabase/storage';
 import { useToast } from '@/lib/stores/ui-store';
-import { deduplicateRequest, createRequestKey } from '@/lib/shared/request-deduplication';
+import { deduplicateRequest } from '@/lib/shared/request-deduplication';
 import type { Collection, CollectionQueryOptions } from '@/types/database';
 
 interface UseCollectionsOptions {
@@ -72,13 +72,7 @@ export function useCollections({
       const filterOptions = options.filter || undefined;
       
       // Use request deduplication to prevent duplicate requests
-      const requestKey = createRequestKey('collections', {
-        userId,
-        search: options.search,
-        filter: filterOptions,
-        sortBy: options.sortBy || 'order_index',
-        sortOrder: options.sortOrder || 'asc',
-      });
+      const requestKey = `collections-${userId}-${options.search || ''}-${JSON.stringify(filterOptions)}-${options.sortBy || 'order_index'}-${options.sortOrder || 'asc'}`;
       
       const data = await deduplicateRequest(requestKey, () =>
         collectionStorageService.getUserCollections(userId, {
