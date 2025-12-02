@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, startTransition } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, startTransition, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -8,7 +8,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { collectionStorageService, avatarStorageService } from '@/lib/supabase/storage';
 import { useToast } from '@/lib/stores/ui-store';
-import { useAvatars, useCollections, useBulkOperations, useSelection, useVaultFilters } from '@/hooks';
+import { useAvatars, useCollections, useBulkOperations, useSelection, useVaultFilters, useDebounce } from '@/hooks';
 import {
   EmptyState,
   VaultToolbar,
@@ -39,6 +39,12 @@ export default function VaultPage() {
   const selection = useSelection();
   const filters = useVaultFilters('grid');
 
+  // Debounce search query for collections view to reduce API calls
+  const debouncedSearchQuery = useDebounce(
+    filters.viewMode === 'collections' ? filters.searchQuery : '',
+    300
+  );
+
   // Collection avatars map for thumbnails
   const [collectionAvatarsMap, setCollectionAvatarsMap] = useState<Record<string, DBAvatar[]>>({});
   const [showCreateCollectionModal, setShowCreateCollectionModal] = useState(false);
@@ -60,7 +66,7 @@ export default function VaultPage() {
     },
   });
 
-  // Avatars hook
+  // Avatars hook - filter at database level for better performance
   const {
     avatars,
     isLoading: avatarsLoading,
@@ -68,22 +74,25 @@ export default function VaultPage() {
   } = useAvatars({
     userId: profile?.id,
     enabled: filters.viewMode === 'grid' && !!profile,
+    // Filter at database level instead of client-side (more efficient)
+    isPublic: filters.privacyFilter === 'all' ? undefined : filters.privacyFilter === 'public',
   });
 
   // Update collection options when filters change
   // Use startTransition for non-urgent filter updates to keep UI responsive
+  // Use debounced search query to reduce API calls
   useEffect(() => {
     if (filters.viewMode === 'collections') {
       startTransition(() => {
         updateCollectionOptions({
-          search: filters.searchQuery || undefined,
+          search: debouncedSearchQuery || undefined,
           filter: filters.privacyFilter === 'all' ? undefined : { isPublic: filters.privacyFilter === 'public' },
           sortBy: filters.collectionSort.sortBy,
           sortOrder: filters.collectionSort.sortOrder,
         });
       });
     }
-  }, [filters.viewMode, filters.searchQuery, filters.privacyFilter, filters.collectionSort.sortBy, filters.collectionSort.sortOrder, updateCollectionOptions]);
+  }, [filters.viewMode, debouncedSearchQuery, filters.privacyFilter, filters.collectionSort.sortBy, filters.collectionSort.sortOrder, updateCollectionOptions]);
 
   // Load avatars for collections to generate thumbnails (parallel loading for better performance)
   useEffect(() => {
@@ -93,10 +102,11 @@ export default function VaultPage() {
         return;
       }
 
-      // Load all collections in parallel for better performance
+      // Load only first 4 avatars per collection for thumbnails (optimized to prevent N+1)
       const avatarPromises = collections.map(async (collection) => {
         try {
-          const collectionData = await collectionStorageService.getCollectionWithAvatars(collection.id);
+          // Only fetch first 4 avatars for thumbnail display - much more efficient
+          const collectionData = await collectionStorageService.getCollectionThumbnailAvatars(collection.id, 4);
           if (collectionData) {
             // Update thumbnail if collection doesn't have one (non-blocking)
             if (!collection.cover_url && collectionData.avatars.length > 0) {
@@ -124,11 +134,8 @@ export default function VaultPage() {
     loadCollectionAvatars();
   }, [collections, filters.viewMode]);
 
-  // Filter avatars by privacy
-  const filteredAvatars = useMemo(() => {
-    if (filters.privacyFilter === 'all') return avatars;
-    return avatars.filter(a => filters.privacyFilter === 'public' ? a.is_public : !a.is_public);
-  }, [avatars, filters.privacyFilter]);
+  // Avatars are already filtered at database level, no need for client-side filtering
+  const filteredAvatars = avatars;
 
   // Selected avatars
   const selectedAvatars = useMemo(() =>
@@ -147,13 +154,10 @@ export default function VaultPage() {
     bulkOps.startOperation('delete', selection.selectedIds.length);
 
     try {
-      await executeBulkOperation(
-        selection.selectedIds,
-        async (id) => {
-          await avatarStorageService.deleteAvatar(id);
-        },
-        (progress) => bulkOps.updateProgress(progress.current)
-      );
+      // Use optimized batch deletion instead of sequential deletes
+      // This is much more efficient for bulk operations
+      await avatarStorageService.deleteAvatars(selection.selectedIds);
+      bulkOps.updateProgress(selection.selectedIds.length);
 
       selection.clearSelection();
       selection.setIsMultiSelect(false);
@@ -235,107 +239,117 @@ export default function VaultPage() {
       <VaultHeader avatarCount={avatars.length} />
 
       {/* Toolbar */}
-      <VaultToolbar
-        viewMode={filters.viewMode}
-        onViewModeChange={filters.setViewMode}
-        searchQuery={filters.viewMode === 'collections' ? filters.searchQuery : undefined}
-        onSearchChange={filters.setSearchQuery}
-        searchPlaceholder="Search collections..."
-        privacyFilter={filters.viewMode === 'grid' ? filters.privacyFilter : undefined}
-        onPrivacyFilterChange={filters.setPrivacyFilter}
-        collectionSort={filters.collectionSort}
-        onCollectionSortChange={filters.setCollectionSort}
-        showCollectionFilters={filters.viewMode === 'collections'}
-        isMultiSelect={selection.isMultiSelect}
-        onToggleMultiSelect={selection.toggleMultiSelect}
-        onCreateCollection={() => setShowCreateCollectionModal(true)}
-        onCreateNew={() => router.push('/create')}
-        bulkActions={
-          selection.selectedCount > 0 && (
-            <BulkActionsBar
-              selectedCount={selection.selectedCount}
-              bulkState={bulkOps.state}
-              collections={collections}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-              onSaveToCollection={handleSaveToCollection}
-              onCreateCollection={() => {
-                setShowCreateCollectionModal(true);
-              }}
-            />
-          )
-        }
-      />
+      <Suspense fallback={<div className="h-20 bg-surface-100 rounded-xl animate-pulse mb-6" />}>
+        <VaultToolbar
+          viewMode={filters.viewMode}
+          onViewModeChange={filters.setViewMode}
+          searchQuery={filters.viewMode === 'collections' ? filters.searchQuery : undefined}
+          onSearchChange={filters.setSearchQuery}
+          searchPlaceholder="Search collections..."
+          privacyFilter={filters.viewMode === 'grid' ? filters.privacyFilter : undefined}
+          onPrivacyFilterChange={filters.setPrivacyFilter}
+          collectionSort={filters.collectionSort}
+          onCollectionSortChange={filters.setCollectionSort}
+          showCollectionFilters={filters.viewMode === 'collections'}
+          isMultiSelect={selection.isMultiSelect}
+          onToggleMultiSelect={selection.toggleMultiSelect}
+          onCreateCollection={() => setShowCreateCollectionModal(true)}
+          onCreateNew={() => router.push('/create')}
+          bulkActions={
+            selection.selectedCount > 0 && (
+              <BulkActionsBar
+                selectedCount={selection.selectedCount}
+                bulkState={bulkOps.state}
+                collections={collections}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+                onSaveToCollection={handleSaveToCollection}
+                onCreateCollection={() => {
+                  setShowCreateCollectionModal(true);
+                }}
+              />
+            )
+          }
+        />
+      </Suspense>
 
       {/* Content */}
-      {filters.viewMode === 'collections' ? (
-        collectionsLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="bg-surface-50 border border-white/[0.06] rounded-2xl p-4">
-                <div className="aspect-video bg-surface-100 rounded-lg skeleton mb-4" />
-                <div className="h-4 bg-surface-100 rounded skeleton mb-2" />
-                <div className="h-3 bg-surface-100 rounded skeleton w-2/3" />
-              </div>
-            ))}
-          </div>
-        ) : collections.length === 0 ? (
-          <EmptyState
-            icon={<span className="text-4xl">🗂️</span>}
-            title="No collections yet"
-            description="Create your first collection to organize avatars into curated sets."
-            action={{
-              label: 'Create Collection',
-              onClick: () => setShowCreateCollectionModal(true),
-            }}
-            secondaryAction={{
-              label: 'Browse Grid View',
-              onClick: () => filters.setViewMode('grid'),
-            }}
-          />
+      <Suspense fallback={
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          {[...Array(10)].map((_, i) => (
+            <div key={i} className="aspect-square skeleton rounded-xl" />
+          ))}
+        </div>
+      }>
+        {filters.viewMode === 'collections' ? (
+          collectionsLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[...Array(6)].map((_, i) => (
+                <div key={i} className="bg-surface-50 border border-white/[0.06] rounded-2xl p-4">
+                  <div className="aspect-video bg-surface-100 rounded-lg skeleton mb-4" />
+                  <div className="h-4 bg-surface-100 rounded skeleton mb-2" />
+                  <div className="h-3 bg-surface-100 rounded skeleton w-2/3" />
+                </div>
+              ))}
+            </div>
+          ) : collections.length === 0 ? (
+            <EmptyState
+              icon={<span className="text-4xl">🗂️</span>}
+              title="No collections yet"
+              description="Create your first collection to organize avatars into curated sets."
+              action={{
+                label: 'Create Collection',
+                onClick: () => setShowCreateCollectionModal(true),
+              }}
+              secondaryAction={{
+                label: 'Browse Grid View',
+                onClick: () => filters.setViewMode('grid'),
+              }}
+            />
+          ) : (
+            <CollectionGrid
+              collections={collections}
+              collectionAvatarsMap={collectionAvatarsMap}
+              onRefetch={refetchCollections}
+              onCreateNew={() => setShowCreateCollectionModal(true)}
+            />
+          )
         ) : (
-          <CollectionGrid
-            collections={collections}
-            collectionAvatarsMap={collectionAvatarsMap}
-            onRefetch={refetchCollections}
-            onCreateNew={() => setShowCreateCollectionModal(true)}
-          />
-        )
-      ) : (
-        avatarsLoading ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-            {[...Array(10)].map((_, i) => (
-              <div key={i} className="aspect-square skeleton rounded-xl" />
-            ))}
-          </div>
-        ) : filteredAvatars.length === 0 ? (
-          <EmptyState
-            icon={<span className="text-4xl grayscale opacity-50">🖼️</span>}
-            title={filters.privacyFilter === 'all' ? 'Your vault is empty' : `No ${filters.privacyFilter} avatars`}
-            description={
-              filters.privacyFilter === 'all'
-                ? 'Create your first avatar to get started!'
-                : `You don't have any ${filters.privacyFilter} avatars yet`
-            }
-            action={
-              filters.privacyFilter === 'all'
-                ? {
-                    label: 'Create Avatar',
-                    onClick: () => router.push('/create'),
-                  }
-                : undefined
-            }
-          />
-        ) : (
-          <AvatarGrid
-            avatars={filteredAvatars}
-            selectedIds={selection.selectedIds}
-            isMultiSelect={selection.isMultiSelect}
-            onAvatarClick={(avatar) => router.push(`/studio?id=${avatar.id}`)}
-            onToggleSelect={selection.toggleSelect}
-          />
-        )
-      )}
+          avatarsLoading ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+              {[...Array(10)].map((_, i) => (
+                <div key={i} className="aspect-square skeleton rounded-xl" />
+              ))}
+            </div>
+          ) : filteredAvatars.length === 0 ? (
+            <EmptyState
+              icon={<span className="text-4xl grayscale opacity-50">🖼️</span>}
+              title={filters.privacyFilter === 'all' ? 'Your vault is empty' : `No ${filters.privacyFilter} avatars`}
+              description={
+                filters.privacyFilter === 'all'
+                  ? 'Create your first avatar to get started!'
+                  : `You don't have any ${filters.privacyFilter} avatars yet`
+              }
+              action={
+                filters.privacyFilter === 'all'
+                  ? {
+                      label: 'Create Avatar',
+                      onClick: () => router.push('/create'),
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <AvatarGrid
+              avatars={filteredAvatars}
+              selectedIds={selection.selectedIds}
+              isMultiSelect={selection.isMultiSelect}
+              onAvatarClick={(avatar) => router.push(`/studio?id=${avatar.id}`)}
+              onToggleSelect={selection.toggleSelect}
+            />
+          )
+        )}
+      </Suspense>
 
       {/* Selected preview panel */}
       {selection.selectedCount === 1 && selectedAvatars[0] && (

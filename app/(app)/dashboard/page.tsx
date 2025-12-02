@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { UsageBar } from '@/components/ui/UsageBar';
@@ -35,8 +36,8 @@ export default function DashboardPage() {
         
         const [userAvatarsResult, trendingResult, statsResult] = await Promise.allSettled([
           deduplicateRequest(
-            `user-avatars-${userId}`,
-            () => avatarStorageService.getUserAvatars(userId)
+            `user-avatars-${userId}-6`,
+            () => avatarStorageService.getUserAvatars(userId, { limit: 6 })
           ),
           deduplicateRequest(
             'trending-avatars',
@@ -527,14 +528,21 @@ export default function DashboardPage() {
             </div>
           ) : recentAvatars.length > 0 ? (
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-4">
-              {recentAvatars.map((avatar, index) => (
-                <motion.div
-                  key={avatar.id}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.4 + index * 0.05 }}
-                >
-                  <Link
+              {recentAvatars.map((avatar, index) => {
+                // Memoize date formatting to avoid recalculation on every render
+                const formattedDate = useMemo(
+                  () => new Date(avatar.created_at || Date.now()).toLocaleDateString(),
+                  [avatar.created_at]
+                );
+
+                return (
+                  <motion.div
+                    key={avatar.id}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.4 + index * 0.05 }}
+                  >
+                    <Link
                     href={`/studio`}
                     onClick={() => {
                       // Store the avatar ID to select it when studio loads
@@ -542,10 +550,15 @@ export default function DashboardPage() {
                     }}
                     className="avatar-card group relative overflow-hidden"
                   >
-                    <img
+                    <Image
                       src={avatar.image_url}
                       alt={avatar.prompt}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                      fill
+                      sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-110"
+                      loading="lazy"
+                      placeholder="blur"
+                      blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAIAAoDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAhEAACAQMDBQAAAAAAAAAAAAABAgMABAUGIWGRkqGx0f/EABUBAQEAAAAAAAAAAAAAAAAAAAMF/8QAGhEAAgIDAAAAAAAAAAAAAAAAAAECEgMRkf/aAAwDAQACEQADAD8AltJagyeH0AthI5xdrLcNM91BF5pX2HaH9bcfaSXWGaRmknyJckliyjqTzSlT54b6bk+h0R//2Q=="
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                     <div className="absolute inset-0 border-2 border-accent/0 group-hover:border-accent/50 transition-all duration-300 rounded-xl" />
@@ -555,7 +568,7 @@ export default function DashboardPage() {
                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
-                        {new Date(avatar.created_at || Date.now()).toLocaleDateString()}
+                        {formattedDate}
                       </div>
                     </div>
                     <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
@@ -567,7 +580,8 @@ export default function DashboardPage() {
                     </div>
                   </Link>
                 </motion.div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="text-center py-16 glass rounded-2xl border border-dashed border-white/[0.06]">
@@ -651,10 +665,15 @@ export default function DashboardPage() {
                     href={`/explore?avatar=${avatar.id}`}
                     className="avatar-card group relative overflow-hidden"
                   >
-                    <img
+                    <Image
                       src={avatar.image_url}
                       alt={avatar.prompt}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                      fill
+                      sizes="(max-width: 768px) 50vw, (max-width: 1024px) 50vw, 50vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-110"
+                      loading="lazy"
+                      placeholder="blur"
+                      blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAIAAoDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAhEAACAQMDBQAAAAAAAAAAAAABAgMABAUGIWGRkqGx0f/EABUBAQEAAAAAAAAAAAAAAAAAAAMF/8QAGhEAAgIDAAAAAAAAAAAAAAAAAAECEgMRkf/aAAwDAQACEQADAD8AltJagyeH0AthI5xdrLcNM91BF5pX2HaH9bcfaSXWGaRmknyJckliyjqTzSlT54b6bk+h0R//2Q=="
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                     <div className="absolute inset-0 border-2 border-magenta/0 group-hover:border-magenta/50 transition-all duration-300 rounded-xl" />

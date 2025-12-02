@@ -234,15 +234,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       // Fetch profile and subscription in parallel for better performance
+      // Select only needed columns to reduce payload size and improve performance
       const fetchPromise = Promise.allSettled([
         supabase
           .from('profiles')
-          .select('*')
+          .select('id, email, username, display_name, avatar_url, bio, is_premium, tier, followers_count, following_count, total_likes, created_at, updated_at')
           .eq('id', userId)
           .single(),
         supabase
           .from('subscriptions')
-          .select('*')
+          .select('id, user_id, tier, status, stripe_customer_id, stripe_subscription_id, current_period_start, current_period_end, cancel_at_period_end, created_at, updated_at')
           .eq('user_id', userId)
           .single(),
       ]);

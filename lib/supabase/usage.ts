@@ -133,32 +133,42 @@ class UsageService {
 
   /**
    * Increment edit count
+   * Uses RPC function for atomic operation (consistent with incrementGenerationCount)
    */
   async incrementEditCount(userId: string): Promise<void> {
     const month = this.getCurrentMonth();
 
-    const { data: existing } = await this.supabase
-      .from('generation_usage')
-      .select('edit_count')
-      .eq('user_id', userId)
-      .eq('month', month)
-      .maybeSingle();
+    // Try to use RPC function first (atomic and more efficient)
+    const { error } = await this.supabase.rpc('increment_edit_count', {
+      p_user_id: userId,
+      p_month: month,
+    });
 
-    if (existing) {
-      await this.supabase
+    // Fallback if RPC doesn't exist (shouldn't happen in production)
+    if (error) {
+      const { data: existing } = await this.supabase
         .from('generation_usage')
-        .update({ edit_count: existing.edit_count + 1 })
+        .select('edit_count')
         .eq('user_id', userId)
-        .eq('month', month);
-    } else {
-      await this.supabase
-        .from('generation_usage')
-        .insert({
-          user_id: userId,
-          month,
-          generation_count: 0,
-          edit_count: 1,
-        });
+        .eq('month', month)
+        .maybeSingle();
+
+      if (existing) {
+        await this.supabase
+          .from('generation_usage')
+          .update({ edit_count: existing.edit_count + 1 })
+          .eq('user_id', userId)
+          .eq('month', month);
+      } else {
+        await this.supabase
+          .from('generation_usage')
+          .insert({
+            user_id: userId,
+            month,
+            generation_count: 0,
+            edit_count: 1,
+          });
+      }
     }
   }
 

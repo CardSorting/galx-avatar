@@ -206,14 +206,37 @@ class AvatarStorageService {
   }
 
   /**
-   * Get all avatars for a user
+   * Get avatars for a user with optional pagination and filtering
+   * @param limit - Maximum number of avatars to return (default: no limit)
+   * @param offset - Number of avatars to skip (default: 0)
+   * @param isPublic - Filter by public/private status (default: undefined = all)
    */
-  async getUserAvatars(userId: string): Promise<DBAvatar[]> {
-    const { data, error } = await this.supabase
+  async getUserAvatars(
+    userId: string, 
+    options?: { 
+      limit?: number; 
+      offset?: number;
+      isPublic?: boolean;
+    }
+  ): Promise<DBAvatar[]> {
+    const { limit, offset = 0, isPublic } = options || {};
+    
+    let query = this.supabase
       .from('avatars')
       .select('*')
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
+
+    // Apply privacy filter at database level (more efficient than client-side)
+    if (isPublic !== undefined) {
+      query = query.eq('is_public', isPublic);
+    }
+
+    if (limit !== undefined) {
+      query = query.range(offset, offset + limit - 1);
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       throw new Error(`Failed to fetch avatars: ${error.message}`);
@@ -233,10 +256,20 @@ class AvatarStorageService {
   } = {}): Promise<AvatarWithCreator[]> {
     const { limit = 20, offset = 0, orderBy = 'created_at', following } = options;
 
+    // Select only needed columns for better performance
+    // Excludes NFT fields and other rarely-used columns
     let query = this.supabase
       .from('avatars')
       .select(`
-        *,
+        id,
+        user_id,
+        image_url,
+        prompt,
+        is_public,
+        likes_count,
+        comments_count,
+        parent_id,
+        created_at,
         creator:profiles!user_id (
           id,
           username,
@@ -322,11 +355,20 @@ class AvatarStorageService {
 
   /**
    * Delete an avatar
+   * Optimized to fetch only image_url needed for storage cleanup
    */
   async deleteAvatar(avatarId: string): Promise<void> {
-    // First get the avatar to find the storage path
-    const avatar = await this.getAvatar(avatarId);
-    if (!avatar) return;
+    // Fetch only image_url needed for storage cleanup (more efficient than full avatar)
+    const { data: avatar, error: fetchError } = await this.supabase
+      .from('avatars')
+      .select('image_url')
+      .eq('id', avatarId)
+      .single();
+
+    if (fetchError || !avatar) {
+      // Avatar doesn't exist or already deleted
+      return;
+    }
 
     // Delete from database (cascade will handle likes, comments, etc.)
     const { error } = await this.supabase
@@ -338,25 +380,75 @@ class AvatarStorageService {
       throw new Error(`Failed to delete avatar: ${error.message}`);
     }
 
-    // Try to delete from storage (extract path from URL)
+    // Try to delete from storage (extract path from URL) - non-blocking
     try {
       const url = new URL(avatar.image_url);
       const pathMatch = url.pathname.match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)/);
       if (pathMatch) {
         const [, bucket, path] = pathMatch;
-        await this.supabase.storage.from(bucket).remove([path]);
+        // Don't await - storage cleanup is non-critical
+        this.supabase.storage.from(bucket).remove([path]).catch(e => {
+          console.warn('Failed to delete avatar from storage:', e);
+        });
       }
     } catch (e) {
-      console.error('Failed to delete avatar from storage:', e);
+      // Silently fail - storage cleanup is non-critical
+      console.warn('Failed to parse avatar URL for storage cleanup:', e);
     }
   }
 
   /**
-   * Delete multiple avatars
+   * Delete multiple avatars efficiently
+   * Batches database deletions and handles storage cleanup asynchronously
    */
   async deleteAvatars(avatarIds: string[]): Promise<void> {
-    for (const id of avatarIds) {
-      await this.deleteAvatar(id);
+    if (avatarIds.length === 0) return;
+
+    // Fetch image_urls for all avatars in one query (for storage cleanup)
+    const { data: avatars, error: fetchError } = await this.supabase
+      .from('avatars')
+      .select('id, image_url')
+      .in('id', avatarIds);
+
+    if (fetchError) {
+      throw new Error(`Failed to fetch avatars for deletion: ${fetchError.message}`);
+    }
+
+    const fetchedIds = avatars?.map(a => a.id) || [];
+    if (fetchedIds.length === 0) return;
+
+    // Batch delete from database (single query)
+    const { error } = await this.supabase
+      .from('avatars')
+      .delete()
+      .in('id', fetchedIds);
+
+    if (error) {
+      throw new Error(`Failed to delete avatars: ${error.message}`);
+    }
+
+    // Clean up storage files asynchronously (non-blocking)
+    if (avatars) {
+      const storageCleanups = avatars.map(avatar => {
+        try {
+          const url = new URL(avatar.image_url);
+          const pathMatch = url.pathname.match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)/);
+          if (pathMatch) {
+            const [, bucket, path] = pathMatch;
+            return this.supabase.storage.from(bucket).remove([path]).catch(e => {
+              console.warn(`Failed to delete avatar ${avatar.id} from storage:`, e);
+            });
+          }
+        } catch (e) {
+          console.warn(`Failed to parse URL for avatar ${avatar.id}:`, e);
+        }
+        return Promise.resolve();
+      });
+
+      // Don't await - storage cleanup is non-critical
+      Promise.all(storageCleanups).catch(e => {
+        console.warn('Some storage cleanups failed:', e);
+      });
     }
   }
 
@@ -376,10 +468,14 @@ class AvatarStorageService {
   }
 
   /**
-   * Get avatars liked by user
+   * Get avatars liked by user with optional pagination
+   * @param limit - Maximum number of avatars to return (default: no limit)
+   * @param offset - Number of avatars to skip (default: 0)
    */
-  async getLikedAvatars(userId: string): Promise<AvatarWithCreator[]> {
-    const { data, error } = await this.supabase
+  async getLikedAvatars(userId: string, options?: { limit?: number; offset?: number }): Promise<AvatarWithCreator[]> {
+    const { limit, offset = 0 } = options || {};
+    
+    let query = this.supabase
       .from('likes')
       .select(`
         avatar:avatars (
@@ -394,6 +490,12 @@ class AvatarStorageService {
       `)
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
+
+    if (limit !== undefined) {
+      query = query.range(offset, offset + limit - 1);
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       throw new Error(`Failed to fetch liked avatars: ${error.message}`);
@@ -699,13 +801,25 @@ class CollectionStorageService {
   /**
    * Get collection with avatars (all avatars, no pagination)
    * For paginated results, use getCollectionAvatars instead
+   * @param limit - Optional limit for avatars (useful for thumbnails)
    */
-  async getCollectionWithAvatars(collectionId: string): Promise<{ collection: Collection; avatars: DBAvatar[] } | null> {
+  async getCollectionWithAvatars(collectionId: string, options?: { limit?: number }): Promise<{ collection: Collection; avatars: DBAvatar[] } | null> {
     const collection = await this.getCollection(collectionId);
     if (!collection) return null;
 
-    const avatarsData = await this.getCollectionAvatars(collectionId);
+    const avatarsData = await this.getCollectionAvatars(collectionId, {
+      limit: options?.limit,
+      offset: 0,
+    });
     return { collection, avatars: avatarsData.avatars };
+  }
+
+  /**
+   * Get collection with only first N avatars (optimized for thumbnails)
+   * This is more efficient than getCollectionWithAvatars when you only need a few avatars
+   */
+  async getCollectionThumbnailAvatars(collectionId: string, limit: number = 4): Promise<{ collection: Collection; avatars: DBAvatar[] } | null> {
+    return this.getCollectionWithAvatars(collectionId, { limit });
   }
 
   /**
@@ -725,11 +839,20 @@ class CollectionStorageService {
     } = options;
 
     // Build main query with join - optimized single query
+    // Select only needed columns for better performance (covering index can be used)
     let query = this.supabase
       .from('collection_avatars')
       .select(`
         avatar:avatars!inner (
-          *
+          id,
+          user_id,
+          image_url,
+          prompt,
+          is_public,
+          likes_count,
+          comments_count,
+          parent_id,
+          created_at
         ),
         order_index,
         added_at
@@ -737,6 +860,8 @@ class CollectionStorageService {
       .eq('collection_id', collectionId);
 
     // Apply search filter
+    // Note: Using ilike with %pattern% can't use indexes efficiently
+    // For better performance with large datasets, consider using full-text search
     if (search && search.trim().length > 0) {
       query = query.ilike('avatar.prompt', `%${search}%`);
     }
@@ -982,7 +1107,8 @@ class CollectionStorageService {
    */
   async generateCollectionThumbnail(collectionId: string): Promise<string | null> {
     try {
-      const collectionData = await this.getCollectionWithAvatars(collectionId);
+      // Only fetch first 4 avatars needed for thumbnail - much more efficient
+      const collectionData = await this.getCollectionWithAvatars(collectionId, { limit: 4 });
       if (!collectionData || collectionData.avatars.length === 0) {
         return null;
       }
@@ -993,9 +1119,8 @@ class CollectionStorageService {
         throw new Error('Collection missing user_id');
       }
 
-      // Take first 4 avatars for thumbnail
+      // Use all fetched avatars (already limited to 4)
       const avatarUrls = collectionData.avatars
-        .slice(0, 4)
         .map(a => a.image_url)
         .filter(url => url && url.trim() !== ''); // Filter out empty URLs
 
@@ -1015,7 +1140,8 @@ class CollectionStorageService {
     } catch (error) {
       console.error('Failed to generate collection thumbnail:', error);
       // Fallback: return first avatar URL if thumbnail generation fails
-      const collectionData = await this.getCollectionWithAvatars(collectionId);
+      // Only fetch first avatar for fallback
+      const collectionData = await this.getCollectionWithAvatars(collectionId, { limit: 1 });
       if (collectionData && collectionData.avatars.length > 0) {
         return collectionData.avatars[0].image_url;
       }
@@ -1120,21 +1246,22 @@ class CollectionStorageService {
     const collection = await this.getCollection(collectionId);
     if (!collection) return null;
 
-    // If no thumbnail exists and collection has avatars, generate one
-    if (!collection.cover_url) {
-      const collectionData = await this.getCollectionWithAvatars(collectionId);
-      if (collectionData && collectionData.avatars.length > 0) {
-        // Generate thumbnail asynchronously (don't block)
-        this.updateCollectionThumbnail(collectionId).catch(err => {
-          console.warn('Background thumbnail generation failed:', err);
-        });
-        // Return collection immediately with first avatar as temporary thumbnail
-        return {
-          ...collection,
-          cover_url: collectionData.avatars[0]?.image_url || null,
-        };
+      // If no thumbnail exists and collection has avatars, generate one
+      if (!collection.cover_url) {
+        // Only fetch first avatar for temporary thumbnail
+        const collectionData = await this.getCollectionWithAvatars(collectionId, { limit: 1 });
+        if (collectionData && collectionData.avatars.length > 0) {
+          // Generate thumbnail asynchronously (don't block)
+          this.updateCollectionThumbnail(collectionId).catch(err => {
+            console.warn('Background thumbnail generation failed:', err);
+          });
+          // Return collection immediately with first avatar as temporary thumbnail
+          return {
+            ...collection,
+            cover_url: collectionData.avatars[0]?.image_url || null,
+          };
+        }
       }
-    }
 
     return collection;
   }

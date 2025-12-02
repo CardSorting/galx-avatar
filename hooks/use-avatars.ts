@@ -9,6 +9,7 @@ import type { DBAvatar } from '@/types/database';
 interface UseAvatarsOptions {
   userId: string | undefined;
   enabled?: boolean;
+  isPublic?: boolean; // Filter by public/private status (undefined = all)
 }
 
 interface UseAvatarsReturn {
@@ -19,11 +20,12 @@ interface UseAvatarsReturn {
 }
 
 /**
- * Custom hook for fetching user avatars
+ * Custom hook for fetching user avatars with optional filtering
  */
 export function useAvatars({
   userId,
   enabled = true,
+  isPublic,
 }: UseAvatarsOptions): UseAvatarsReturn {
   const toast = useToast();
   const [avatars, setAvatars] = useState<DBAvatar[]>([]);
@@ -50,10 +52,14 @@ export function useAvatars({
       setIsLoading(true);
       setError(null);
       
+      // Build request key including filter for proper deduplication
+      const requestKey = `user-avatars-${userId}${isPublic !== undefined ? `-${isPublic}` : ''}`;
+      
       // Use request deduplication to prevent duplicate requests
+      // Filter at database level for better performance
       const data = await deduplicateRequest(
-        `user-avatars-${userId}`,
-        () => avatarStorageService.getUserAvatars(userId),
+        requestKey,
+        () => avatarStorageService.getUserAvatars(userId, { isPublic }),
         { abortController }
       );
       
@@ -76,7 +82,7 @@ export function useAvatars({
     }
     // toast is stable and doesn't need to be in dependencies
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, enabled]);
+  }, [userId, enabled, isPublic]);
 
   // Cleanup: abort request on unmount
   useEffect(() => {
